@@ -26,6 +26,19 @@
 # 2026-11-28. Re-source the option year when Spotrac is reachable again; if it
 # turns out to be a player option rather than a team option, this row's T
 # becomes P and his status flips from Team Option to Player Option.
+# 2026-11-29: ADDED Gabe Vincent (SAC). He signed a NON-GUARANTEED deal on
+# 2026-11-23 and had NO row here at all, so he had no contract-end record
+# (451 of 483 board players had one) and the status chain defaulted him to
+# UFA. The live panel read 'SAC ... UFA' while he was under contract, and
+# cache/fa_pool_v1.json still offered him to the Trade Machine as an ATL
+# free agent. Term confirmed from BBRef /contracts/SAC.html, which lists
+# $1,970,799 for 2026-27 and NO later column, against Emanuel Sharp's four
+# on the same page; three controls (Sabonis, Vincent, LaVine) present, so
+# the parse is not reading an empty page. ONE year, ending 2026-27.
+# RESOLVING CONDITION, not a tense: a non-guaranteed salary becomes fully
+# guaranteed on 2027-01-10. If he is still on the roster then, 2026:N
+# should become 2026:G. If he is waived before it, this row should go and
+# he becomes a free agent again.
 team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,spotrac_player
 ATL,Dyson Daniels,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Dyson Daniels
 ATL,Jalen Johnson,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jalen Johnson
@@ -453,6 +466,7 @@ SAC,Maxime Raynaud,2,1,team_option,2027-28,2026:G|2027:T,Maxime Raynaud
 SAC,Precious Achiuwa,2,2,guaranteed,2027-28,2026:G|2027:G,Precious Achiuwa
 SAC,De'Andre Hunter,1,1,guaranteed,2026-27,2026:G,De'Andre Hunter
 SAC,Zach LaVine,1,1,guaranteed,2026-27,2026:G,Zach LaVine
+SAC,Gabe Vincent,1,0,non_guaranteed,2026-27,2026:N,Gabe Vincent
 SAS,Victor Wembanyama,6,5,player_option,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:P,Victor Wembanyama
 SAS,De'Aaron Fox,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,De'Aaron Fox
 SAS,Jayden Quaintance,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Jayden Quaintance

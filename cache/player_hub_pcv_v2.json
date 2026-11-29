@@ -5682,7 +5682,7 @@
 "end_season": "2027-28",
 "last_year_type": "team_option",
 "signing_season": "2028-29",
-"years_remaining": 2,
+"years_remaining": 3,
 "current_team": "ORL"
 },
 "kel'el ware": {
@@ -7042,6 +7042,13 @@
 "signing_season": "2028-29",
 "years_remaining": 3,
 "current_team": "WAS"
+},
+"gabe vincent": {
+"end_season": "2026-27",
+"last_year_type": "guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 2,
+"current_team": "SAC"
 }
 }
 }
