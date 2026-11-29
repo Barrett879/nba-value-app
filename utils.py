@@ -613,6 +613,75 @@ def two_way_players() -> tuple:
     return tuple(out)
 
 
+def _roster_salary_rows(fp) -> tuple:
+    """The parse behind roster_salaries, split out so a test can run THIS code
+    over a temp file instead of a reimplementation of it. A test that rewrites
+    its subject's filter tests the rewrite; see tests/test_team_corrections.py,
+    where reading a CSV the tolerant way hid the very bug the test was for.
+    """
+    out = []
+    with open(fp, newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(l for l in fh if l.strip()
+                                and not l.lstrip().startswith("#")):
+            n = (r.get("player") or "").strip()
+            # The "player" guard is the broken-header case: a blank line above
+            # the header empties every field name and delivers the real header
+            # as a data row. data/team_corrections.csv carries the same guard.
+            if not n or n == "player":
+                continue
+            if (r.get("kind") or "").strip() not in ("standard", "two_way"):
+                continue
+            try:
+                m = float(r.get("salary_M") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                out.append((n, m * 1_000_000))
+    return tuple(out)
+
+
+@lru_cache(maxsize=1)
+def roster_salaries() -> tuple:
+    """((spelling, salary in dollars), ...) from data/master_roster.csv `salary_M`.
+
+    THE LAST SALARY SOURCE, and the only one that can carry an in-season
+    signing the same day Barrett verifies it. Every feed above it answers for
+    the league as it stood when THAT feed was built, and a player none of them
+    names is not shown roughly, he is deleted: dropna(subset=["salary"]) a few
+    lines below drops him, and the blended board then falls back to his row
+    from last season, on last season's team, at last season's salary.
+
+    That is not hypothetical. On 2026-11-28 the stats feed carried Gabe Vincent
+    (SAC, 1 GP, 3.2 MPG), signed 2026-11-23; ESPN's salary feed did not have
+    him, Spotrac 403s this host, hoopshype is off limits by robots.txt, and the
+    two-way scale does not reach a standard deal. He was dropped, the board
+    published his 2025-26 ATL row at $11.5M instead, and data/
+    team_corrections.csv had to carry a comment explaining why NOT to override
+    a team that was only wrong because the player underneath it was missing.
+
+    `kind` must be standard or two_way. A free_agent row's salary belongs to
+    the rights holder, not to anyone on a roster; no free_agent row carries a
+    figure today (118 rows, 0 priced), so the gate is for the day one does.
+
+    THESE FIGURES ARE ROSTER-GRADE, NOT PAYROLL-GRADE. Measured against the 424
+    board rows this file also names: 65 agree to the dollar, 401 agree within
+    1%, and 12 are over 5% out -- Kenrich Williams by 30%, Isaiah Hartenstein
+    $23.15M against the board's $28.5M. So this fills a BLANK and never
+    overwrites a figure a salary feed gave, which is the whole reason it is
+    safe: the worst it can do is price a player approximately instead of
+    deleting him, and deleting him is what it replaces.
+
+    Returns a tuple so the lru_cache is safe; callers wrap it in a NameIndex.
+    """
+    try:
+        return _roster_salary_rows(
+            Path(__file__).resolve().parent / "data" / "master_roster.csv")
+    except Exception:
+        logger.warning("master_roster.csv unreadable: an in-season signing that "
+                       "no salary feed carries will be dropped from the board")
+        return ()
+
+
 @lru_cache(maxsize=1)
 def tracked_players() -> tuple:
     """Spellings the site still tracks: ANY data/master_roster.csv row, minus
@@ -7367,6 +7436,63 @@ def _merge_provisional_box_scores(stats: "pd.DataFrame", season: str) -> "pd.Dat
     return stats
 
 
+def _fill_salaries_from_roster(stats: "pd.DataFrame", season: str) -> "pd.DataFrame":
+    """Fill a BLANK salary from data/master_roster.csv. Never overwrites one.
+
+    THE LAST SALARY SOURCE, and the only one that can carry an in-season
+    signing the same day Barrett verifies it. Every feed ahead of it answers
+    for the league as it stood when THAT feed was built, and a player none of
+    them names is not shown roughly, he is deleted: the dropna a few lines
+    below removes him, and the blended board then falls back to his row from
+    last season, on last season's team, at last season's salary.
+
+    That is not hypothetical. On 2026-11-28 the stats feed carried Gabe Vincent
+    (SAC, 1 GP, 3.2 MPG), signed 2026-11-23; ESPN's salary feed did not have
+    him, Spotrac answers 403 to this host, hoopshype is off limits by
+    robots.txt, and the two-way scale does not reach a standard deal. He was
+    dropped, the board published his 2025-26 ATL row at $11.5M instead, and
+    data/team_corrections.csv had to carry a comment explaining why NOT to
+    override a team that was only wrong because the row under it was gone.
+
+    CURRENT SEASON ONLY. master_roster is a snapshot of today's rosters, so
+    ungated this would pay every 2019-20 player this year's money, and
+    build_all_seasons_combined walks every season through here.
+
+    Fills blanks ONLY. That is the load-bearing half, because the figures are
+    roster-grade and not payroll-grade: of the 424 board rows master_roster
+    also names, 65 agree to the dollar, 401 agree within 1%, and 12 are over 5%
+    out -- Kenrich Williams by 30%, Isaiah Hartenstein $23.15M against the
+    board's $28.5M. Never touching a figure a salary feed gave is what keeps
+    that acceptable: the worst this can do is price a player approximately
+    instead of deleting him, and deleting him is what it replaces.
+    """
+    if (season != SEASONS[0] or stats is None or "salary" not in stats.columns
+            or "PLAYER_NAME" not in stats.columns
+            or not stats["salary"].isna().any()):
+        return stats
+    rows = roster_salaries()
+    if not rows:
+        return stats
+    # NameIndex, not a bare dict, for the same reason the two sources above use
+    # one: master_roster spells a player the way Barrett verified him and the
+    # stat frame spells him the way the feed does.
+    ni = NameIndex()
+    for _n, _v in rows:                             # first spelling wins
+        ni.add(_n, _v)
+    missing = stats["salary"].isna()
+    filled = stats.loc[missing, "PLAYER_NAME"].apply(lambda n: ni.get(str(n)))
+    stats.loc[missing, "salary"] = pd.to_numeric(filled, errors="coerce")
+    got = filled[filled.notna()]
+    # Named, not counted. A roster-grade figure standing in for a salary feed
+    # is exactly the kind of substitution that should never be invisible.
+    if len(got):
+        logger.info("salaries: master_roster priced %d of %d still missing, with "
+                    "ROSTER-GRADE figures: %s", len(got), int(missing.sum()),
+                    ", ".join(f"{stats.at[_i, 'PLAYER_NAME']} ${float(_v):,.0f}"
+                              for _i, _v in got.items()))
+    return stats
+
+
 def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     """Fetch from the APIs, compute the Barrett-score frame, and persist it to
     disk. The expensive path; build_raw only calls this on a true cache miss or
@@ -7479,6 +7605,9 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
         stats.loc[_missing, "salary"] = pd.to_numeric(_filled, errors="coerce")
         logger.info("salaries: two-way scale covered %d of %d missing",
                     int(_filled.notna().sum()), int(_missing.sum()))
+
+    # master_roster LAST. See _fill_salaries_from_roster.
+    stats = _fill_salaries_from_roster(stats, season)
 
     no_salary_source = int(season.split("-")[0]) < 2000
     if no_salary_source:

@@ -154,7 +154,15 @@ def main() -> int:
         print(f"  [WARN] {len(missing)} carried row(s) on a team master_roster disagrees with, "
               f"and no data/team_corrections.csv row:")
         for disp, bteam, mteam, kind, ss, has_played in sorted(missing):
-            tag = "  <-- HAS PLAYED: a coverage bug, not a correction" if has_played else ""
+            # HAS PLAYED means the live stats frame has no row for a player the
+            # feed does cover, and the first cause to check is a MISSING SALARY,
+            # not missing stats: dropna(subset=["salary"]) in _build_raw_live
+            # deletes an unpriced player and the blend then carries last
+            # season's row. Gabe Vincent sat here for five days on exactly that,
+            # under a note calling it a coverage bug. See
+            # utils._fill_salaries_from_roster. A correction row would hide it.
+            tag = ("  <-- HAS PLAYED: his live row was dropped, probably for a "
+                   "missing salary. Fix the price, not the team") if has_played else ""
             print(f"           {disp:<24} board={bteam:<4} master={mteam:<4} "
                   f"({kind}, carried from {ss}){tag}")
     else:

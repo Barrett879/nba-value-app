@@ -30,10 +30,27 @@
 # the stats feed has an opinion again and his row here should be deleted rather
 # than left to outrank it. scripts/check_board_teams.py flags exactly that.
 #
-# NOT LISTED, deliberately: Gabe Vincent. He has PLAYED one game for SAC, yet
-# the board still carries his 2025-26 ATL row because he is missing from the
-# 481-row current frame. That is a coverage bug, not a team correction, and an
-# override here would hide it.
+# NOT LISTED, deliberately: Gabe Vincent. The reason is now RESOLVED, not open,
+# and the note that used to sit here had the cause wrong. It said he was "a
+# coverage bug ... missing from the 481-row current frame", which was the right
+# symptom and the wrong diagnosis: the stats feed had him the whole time
+# (cache/league_stats_2026_27.parquet, SAC, 1 GP, 3.2 MPG). What removed him was
+# dropna(subset=["salary"]) in _build_raw_live. He signed 2026-11-23, ESPN's
+# salary feed did not carry him, Spotrac 403s this host and hoopshype is off
+# limits by robots.txt, and the two-way scale does not reach a standard deal,
+# so he had no salary and a player with no salary is deleted rather than shown.
+# The board then fell back to his 2025-26 row, which is where ATL and $11.5M
+# came from: not a wrong team on a right row, a right team on a row that was
+# gone. utils._fill_salaries_from_roster prices such a player from
+# master_roster as of 2026-11-28, and tests/test_roster_salaries.py pins it.
+# He needs no row here and never did.
+#
+# STILL OPEN, the same shape: Lawson Lovering reads MEM with 3 GP in the feed
+# and is dropped for want of a salary, because master_roster calls him an
+# unsigned free agent at 0 after he played 20 minutes for MEM on 2026-11-27.
+# What is wrong is that roster row, not anything on this list. Resolves when
+# master_roster carries his real deal; scripts/check_board_teams.py no longer
+# flags him, because he is no longer on a stale team, he is absent.
 #
 # NOT LISTED either: the 28 master_roster free_agent rows whose team disagrees
 # with the board. A free_agent row's team is the RIGHTS HOLDER, not where he
