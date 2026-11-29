@@ -136,6 +136,17 @@ def main(season: str, board_only: bool = False) -> int:
         ok = run(label, [script, season]) and ok
     ok = run("every cache production asks for is committed",
              ["scripts/check_cache_seeding.py"]) and ok
+    # The Front Office board is NOT built by this pipeline. It is a frozen
+    # projection, scored against data/real_signings_2026.csv, and only
+    # scripts/build_fa_board.py writes it. So it is run every night (it went
+    # from 2026-07-14 to 2026-11-29 unrun, crashing, with nothing saying so)
+    # but deliberately NOT folded into `ok`: a stale offseason artifact must not
+    # block tonight's board refresh, which cannot fix it either way. The hard
+    # gate is tests/test_board_audit.py, which fires exactly when somebody
+    # changes the board, with that somebody still at the keyboard.
+    if not run("front office board invariants", ["scripts/audit_board.py"]):
+        print("  ^ the FA board is out of spec. NOT tonight's build, so this does "
+              "not block the push. See scripts/build_fa_board.py.")
 
     print("\n" + "=" * 62)
     if ok:
