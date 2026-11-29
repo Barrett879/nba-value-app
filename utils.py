@@ -6163,6 +6163,83 @@ def position_override_index() -> "NameIndex":
     return NameIndex(position_overrides())
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def team_corrections() -> dict:
+    """{normalized name: NBA 3-letter code} from data/team_corrections.csv.
+
+    THE hand-set team file, and the sibling of position_overrides(): both are
+    EDITORIAL, both outrank what the feeds say, and both live outside
+    master_roster so a verification round that re-scrapes cannot erase them.
+
+    The file has existed, header-only, since 2026-06-17, and four offseason
+    scripts already read it (build_fa_board, export_fa_spreadsheet,
+    build_ensemble_pool, dump_current_teams). It was never wired to the board,
+    which is why Kevin Porter Jr. read "MIL" on his own player page for three
+    days after Orlando announced him.
+
+    WHY THE BOARD NEEDS IT AT ALL. build_ranked_blended carries a player who
+    has not played this season on the last season he did, and a whole row moves
+    together. That row's Team is therefore the team he played for THEN. For
+    almost everyone that is also where he is now; for a player who changed
+    teams without yet appearing in a game it is simply wrong, and no feed can
+    say otherwise, because the stats feed has no row for him to be fresh about.
+
+    KEYED BY normalize(), NOT NameIndex, and that is load-bearing. NameIndex
+    matches on surname first, so NameIndex({"Kevin Porter Jr.": "ORL"}) answers
+    "ORL" for the 1970s Kevin Porter, who has nine seasons on disk from 1973-74
+    CAP to 1982-83 WSB. normalize() keys "kevin porter jr." and "kevin porter"
+    apart. The four existing readers all key by normalize() too, so this stays
+    one vocabulary rather than two.
+
+    Returns a plain dict: st.cache_data pickles what it stores.
+    """
+    out: dict = {}
+    try:
+        with open(Path(__file__).parent / "data" / "team_corrections.csv") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip()
+                                    and not l.lstrip().startswith("#")):
+                nm = (r.get("player") or "").strip()
+                tm = (r.get("team") or "").strip().upper()
+                if not nm or not tm:
+                    continue
+                out.setdefault(normalize(nm), BBREF_TO_NBA.get(tm, tm))
+    except Exception:
+        pass
+    return out
+
+
+def apply_team_corrections(df: "pd.DataFrame", season: str) -> "pd.DataFrame":
+    """Rewrite Team from data/team_corrections.csv. CURRENT SEASON ONLY.
+
+    The season gate is not decoration. build_raw is called once per season by
+    build_all_seasons_combined, so an override applied without it would assert
+    on /Legacy and /Search that a player spent his whole career on the team he
+    signed with last week. A correction is a claim about NOW.
+
+    Applied to the WHOLE current-season frame rather than only to carried rows,
+    because the file's own header says it is for when BOTH the contract feed
+    and the stats feed are wrong, and its four existing readers apply it that
+    way. The cost of that choice is that a row does not expire by itself once
+    the player debuts, so scripts/check_board_teams.py flags any override whose
+    player now has a current-season stats row: at that point the feed has an
+    opinion again and a human decides whether the row is still needed.
+    """
+    if (df is None or not len(df) or season != SEASONS[0]
+            or "Team" not in df.columns or "Player" not in df.columns):
+        return df
+    corr = team_corrections()
+    if not corr:
+        return df
+    hits = df["Player"].astype(str).map(normalize).map(corr)
+    if not hits.notna().any():
+        return df
+    codes = set(df["Team"].dropna().astype(str))
+    df = df.copy()
+    df.loc[hits.notna(), "Team"] = [resolve_team_code(t, codes)
+                                    for t in hits[hits.notna()]]
+    return df
+
+
 def position_layers(season: str):
     """(override_index, roster_index) for `season`: the two CURRENT-ROSTER
     position layers, or empty ones for any other season.
@@ -8678,6 +8755,12 @@ def build_ranked_blended(season: str, min_minutes: int | None = None) -> pd.Data
             taken.add(n, True)
 
     blended = pd.concat([f for f in frames if len(f)], ignore_index=True)
+    # A carried row brings the team he played for THEN. Where that is no longer
+    # where he plays, data/team_corrections.csv is the only source that can say
+    # so, because the stats feed has no row for him to be fresh about. Applied
+    # here, after the concat, so one call covers the live rows and every
+    # fallback depth; gated to SEASONS[0] inside.
+    blended = apply_team_corrections(blended, season)
     if not len(blended):
         return apply_projections(apply_rankings(blended))
     return apply_projections(apply_rankings(blended))

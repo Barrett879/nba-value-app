@@ -55,6 +55,20 @@ def rows_of(path) -> list:
             l for l in fh if l.strip() and not l.lstrip().startswith("#")))
 
 
+def headers_of(path) -> list:
+    """The field names DictReader will actually use.
+
+    Worth its own helper because a broken header is invisible downstream: every
+    row's `player` comes back blank, the `if not nm: continue` below skips all
+    of them, and the check reports PASS having validated nothing. A blank line
+    above the header of a comment-headed CSV does exactly this.
+    """
+    with open(path) as fh:
+        rdr = csv.DictReader(
+            l for l in fh if l.strip() and not l.lstrip().startswith("#"))
+        return list(rdr.fieldnames or [])
+
+
 with open(ROOT / "data" / "master_roster.csv") as fh:
     rows = list(csv.DictReader(
         l for l in fh if l.strip() and not l.lstrip().startswith("#")))
@@ -183,16 +197,26 @@ record("FAIL" if _gone_rostered else "PASS", "nobody unavailable and rostered",
 # did not take.
 SLOT_FIRST = {"PG", "SG", "SF", "PF", "C", "G", "F"}
 roster_idx = NameIndex({r["player"]: r for r in rows if r.get("player")})
-for fname, poscol in (("position_overrides.csv", "pos"), ("depth_order.csv", None)):
+for fname, poscol, must_have in (("position_overrides.csv", "pos", ("player", "pos")),
+                                 ("depth_order.csv", None, ("player",))):
     fp = ROOT / "data" / fname
     if not fp.exists():
         record("WARN", f"{fname}", "absent")
         continue
-    unresolved, badpos = [], []
+    hdr = headers_of(fp)
+    absent_cols = [c for c in must_have if c not in hdr]
+    if absent_cols:
+        record("FAIL", f"{fname} header",
+               f"missing column(s) {absent_cols}; header reads {hdr}. Every row's "
+               f"field would read blank and this check would skip all of them and "
+               f"still report PASS, so the header is checked before the rows.")
+        continue
+    unresolved, badpos, checked = [], [], 0
     for r in rows_of(fp):
         nm = (r.get("player") or "").strip()
         if not nm:
             continue
+        checked += 1
         if roster_idx.get(nm) is None:
             unresolved.append(nm)
         if poscol:
@@ -210,9 +234,62 @@ for fname, poscol in (("position_overrides.csv", "pos"), ("depth_order.csv", Non
         detail.append("unresolved names: " + ", ".join(unresolved[:5]))
     if badpos:
         detail.append("unmappable positions: " + ", ".join(badpos[:5]))
+    if not checked:
+        detail.append("validated ZERO rows, so a PASS here would mean nothing")
     record("FAIL" if detail else "PASS", f"{fname} resolves",
            "; ".join(detail) if detail else
-           f"every player and position in {fname} resolves against master_roster")
+           f"all {checked} rows in {fname} resolve against master_roster")
+
+
+# ── 9b. data/team_corrections.csv ────────────────────────────────────────────
+# The hand-set team file, wired into build_ranked_blended on 2026-11-28. A row
+# here outranks the board's own Team, so a bad row publishes a wrong team on the
+# homepage rather than doing nothing. It is checked harder than the position
+# files for that reason: a free_agent row's team is the RIGHTS HOLDER, so an
+# override copied from one would put Chris Paul on Toronto.
+from utils import TEAM_HEX  # noqa: E402
+
+_tcname = "team_corrections.csv"
+_tcp = ROOT / "data" / _tcname
+if not _tcp.exists():
+    record("WARN", _tcname, "absent")
+else:
+    _hdr = headers_of(_tcp)
+    _absent = [c for c in ("player", "team") if c not in _hdr]
+    if _absent:
+        record("FAIL", f"{_tcname} header",
+               f"missing column(s) {_absent}; header reads {_hdr}")
+    else:
+        _bad, _n = [], 0
+        _by_norm = {normalize(r["player"]): r for r in rows if r.get("player")}
+        for r in rows_of(_tcp):
+            nm = (r.get("player") or "").strip()
+            tm = (r.get("team") or "").strip().upper()
+            if not nm and not tm:
+                continue
+            _n += 1
+            if not nm or not tm:
+                _bad.append(f"{nm or '(no name)'}: incomplete row")
+                continue
+            m = _by_norm.get(normalize(nm))
+            if m is None:
+                _bad.append(f"{nm}: names nobody in master_roster.csv")
+                continue
+            if tm not in TEAM_HEX:
+                _bad.append(f"{nm}: {tm!r} is not one of the 30 team codes")
+                continue
+            kind = (m.get("kind") or "").strip()
+            if kind not in ("standard", "two_way"):
+                _bad.append(f"{nm}: master_roster kind is {kind!r}, not standard/two_way "
+                            f"(a free_agent row's team is the rights holder)")
+                continue
+            if (m.get("team") or "").strip() != tm:
+                _bad.append(f"{nm}: says {tm} but master_roster says "
+                            f"{(m.get('team') or '').strip()}")
+        record("FAIL" if _bad else "PASS", f"{_tcname} resolves",
+               "; ".join(_bad[:5]) if _bad else
+               (f"all {_n} rows name a rostered master_roster player and agree with his team"
+                if _n else "no rows to check (file is header-only)"))
 
 
 # ── report ───────────────────────────────────────────────────────────────────

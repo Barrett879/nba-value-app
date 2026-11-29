@@ -9,4 +9,42 @@
 #
 # Lines starting with # are ignored. (Rui Hachimura is NOT listed here - the stats
 # feed already has him correctly on LAL; the bug was a stale current-team elsewhere.)
+# 2026-11-28: WIRED INTO THE BOARD, and filled for the first time. Until today
+# this file was header-only and read ONLY by four offseason scripts
+# (build_fa_board, export_fa_spreadsheet, build_ensemble_pool,
+# dump_current_teams), so nothing it said reached a player page. It is now also
+# applied by utils.apply_team_corrections() inside build_ranked_blended, which
+# feeds the homepage panel, the 2026-27 Player Board and cache/share_meta.json.
+#
+# WHAT THE ROWS BELOW HAVE IN COMMON: every one is a player who has played ZERO
+# games this season, so build_ranked_blended carries his last played season's
+# row, and that row names the team he played for THEN. The stats feed cannot
+# correct it, because it has no row for him at all. Teams are from
+# data/master_roster.csv, which is the verified roster source; its team column
+# is normally NOT trusted for where a player is (the stats feed is fresher, and
+# on 2026-10-29 master had Walter Clayton Jr. and Micah Peavy on MEM while both
+# had already played elsewhere) -- but for a zero-games player there is no
+# fresher source to lose to.
+#
+# A ROW DOES NOT EXPIRE BY ITSELF. The moment a player below appears in a game,
+# the stats feed has an opinion again and his row here should be deleted rather
+# than left to outrank it. scripts/check_board_teams.py flags exactly that.
+#
+# NOT LISTED, deliberately: Gabe Vincent. He has PLAYED one game for SAC, yet
+# the board still carries his 2025-26 ATL row because he is missing from the
+# 481-row current frame. That is a coverage bug, not a team correction, and an
+# override here would hide it.
+#
+# NOT LISTED either: the 28 master_roster free_agent rows whose team disagrees
+# with the board. A free_agent row's team is the RIGHTS HOLDER, not where he
+# plays, so copying it here would put Chris Paul on Toronto.
 player,team,note
+Ariel Hukporti,PHI,"zero 2026-27 games; board carries his 2025-26 NYK row. Signed with PHI as a free agent 2026-07-06 per master_roster."
+Ben Simmons,SAC,"zero 2026-27 games; board carries a 2024-25 LAC row. Signed SAC 2026-09-07, 1yr minimum. CAVEAT: that deal was fully non-guaranteed and master_roster's own note says re-check before opening night, which has passed and was not done. SAC is still far closer than LAC either way."
+Drew Timme,PHX,"zero 2026-27 games; board carries his 2025-26 LAL row. Claimed off waivers by PHX 2026-10-19 after MIN released him, Exhibit 10 converted to a two-way."
+Jalen Wilson,ATL,"zero 2026-27 games; board carries his 2025-26 BKN row. On an ATL two-way signed 2026."
+Julian Phillips,HOU,"zero 2026-27 games; board carries his 2025-26 MIN row. Converted to a HOU two-way 2026-10-19 after MIN declined his team option."
+Kam Jones,MIL,"zero 2026-27 games; board carries his 2025-26 IND row. Traded IND to CHI on draft night, waived, signed a MIL two-way about 2026-07-04."
+Kevin McCullar Jr.,TOR,"zero 2026-27 games; board carries his 2025-26 NYK row. Moved NYK to TOR, verified 2026-11-19 from BBRef per-team payroll notes (NYK reads Ended October 23 2026 with no table row; TOR carries his two-way)."
+Kevin Porter Jr.,ORL,"zero 2026-27 games; board carries his 2025-26 MIL row. Signed ORL 2026-11-25, official per the Magic press release: two years at the veteran minimum with a 2027-28 team option. This row is why the file was wired in."
+Tobias Harris,SAS,"zero 2026-27 games; board carries his 2025-26 DET row. Signed the full non-taxpayer MLE with SAS in July 2026, 2yr about $30.8M."
