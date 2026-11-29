@@ -1458,9 +1458,16 @@ else:
                    "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4). "
                    "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA.")
     else:
-        st.caption("**Proj. Salary** = what this player would earn paid by Barrett Score rank. **Δ Market** = Actual − Projected. "
-                   "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4). "
-                   "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA.")
+        # One legend term per line. The breaks are markdown HARD breaks (two
+        # trailing spaces before the newline), not blank lines: a blank line
+        # would make each sentence its own <p> and add paragraph margins, which
+        # is the one thing this is not allowed to do. The rookie-scale note
+        # moved to the end of the Next $ line rather than sitting between two
+        # bold terms, so every line now starts with the thing it defines.
+        st.caption("**Proj. Salary** = what this player would earn paid by Barrett Score rank.  \n"
+                   "**Δ Market** = Actual − Projected.  \n"
+                   "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA. "
+                   "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4).")
 
 # ── Fill panel placeholder (above multiselect) ────────────────────────────
 new_selected = st.session_state.get("rankings_selected", [])
