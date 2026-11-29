@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-11-28",
+"built_at": "2026-11-29",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -3867,6 +3867,22 @@
 "high_M": 18.3,
 "is_max": false,
 "max_pct": 0.35
+},
+"gabe vincent": {
+"player": "Gabe Vincent",
+"pcv_M": 3.3,
+"low_M": 0.5,
+"high_M": 6.0,
+"is_max": false,
+"max_pct": 0.25
+},
+"jonas aidoo": {
+"player": "Jonas Aidoo",
+"pcv_M": 6.1,
+"low_M": 1.2,
+"high_M": 11.1,
+"is_max": false,
+"max_pct": 0.25
 }
 },
 "contract_end": {
