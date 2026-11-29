@@ -16,6 +16,16 @@
 # players whose option structure we cannot source are left out, and the
 # board's fallback treats a multi-year signing as running through the
 # board year. Jalen Duren (5yr) and Peyton Watson (4yr) are two such gaps.
+# 2026-11-28: Kevin Porter Jr. moved MIL -> ORL. He was carried here as a
+# one-year MIL guarantee ending 2026-27, which made every status source read
+# him as a 2027 UFA. He signed with Orlando on 2026-11-25: two years at the
+# veteran minimum with a TEAM OPTION on 2027-28, so 2027 is T and the deal
+# ends 2027-28. TRANSCRIPTION ONLY, and NOT from Spotrac, which 403s this
+# machine: the term is Hoops Rumors' report of the Magic press release
+# (Charania / Beede), and BBRef /contracts/ORL.html still did not list him on
+# 2026-11-28. Re-source the option year when Spotrac is reachable again; if it
+# turns out to be a player option rather than a team option, this row's T
+# becomes P and his status flips from Team Option to Player Option.
 team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,spotrac_player
 ATL,Dyson Daniels,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Dyson Daniels
 ATL,Jalen Johnson,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jalen Johnson
@@ -298,7 +308,6 @@ MIL,Cormac Ryan,1,0,two_way,2026-27,2026:W,Cormac Ryan
 MIL,Jaime Jaquez Jr.,1,1,guaranteed,2026-27,2026:G,Jaime Jaquez Jr.
 MIL,Jericho Sims,1,1,guaranteed,2026-27,2026:G,Jericho Sims
 MIL,Kam Jones,1,0,two_way,2026-27,2026:W,Kam Jones
-MIL,Kevin Porter Jr.,1,1,guaranteed,2026-27,2026:G,Kevin Porter Jr.
 MIL,Kyle Kuzma,1,1,guaranteed,2026-27,2026:G,Kyle Kuzma
 MIL,Tyler Herro,1,1,guaranteed,2026-27,2026:G,Tyler Herro
 MIN,Ayo Dosunmu,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Ayo Dosunmu
@@ -369,6 +378,7 @@ ORL,Desmond Bane,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Desmond Bane
 ORL,Jase Richardson,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Jase Richardson
 ORL,Noah Penda,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Noah Penda
 ORL,Wendell Carter Jr.,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Wendell Carter Jr.
+ORL,Kevin Porter Jr.,2,1,team_option,2027-28,2026:G|2027:T,Kevin Porter Jr.
 ORL,Tristan Da Silva,2,1,team_option,2027-28,2026:G|2027:T,Tristan Da Silva
 ORL,Alex Morales,1,0,two_way,2026-27,2026:W,Alex Morales
 ORL,Anthony Black,1,1,guaranteed,2026-27,2026:G,Anthony Black

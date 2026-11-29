@@ -17,4 +17,12 @@ player,team,replaces,cost_M,resign,note
 Matisse Thybulle,LAL,Jordan Clarkson,,,manual swap
 Rui Hachimura,LAL,Kenrich Williams,13,yes,Bird-rights re-sign (real Laker; feed wrongly had him on POR)
 Trae Young,WAS,,49.5,yes,declined $49M player option - max re-sign (Bird rights)
-Kevin Porter Jr.,MIL,,8,yes,"opts out of $5.4M option, realistic re-sign (model overvalued at $26.9M)"
+# 2026-11-28: REMOVED the row 'Kevin Porter Jr.,MIL,,8,yes'. Its premise was
+# false in both halves: he did NOT opt out (he exercised the $5,390,700 player
+# option, see data/option_decisions_2026.csv), and he did not re-sign with
+# Milwaukee (waived 10/19, cleared about 10/21, signed with ORLANDO 2026-11-25
+# for two years at the minimum with a 2027-28 team option). He is under
+# contract, so he is not a free agent for this file to place on anyone. The row
+# was already inert, because build_fa_board.py skips a name that is not in the
+# candidate pool, but an inert false row is one taught lookup away from acting:
+# it asserted an official MIL re-signing at $8M and would have been believed.
