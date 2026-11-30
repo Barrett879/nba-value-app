@@ -25,7 +25,7 @@ as the gray sentinel, which the legend defines as UFA. 182 of the 492 players on
 the 2026-27 books genuinely have no 2027-28 season, and they SHOULD show it.
 """
 from __future__ import annotations
-import io, json, logging, re, sys, time
+import csv, io, json, logging, re, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +51,12 @@ NEXT_LABEL = f"{_START + 1}-{str(_START + 2)[-2:]}"  # "2027-28", the season des
 MARK = str(_START + 1)                              # "2027", key into `seasons`
 CSV = ROOT / "data" / f"contract_years_{CUR_SEASON.replace('-', '_')}.csv"
 SUP = ROOT / "data" / f"next_contract_supplement_{NEXT_LABEL.replace('-', '_')}.csv"
+# DERIVED, like every other season literal here. Hardcoded "2026_27" would
+# survive the rollover looking correct while describing last season's
+# waivers, and the failure is silent: an unmatched dead-money row does not
+# raise, it just lets a stretched annuity back into the pay column.
+DEAD = ROOT / "data" / f"dead_money_{CUR_SEASON.replace('-', '_')}.csv"
+ROSTER = ROOT / "data" / "master_roster.csv"
 # How long the committed artifact may go without a rebuild before
 # check_next_contracts fails. Next-season money moves on trades, waivers and
 # extensions, so a week is generous and still well inside the window where a
@@ -368,6 +374,100 @@ def spotrac_league():
     return league, {}
 
 
+def _commented_csv(path):
+    """DictReader over a #-commented CSV with blank lines dropped.
+
+    The blank-line filter is not cosmetic: a blank line directly above the
+    header makes DictReader take the BLANK line as the header, which empties
+    every field name and silently yields rows of None. Both files read here
+    carry long comment preambles, so that line is one stray newline away.
+    """
+    with open(path, newline="", encoding="utf-8") as fh:
+        yield from csv.DictReader(l for l in fh if l.strip()
+                                  and not l.lstrip().startswith("#"))
+
+
+def dead_money_charges() -> dict:
+    """{(name key, team): charge in $M} from data/dead_money_<season>.csv.
+
+    Keyed on utils.name_keys, not a bare normalize(), so "Bobby Portis Jr." in
+    one file matches "Bobby Portis" in the other. Team codes are resolved into
+    SLUG's vocabulary first: this file speaks NBA codes and Basketball
+    Reference answers BRK/CHO/PHO, so a raw comparison would never match a Net,
+    Hornet or Sun -- and Ryan Nembhard's row arrives from that page as 'CHO'.
+    """
+    out: dict = {}
+    for r in _commented_csv(DEAD):
+        player, team = (r.get("player") or "").strip(), (r.get("team") or "").strip()
+        if not player or not team:
+            continue
+        try:
+            amt = float(r.get("amount_M") or 0)
+        except (TypeError, ValueError):
+            amt = None
+        for k in utils.name_keys(normalize(player)):
+            out.setdefault((k, utils.resolve_team_code(team, SLUG)), amt)
+    return out
+
+
+def employers() -> dict:
+    """{name key: the team that actually employs him} from master_roster.
+
+    GATED ON `kind`, NOT on the team column. master_roster records where a
+    FREE AGENT last played in its TEAM field, so reading that column as an
+    employer puts Cole Anthony on Milwaukee and John Konchar on New York when
+    neither club employs either man. Only a standard or two-way row is a job.
+    """
+    out: dict = {}
+    for r in _commented_csv(ROSTER):
+        player = (r.get("player") or "").strip()
+        if not player or (r.get("kind") or "").strip() not in ("standard", "two_way"):
+            continue
+        team = utils.resolve_team_code((r.get("team") or "").strip(), SLUG)
+        for k in utils.name_keys(normalize(player)):
+            out.setdefault(k, team)
+    return out
+
+
+def classify_row(key: str, team: str, charges: dict, roster: dict) -> tuple:
+    """("active" | "dead" | "resigned", charge in $M, the employing team).
+
+    THE ONE-ROW BLIND SPOT, which is a different bug from the aggregate above.
+    A stretched waiver puts a player on exactly ONE team page -- the team that
+    waived him -- so `len(rows) > 1` never fires, the figure is real, and
+    nothing in the row says the club quoting it no longer employs him. Every
+    such row was written as "active", which is the mislabel: main() already
+    drops dead money with `if kind != "active"`, and that line has worked since
+    Spotrac day one because Spotrac publishes its Dead Money table separately.
+    Basketball Reference has no such table, so from 2026-11-18 (r45) the filter
+    had nothing to fire on and SEVEN annuities were served as player pay for
+    eleven days -- Cam Whitmore's $1,819,437 charged to Denver, who signed him
+    to a two-way after Cleveland stretched him, while the money is Cleveland's
+    and data/dead_money_2026_27.csv has carried it since 2026-09-04.
+
+    TWO conditions, and the second is the safety one. A bare "this team has
+    dead money on him" test would also delete a REAL contract from a club that
+    waived and later re-signed the same player, and deleting real money is the
+    worse failure: it reads as the gray UFA sentinel for a player who is paid.
+    So a row is dead money only when the quoting team is NOT his employer, and
+    the re-signed case is reported for a human instead of being resolved here.
+
+    The charge is returned for the REPORT only, never used as the test. The
+    CSV rounds ($2.060M against Basketball Reference's $2,055,000 for John
+    Konchar), and a partial guarantee need not repeat its first year at all, so
+    gating on the amount would fail exactly the non-flat cases it looks rigorous
+    on. Who pays is the fact; the figure is corroboration a reader can see.
+    """
+    keys = utils.name_keys(key)
+    hit = next(((k, team) for k in keys if (k, team) in charges), None)
+    if hit is None:
+        return "active", None, None
+    employer = next((roster[k] for k in keys if k in roster), None)
+    if employer == team:
+        return "resigned", charges[hit], employer
+    return "dead", charges[hit], employer
+
+
 def bref_league():
     """(league, {key: option type}) from Basketball Reference, or None.
 
@@ -392,6 +492,28 @@ def bref_league():
         against Spotrac's $178,157,880, so cap-percentage deals differ by
         0.63%. Both are projections. Not corrected, documented.
     """
+    # Loaded BEFORE the request, so a missing book costs no page view. Both
+    # are REQUIRED on this path: without them a stretched waiver on this page
+    # is indistinguishable from a contract, which is the whole defect
+    # classify_row exists for. Refusing drops to the committed artifact --
+    # stale but correct -- and this file already prefers that to a wrong
+    # figure everywhere else. Serving $7.6M of other teams' dead money as
+    # player pay is not the safer degradation.
+    try:
+        charges, roster = dead_money_charges(), employers()
+    except Exception as e:
+        print(f"  cannot read {DEAD.name} and {ROSTER.name} "
+              f"({type(e).__name__}: {str(e)[:60]})")
+        print(f"  REFUSING this source: they are the only way to tell a team's "
+              f"stretched waiver from its contract here. See classify_row.")
+        return None
+    if not charges or not roster:
+        print(f"  {DEAD.name} gave {len(charges)} charges and {ROSTER.name} "
+              f"{len(roster)} employers; one of them parsed to nothing.")
+        print(f"  REFUSING this source rather than letting every stretched "
+              f"annuity back into the pay column. See classify_row.")
+        return None
+
     try:
         rows_by_name = bref_next_money.league_money(NEXT_LABEL)
     except bref_next_money.SourceRefused as e:
@@ -401,7 +523,7 @@ def bref_league():
         print(f"  Basketball Reference FAILED {type(e).__name__}: {str(e)[:70]}")
         return None
 
-    league, types, split = {}, {}, []
+    league, types, split, dead, resigned = {}, {}, [], [], []
     for key, rows in rows_by_name.items():
         # ONE PLAYER, SEVERAL TEAMS -- AND THE FIGURE IS A LEAGUE-WIDE TOTAL.
         #
@@ -441,11 +563,35 @@ def bref_league():
         r = rows[0]
         # BBRef spells three teams differently from this repo (BRK/CHO/PHO for
         # BKN/CHA/PHX). Left raw, the `moved` report below would announce that
-        # every Net, Hornet and Sun had changed teams.
+        # every Net, Hornet and Sun had changed teams -- and classify_row's
+        # team test below would never match a Hornet's dead money.
         team = utils.resolve_team_code(r["team"], SLUG)
-        # Every row on this page is a real contractual obligation, so every
-        # row is "active". There is no dead-money or cap-hold table here to
-        # distinguish, which is also why there are no rfa records.
+        # ONE ROW IS NOT THE SAME CLAIM AS ONE CONTRACT. This page has no
+        # dead-money table, so a team's stretched obligation to a player it
+        # waived arrives looking exactly like a team's deal with a player it
+        # employs. classify_row tells them apart from our own books; the
+        # comment that used to sit here asserted every row was "a real
+        # contractual obligation, so every row is active", which is true of
+        # the obligation and false of WHOSE it is -- and main()'s
+        # `if kind != "active"` could therefore never fire on this source.
+        # ONLY A ROW CARRYING A FIGURE. A row with no 2027-28 cell has no
+        # money to misattribute, so it needs no verdict -- and calling one
+        # "dead" would take it out of the `no_money` diagnostic below, which
+        # exists to show a player the CSV expects money for and the source
+        # does not. Classifying every row dropped 22 here against the 7 that
+        # actually reach the column, and quietly emptied that report of 15.
+        verdict, charge, employer = (
+            classify_row(key, team, charges, roster)
+            if r["salary"] is not None else ("active", None, None))
+        if verdict == "dead":
+            # Kept in `league` carrying a NON-active kind, exactly as Spotrac's
+            # Dead Money table rows are kept as "other", so both sources hand
+            # main() the same shape and one filter covers both.
+            dead.append((r["display"], team, r["salary"], charge, employer))
+            league[key] = ("dead", team, r["display"], r["salary"], r["flag"])
+            continue
+        if verdict == "resigned":
+            resigned.append((r["display"], team, r["salary"], charge))
         league[key] = ("active", team, r["display"], r["salary"], r["flag"])
         if r["salary"] is not None:
             types[key] = r["type"]
@@ -490,6 +636,31 @@ def bref_league():
                   f"absent and NOT supplement candidates ({len(unpriced)}):")
             for disp, teams, _ in unpriced:
                 print(f"       {disp}  {'/'.join(teams)}")
+
+    # REPORTED BY NAME, always. A silent drop here is the same hazard as the
+    # silent keep it replaces: if this rule ever deletes a real contract, the
+    # only way anyone finds out is reading who it took. The charge beside each
+    # is the independent corroboration -- our books and this page agreeing on
+    # a figure neither got from the other.
+    if dead:
+        print(f"  DROPPED as DEAD MONEY, one row quoting a team that no longer "
+              f"employs the player ({len(dead)}): the figure is real and it is "
+              f"that team's stretched waiver, not the rostering team's pay.")
+        for disp, team, sal, charge, employer in dead:
+            amt = "no amount_M" if charge is None else f"${charge}M"
+            print(f"       {disp:26s} {team} owes ${sal:>12,.0f}  "
+                  f"({DEAD.name}: {amt}; employer "
+                  f"{employer or 'none, he is not on a roster'})")
+    if resigned:
+        # NOT dropped. The quoting team both waived him and employs him now, so
+        # the figure may be a genuine new deal and no rule here can tell. Left
+        # active deliberately and surfaced for a human.
+        print(f"  CHECK, waived and re-signed by the SAME team, so the figure "
+              f"is kept as pay ({len(resigned)}): confirm it is his new deal "
+              f"and not the old stretch.")
+        for disp, team, sal, charge in resigned:
+            print(f"       {disp:26s} {team} ${sal:>12,.0f}  "
+                  f"({DEAD.name}: ${charge}M)")
     return league, types
 
 
