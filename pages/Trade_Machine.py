@@ -21,9 +21,9 @@ import re
 import streamlit as st
 import streamlit.components.v1 as components
 
-from utils import verified_as_of as _verified_as_of
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
-                   _headshot_id_map, fetch_dlebron, normalize, render_nav,
+                   _headshot_id_map, fetch_dlebron, normalize,
+                   display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
@@ -47,6 +47,21 @@ st.caption(
 @st.cache_data(show_spinner=False)
 def _payload() -> str:
     teams_raw = json.loads((_ROOT / "cache" / "team_pages.json").read_text())["teams"]
+    # ONE FILE DECIDES A POSITION, AND IT IS READ HERE, NOT BAKED IN.
+    #
+    # team_pages.json IS built with data/position_overrides.csv applied -- but
+    # only once a night. This page read the baked value and nothing else, so
+    # after a position change /Rosters showed the new column immediately and
+    # this page showed the old one until the next rebuild. Barrett found it on
+    # a card reading "SG" for Mikel Brown Jr. the day his row was set to PG/SG,
+    # and it would have reopened on every position change.
+    #
+    # utils.position_overrides' own docstring records the same failure one
+    # round earlier: on 2026-11-13 the board and Rosters applied the file while
+    # Rankings, Free Agent Class and Team Analysis did not, and 39 of 45
+    # overridden players read one position on the board and another on
+    # Rankings. The artifact's value is a DEFAULT; the live file always wins.
+    _posov = position_override_index()
     ledger = json.loads((_ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     vectors = json.loads((_ROOT / "cache" / "trade_vectors.json").read_text())
     cfg = {k: v for k, v in json.loads(
@@ -227,7 +242,7 @@ def _payload() -> str:
                 _yrs = (years.get(abbr) or NameIndex()).get(p["n"])
             players.append({
                 "n": p["n"], "salary": float(p["salary"]),
-                "pos": (p.get("pos") or "").split("/")[0],
+                "pos": display_position(p["n"], p.get("pos"), _posov).split("/")[0],
                 "value": p.get("value"), "barrett": p.get("barrett"),
                 "bs_yr": p.get("bs_yr"),
                 **_card_line(p["n"], p.get("bs_yr")),
@@ -344,7 +359,8 @@ def _payload() -> str:
                 continue
             pid = heads.get(f["n"])
             fas.setdefault(ab, []).append({
-                "n": f["n"], "pos": (f.get("pos") or "").strip("—- ").split("/")[0],
+                "n": f["n"],
+                "pos": display_position(f["n"], f.get("pos"), _posov).split("/")[0],
                 "value": round(f.get("value") or 2.1, 1),
                 "barrett": f.get("barrett"), "bs_yr": f.get("bs_yr"),
                 # Same rule as a roster card: fa_pool carries its own bs_yr,
@@ -419,18 +435,12 @@ components.html(_html, height=1000, scrolling=False)
 # season, and the copy had quietly drifted from the data it describes. Reading
 # the same field the builder writes means changing the basis moves the sentence
 # with it.
-_meta = json.loads((_ROOT / "cache" / "team_pages.json").read_text())
-st.caption(
-    "Legality uses the verified 2023 CBA rules; ambiguous edge cases resolve "
-    "conservatively. The in-browser engine proves itself against the verified "
-    "Python engine's test vectors on every load. Salaries, contracts, player "
-    f"values and the per-game line are all {_meta['contract_season']}. A player "
-    "who has not played yet carries his last complete season, marked on his "
-    f"card with the year. D-LEBRON is a full-season metric, so it is {SEASONS[1]} "
-    "for everyone."
-    + (f" Scores and values rebuilt {_meta['built_at']}."
-       if _meta.get("built_at") else "")
-)
+# The explanatory caption that stood here was REMOVED on 2026-12-01 at
+# Barrett's request. It described the CBA basis, the engine's self-check, which
+# season every figure is on, the prior-season fallback and the D-LEBRON season.
+# None of those facts changed; only the paragraph went. The two it documented
+# that a reader can still see on a card are the "(YY-YY)" tag beside a
+# prior-season score and the year on the D-LEBRON line.
 
 # Freshness stamp for the hand-maintained CAP files this page runs on, as
 # distinct from the roster. They move on different clocks and the cap group is
@@ -438,12 +448,10 @@ st.caption(
 # of hard_caps, trade_exceptions, dead_money and the pick ledger, because a cap
 # tool is only as fresh as its weakest input. On 2026-11-19 that was four
 # months old and no surface said so.
-_cap_of = _verified_as_of("cap")
-_ros_of = _verified_as_of("roster")
-_fresh = []
-if _cap_of:
-    _fresh.append(f"Cap sheet, exceptions, dead money and picks verified as of {_cap_of}.")
-if _ros_of:
-    _fresh.append(f"Rosters re-verified {_ros_of}.")
-if _fresh:
-    st.caption(" ".join(_fresh))
+# The freshness stamp was REMOVED on 2026-12-01 at Barrett's request, and the
+# cost is worth writing down rather than leaving for someone to rediscover:
+# nothing on this page now says how old the cap data is. The comment above
+# records why it was added -- the cap group is the stalest data on the site and
+# on 2026-11-19 it was four months old with no surface saying so. That is the
+# state this returns to. utils.verified_as_of("cap") still answers the
+# question for anyone who asks it; the page simply no longer volunteers it.

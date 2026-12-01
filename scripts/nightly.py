@@ -741,6 +741,16 @@ def main() -> int:
               "cache/team_rosters_2627.json",
               "cache/player_hub_pcv_v2.json", "cache/share_meta.json",
               "cache/redraft_pool_v1.json"]
+    # Step 3d REBUILDS this one, so by the rule four lines up it has to ship.
+    # It did not on the 2026-12-01 run, the first with that step: the builder
+    # rewrote the file and the commit left it in the working tree. That night
+    # it happened to produce an identical file, so nothing was lost -- but the
+    # next contract to move would have been rebuilt, left unstaged, and then
+    # VOUCHED FOR by check_contract_years, which runs after the rebuild and
+    # would have passed on data that never shipped.
+    # .exists() because step 3d is non-fatal, the same guard as splits below.
+    paths += [f"data/contract_years_{key}.csv"
+              for f in [ROOT / "data" / f"contract_years_{key}.csv"] if f.exists()]
     # Only if it exists: step 5e is non-fatal, so a night the stats API was
     # down has no new splits file and `git add` on a missing path fails the
     # whole commit. The un-revisioned floor file is staged too, for the one

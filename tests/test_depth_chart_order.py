@@ -373,6 +373,10 @@ def test_the_conditional_rows_actually_resolve():
     ("LAC", "Kris Dunn", 2, "was SG1 before Ingram"),
     ("PHX", "Khaman Maluach", 2, "was C1 before Ighodaro"),
     ("LAL", "Ziaire Williams", 2, "moved to SF where Thybulle is already 1"),
+    # 2026-12-01
+    ("OKC", "Ajay Mitchell", 1, "force start at SG"),
+    ("OKC", "Jared McCain", 2, "was SG1 before Mitchell"),
+    ("OKC", "Cason Wallace", 3, "moved down one; he is OUT so it asserts on his return"),
 ])
 def test_the_second_batch_pins(pins, team, player, rank, why):
     assert pins.get((team, player)) == rank, (

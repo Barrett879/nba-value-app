@@ -21,6 +21,7 @@ These tests pin the three properties that fix depends on:
 from __future__ import annotations
 import ast
 import csv
+import pathlib
 import sys
 from pathlib import Path
 
@@ -316,9 +317,16 @@ def test_every_request_path_call_passes_the_roster_layer(rel):
 # data/position_overrides.csv is EDITORIAL and outranks every scraped position,
 # so every surface that SHOWS a position has to apply it. Three pages did not,
 # and read a different position from the board for 39 of 45 overridden players.
+# pages/Trade_Machine.py joined on 2026-12-01. It was missing from this list
+# AND from the override chain: it took its position from cache/team_pages.json,
+# a nightly artifact, so a change was instant on /Rosters and a day late there.
+# A surface absent from this list is a surface nothing checks.
 _SHOWS_A_POSITION = ["app.py", "pages/Rosters.py", "pages/Rankings.py",
                      "pages/Free_Agent_Class.py", "pages/Team_Analysis.py",
-                     "scripts/build_static.py"]
+                     "pages/Trade_Machine.py", "scripts/build_static.py"]
+# The two that resolve a position WITHOUT resolve_position, so the AST walk
+# below has nothing to anchor on and they are checked by call instead.
+_BY_CALL = {"pages/Rosters.py", "pages/Trade_Machine.py"}
 
 
 @pytest.mark.parametrize("rel", _SHOWS_A_POSITION)
@@ -331,11 +339,16 @@ def test_every_displayed_position_applies_the_overrides(rel):
     call sites, because the import line alone satisfied it: Kevin Durant read
     SG/SF on Rankings against PF/SF on the board and the suite was green.
     """
-    if rel == "pages/Rosters.py":
-        # no resolve_position at all: it reads the override index, then
-        # master_roster's pos directly
+    if rel in _BY_CALL:
+        # No resolve_position call to anchor on. Both now go through
+        # utils.display_position, which is the ONE function that decides a
+        # displayed position; it consults the override index itself and is
+        # tested directly on a DISAGREEING artifact further down this file.
+        # Before 2026-12-01 Rosters inlined `_posov.get(name) or ...` and the
+        # Trade Machine did not consult the file at all.
         src = (ROOT / rel).read_text()
-        assert "_posov.get(" in src or "_posov_idx.get(" in src, \
+        assert ("display_position(" in src
+                or "_posov.get(" in src or "_posov_idx.get(" in src), \
             f"{rel} no longer consults the override index"
         return
     exprs = _enclosing_exprs(ROOT / rel)
@@ -621,3 +634,171 @@ def test_both_readers_of_the_comment_convention_agree(tmp_path):
     assert len(rows) == len(loaded), (
         f"page reader sees {len(rows)} override rows, utils sees {len(loaded)}")
     assert {r["player"] for r in rows} == set(loaded)
+
+
+# ── one source for a position, on every surface that shows one ───────────────
+# Added 2026-12-01 after Barrett sent a Trade Machine card reading "SG" for a
+# player whose position_overrides row says PG/SG, with: "I feel like I've said
+# this a million times, everything should have the same source so that it's
+# consistent across the entire site". He is right, and it was not a missed
+# edit. The Trade Machine never read the override file at all: it took its
+# position from cache/team_pages.json, which IS built with overrides applied
+# but only once a night. So Rosters showed the new position immediately and
+# the Trade Machine showed the old one until the next rebuild, and that gap
+# reopened on every position change.
+#
+# utils.position_overrides' own docstring records the same class of failure
+# one round earlier: on 2026-11-13 the board and Rosters applied the file while
+# Rankings, Free Agent Class and Team Analysis did not, and 39 of 45 overridden
+# players read one position on the board and another on Rankings.
+
+# DERIVED from _SHOWS_A_POSITION above, plus Contract_Predictor, which shows a
+# position through its own suitor table. Two hand-kept lists of the same thing
+# is the bug this whole section is about, one level up.
+SHOWS_A_POSITION = ({pathlib.Path(r).name for r in _SHOWS_A_POSITION
+                     if r.startswith("pages/")} | {"Contract_Predictor.py"})
+
+
+def _renders_a_position(src: str) -> bool:
+    """Does this page put a position in front of a reader?"""
+    return '"pos"' in src or "resolve_position" in src
+
+
+def test_every_page_that_shows_a_position_applies_the_override_file():
+    """THE RULE: one file decides a position, everywhere, at request time.
+
+    A page that reads a prebuilt artifact instead is not wrong once, it is
+    wrong for as long as the artifact is old -- which is a different and worse
+    thing than a stale number, because the reader cannot see it.
+    """
+    missing = []
+    for f in sorted((ROOT / "pages").glob("*.py")):
+        if f.name not in SHOWS_A_POSITION:
+            continue
+        if "position_override" not in f.read_text():
+            missing.append(f.name)
+    assert not missing, (
+        "these pages show a position and never consult "
+        f"data/position_overrides.csv: {missing}")
+
+
+def test_the_list_of_position_surfaces_is_complete():
+    """The other half, so a SEVENTH page cannot quietly join the first six.
+
+    Without this the test above passes by shrinking its own list.
+    """
+    unlisted = [f.name for f in sorted((ROOT / "pages").glob("*.py"))
+                if f.name not in SHOWS_A_POSITION and _renders_a_position(f.read_text())]
+    assert not unlisted, (
+        f"{unlisted} render a position but are not in SHOWS_A_POSITION, so "
+        "nothing checks that they apply the override file")
+
+
+def test_a_prebuilt_artifact_is_only_ever_a_default():
+    """The Trade Machine may still READ team_pages.json -- that artifact
+    carries salary, value and score too. What it must not do is take the
+    position from it without letting the live file win."""
+    src = (ROOT / "pages" / "Trade_Machine.py").read_text()
+    assert "team_pages.json" in src, "fixture stale: it no longer reads that file"
+    assert "position_override" in src, (
+        "Trade_Machine reads the nightly team_pages.json artifact and must "
+        "override its position from data/position_overrides.csv at request "
+        "time, or a position change is a day late here and immediate on "
+        "/Rosters")
+
+
+# ── display_position: the one function, tested on the disagreement ──────────
+
+def test_the_override_beats_a_stale_artifact():
+    """THE PROPERTY THAT MATTERS, and the one the site got wrong.
+
+    Checking that the two agree today proves nothing: cache/team_pages.json is
+    built WITH the override file applied, so they agree for most of any day and
+    disagree only between a position change and the next nightly. That window
+    is exactly when the Trade Machine was wrong. So the test hands it a
+    DISAGREEING pair, which is the state the bug lived in.
+    """
+    import utils
+    idx = utils.NameIndex({"Mikel Brown Jr.": "PG/SG"})
+    # "SG/PG" is literally what team_pages.json still carried for him while
+    # /Rosters was already showing PG
+    assert utils.display_position("Mikel Brown Jr.", "SG/PG", idx) == "PG/SG"
+    assert utils.display_position("Mikel Brown Jr.", "SG/PG", idx).split("/")[0] == "PG"
+
+
+def test_the_fallback_is_used_when_no_row_exists():
+    """Most players have no override row, and they must keep their real
+    position rather than being blanked by a lookup miss."""
+    import utils
+    idx = utils.NameIndex({"Someone Else": "C/PF"})
+    assert utils.display_position("Unlisted Player", "SF/SG", idx) == "SF/SG"
+
+
+def test_a_sentinel_never_reaches_a_position_chip():
+    """Some feeds pad an empty cell with an em dash, and "—" is a sentinel
+    elsewhere in this repo. The Trade Machine's free-agent path stripped it by
+    hand; the shared function does it for every caller."""
+    import utils
+    idx = utils.NameIndex({})
+    assert utils.display_position("X", "—", idx) == ""
+    assert utils.display_position("X", "— ", idx) == ""
+    assert utils.display_position("X", None, idx) == ""
+
+
+def test_it_resolves_through_the_name_matcher():
+    """Never a bare key: the files spell suffixes differently."""
+    import utils
+    idx = utils.NameIndex({"Bobby Portis Jr.": "PF/C"})
+    assert utils.display_position("Bobby Portis", "SF", idx) == "PF/C"
+
+
+def _pos_value_sources(path):
+    """[(lineno, source of the expression behind a rendered "pos")].
+
+    A card's position is a dict entry `"pos": <expr>`. When that expr is a bare
+    name, the binding is followed, because `pos = display_position(...)` one
+    line up is the same consult written differently.
+    """
+    tree = ast.parse(path.read_text())
+    binds = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    binds[t.id] = ast.unparse(node.value)
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        for k, v in zip(node.keys, node.values):
+            if isinstance(k, ast.Constant) and k.value == "pos":
+                src = ast.unparse(v)
+                if isinstance(v, ast.Name):
+                    src = binds.get(v.id, src)
+                out.append((getattr(v, "lineno", 0), src))
+    return out
+
+
+@pytest.mark.parametrize("rel", sorted(_BY_CALL))
+def test_every_rendered_position_goes_through_the_shared_function(rel):
+    """PER CALL SITE, not per file, and that distinction is the whole test.
+
+    The first version asserted "display_position(" appeared somewhere in the
+    source. Deleting the consult from the Trade Machine's ROSTER cards left it
+    in the sign-and-trade path, so the string was still there and the suite
+    stayed green with the bug back -- which is the identical failure the
+    docstring of test_every_displayed_position_applies_the_overrides records
+    for its own first version. Checking a file contains a word says nothing
+    about the line that renders the card.
+    """
+    sites = _pos_value_sources(ROOT / rel)
+    assert sites, f"{rel}: no rendered \"pos\" entry found; this test is blind"
+    # An explicit empty LITERAL is exempt, and only that. Rosters appends a few
+    # notable unsigned players with "pos": "" and "slot": "", which is a
+    # deliberate "no position, no column" rather than a resolution that forgot
+    # to consult the file. Exempting any constant would let "SF" through.
+    bad = [(ln, src) for ln, src in sites
+           if src not in ("''", '""') and "display_position" not in src]
+    assert not bad, (
+        f"{rel} renders a position without the shared resolver at: "
+        + "; ".join(f"line {ln}: {src!r}" for ln, src in bad))

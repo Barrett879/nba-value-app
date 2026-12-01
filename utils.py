@@ -6232,6 +6232,33 @@ def position_override_index() -> "NameIndex":
     return NameIndex(position_overrides())
 
 
+def display_position(name: str, fallback, index: "NameIndex | None" = None) -> str:
+    """The position to SHOW for `name`: the hand-set file first, else fallback.
+
+    ONE FUNCTION, so every surface resolves a position the same way. They did
+    not. On 2026-11-13 the board and /Rosters applied position_overrides.csv
+    while Rankings, Free Agent Class and Team Analysis did not, and 39 of 45
+    overridden players read one position on the board and another on Rankings.
+    On 2026-12-01 the Trade Machine was found taking its position from
+    cache/team_pages.json alone -- an artifact that IS built with this file
+    applied, but only once a night, so a change was instant on /Rosters and a
+    day late there. Barrett, who had asked for this more than once: "everything
+    should have the same source so that it's consistent across the entire site".
+
+    `fallback` is whatever the caller already had: a roster row's scraped
+    position, or a prebuilt artifact's. It is a DEFAULT and never a winner.
+    The em dash and stray punctuation some feeds pad an empty cell with are
+    stripped, because "—" is a sentinel elsewhere in this repo and must not
+    reach a position chip.
+
+    Returns the FULL "PG/SG" string. The caller splits for a column, since the
+    first position is what decides one -- see data/position_overrides.csv.
+    """
+    idx = position_override_index() if index is None else index
+    hit = idx.get(name)
+    return str(hit or fallback or "").strip().strip("—- ").strip()
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def team_corrections() -> dict:
     """{normalized name: NBA 3-letter code} from data/team_corrections.csv.

@@ -29,7 +29,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    TEAM_HEX, TEAM_HEX_2,
                    _headshot_id_map, fetch_dlebron, fetch_injuries, injury_is_out,
                    render_footer, render_nav,
-                   position_override_index,
+                   display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
                    unavailable_players)
 
@@ -571,7 +571,7 @@ def _payload() -> str:
                     value = float(_mm.group(1)) if _mm else None
                 sal = 0.0
             o = opts.get(name) or {}
-            pos = (_posov.get(name) or (r.get("pos") or "")).strip()
+            pos = display_position(name, r.get("pos"), _posov)
             _pn = (_pin.get(abbr) or NameIndex()).get(name)
             _ij = _inj_idx.get(name)
             players.append({
