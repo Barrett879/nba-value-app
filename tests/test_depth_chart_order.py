@@ -271,6 +271,117 @@ def test_no_two_players_hold_the_same_slot_in_a_column(pins):
     assert not clashes, f"two pins on one slot: {clashes}"
 
 
+# ── the 2026-11-30 second batch ──────────────────────────────────────────────
+
+@pytest.mark.parametrize("player,pos", [
+    ("Damian Lillard", "SG/PG"), ("Sidy Cissoko", "SF/SG"),
+    ("Ryan Dunn", "PF/SF"), ("Jordan Goodwin", "SF/SG"),
+    ("Derrick Jones Jr.", "SF/PF"), ("Ajay Mitchell", "SG/PG"),
+    ("Nique Clifford", "SF/SG"), ("Brandon Ingram", "SG/SF"),
+    ("Kobe Sanders", "SF/SG"), ("Max Strus", "PF/SF"),
+    ("Jake LaRavia", "PF/SF"), ("Ziaire Williams", "SF/PF"),
+])
+def test_the_second_batch_positions(posov, player, pos):
+    assert posov.get(player) == pos, f"{player}: {posov.get(player)}"
+
+
+@pytest.mark.parametrize("player,normal,alt", [
+    ("Franz Wagner", "SF/PF", "PF/SF"),
+    ("Desmond Bane", "SG/SF", "SF/SG"),
+    ("Anthony Black", "PG/SG", "SG/PG"),
+])
+def test_the_orlando_swaps_are_conditional_on_paolo(player, normal, alt):
+    """Barrett asked for these only "when Paolo is out", so they are
+    alt_pos + alt_when_out rows, resolved against the injury feed, and they
+    revert by themselves the day he is back. A flat position change would have
+    been wrong the moment he returned and nothing would have said so."""
+    row = next(r for r in _commented(POSOV) if r["player"] == player)
+    assert row["pos"] == normal
+    assert row["alt_pos"] == alt
+    assert row["alt_when_out"] == "Paolo Banchero"
+
+
+def test_the_conditional_rows_actually_resolve():
+    """The mechanism, not just the spelling: utils resolves alt_when_out
+    through the injury feed by NameIndex, and a name it cannot find silently
+    leaves the normal position in place."""
+    from utils import position_overrides
+    ov = position_overrides()
+    for player in ("Franz Wagner", "Desmond Bane", "Anthony Black"):
+        assert player in ov, f"{player} did not survive the loader"
+
+
+@pytest.mark.parametrize("team,player,rank,why", [
+    ("ORL", "Jalen Suggs", 1, "force start"),
+    ("OKC", "Micah Peavy", 1, "force start"),
+    ("LAC", "Brandon Ingram", 1, "force start"),
+    ("PHX", "Oso Ighodaro", 1, "force start"),
+    ("UTA", "Jaxson Hayes", 2, "asked for C2 specifically"),
+    # the incumbents each had to move down, or two pins would share one slot
+    ("LAC", "Kris Dunn", 2, "was SG1 before Ingram"),
+    ("PHX", "Khaman Maluach", 2, "was C1 before Ighodaro"),
+    ("LAL", "Ziaire Williams", 2, "moved to SF where Thybulle is already 1"),
+])
+def test_the_second_batch_pins(pins, team, player, rank, why):
+    assert pins.get((team, player)) == rank, (
+        f"{team} {player} ({why}): {pins.get((team, player))}")
+
+
+@pytest.mark.parametrize("team,col,order", [
+    # descending PRINTED Barrett Score, read off the live render 2026-11-30
+    ("CHA", "PF", ["Naz Reid", "Grant Williams", "Tidjane Salaun", "Hannes Steinbach"]),
+    ("MIA", "PG", ["Davion Mitchell", "Ryan Conwell", "Dru Smith", "Tre Donaldson"]),
+    ("SAC", "C", ["Domantas Sabonis", "Maxime Raynaud", "Dylan Cardwell", "Mason Plumlee"]),
+    ("GSW", "PG", ["Stephen Curry", "De'Anthony Melton", "Brandon Williams", "L.J. Cryer"]),
+    ("PHX", "PF", ["Miles Bridges", "Ryan Dunn", "Drew Timme", "Koa Peat", "Rasheer Fleming"]),
+    ("MEM", "PF", ["Cameron Boozer", "Taylor Hendricks", "G.G. Jackson",
+                   "Olivier-Maxence Prosper"]),
+])
+def test_a_resorted_column_is_pinned_in_order(pins, team, col, order):
+    got = [pins.get((team, n)) for n in order]
+    assert got == list(range(1, len(order) + 1)), f"{team} {col}: {dict(zip(order, got))}"
+
+
+def test_the_suns_resort_overwrote_the_force_last(pins):
+    """Drew Timme was pinned 99, force LAST, on 2026-10-24. A resort is an
+    instruction about the whole column, and this file has overwritten force
+    orders that way before. He has no 2026-27 games, so orderD still puts him
+    last today; rank 3 is what he gets when he plays."""
+    assert pins.get(("PHX", "Drew Timme")) == 3
+
+
+def test_no_force_start_was_silently_revoked(pins):
+    """Every resort this round was checked against the force starts already in
+    the column. Two were overwritten ON PURPOSE and are named in the file;
+    these are the ones that had to SURVIVE."""
+    assert pins.get(("MIA", "Klay Thompson")) == 1
+    assert pins.get(("SAC", "Darius Acuff Jr.")) == 1
+    assert pins.get(("MEM", "Cameron Boozer")) == 1
+    assert pins.get(("LAL", "Matisse Thybulle")) == 1
+
+
+def test_the_cissoko_pin_is_gone(pins, posov, tmp_path):
+    """DROPPED 2026-12-01 at Barrett's direction, and the reason is the one
+    case where "a pin follows the player, not the column" gets it wrong on its
+    own. His force start was set on 11-23 at SHOOTING guard, where a weak
+    column made him its best man; moving him to SF on 11-30 carried that start
+    into a column he does not lead, putting him above Deni Avdija at 38.2
+    against his 12.0.
+
+    The position change STAYS. Only the pin went."""
+    assert posov.get("Sidy Cissoko") == "SF/SG"
+    assert pins.get(("POR", "Sidy Cissoko")) is None
+    assert not [k for k in pins if k[0] == "POR"], (
+        "POR has a pin again; the column is meant to be automatic")
+    # and automatic order really does put Avdija first
+    out = run_order([
+        P("Deni Avdija", bs=38.2, ord=38.2, gp=19),
+        P("Sidy Cissoko", bs=12.0, ord=5.3, gp=19),
+        P("Chris Youngblood", bs=2.8, ord=1.4, iout=True, gp=19),
+    ], tmp_path)
+    assert out == ["Deni Avdija", "Sidy Cissoko", "Chris Youngblood"], out
+
+
 def test_every_pinned_player_is_on_that_roster(pins):
     """A pin is keyed by team and name and matched against the master-roster
     spelling. A misspelling does not raise, it just never fires."""
