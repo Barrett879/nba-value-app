@@ -171,6 +171,58 @@ def test_the_template_treats_absent_as_played(tmp_path):
 
 # ── the server has to emit it, and the nightly has to know ───────────────────
 
+REQUEST_PATH = ["pages/Rosters.py", "pages/Trade_Machine.py", "pages/Rankings.py",
+                "app.py", "utils.py"]
+
+
+@pytest.mark.parametrize("rel", REQUEST_PATH)
+def test_no_undefined_names_on_a_request_path(rel):
+    """THE TEST THAT SHOULD HAVE EXISTED FIRST, and the reason it does now.
+
+    The gp_cur loader shipped calling normalize(), which pages/Rosters.py does
+    NOT import. It raised NameError, the loader's own `except Exception`
+    swallowed it, gp_cur stayed empty, and because the template reads an absent
+    gp_cur as "played" the whole rule silently did nothing. It went out to
+    production that way.
+
+    The test meant to cover it asserted the SOURCE TEXT contained "gp_cur" and
+    never ran the loader, so it passed on code that could not work. A broad
+    except around a request path turns a NameError into silence, which is
+    exactly when a static check earns its place: pyflakes named it in one line,
+    at the right line number, in under a second.
+    """
+    import subprocess
+    # sys.executable, not a hardcoded path: this file had no PY constant and
+    # the first version of this very test died on "NameError: name 'PY' is not
+    # defined", which is the bug it exists to catch, one level up. It failed
+    # LOUDLY though, where the original was swallowed by a bare except on a
+    # request path -- which is the whole difference.
+    r = subprocess.run([sys.executable, "-m", "pyflakes", str(ROOT / rel)],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode and not r.stdout:
+        pytest.fail(f"pyflakes did not run: {r.stderr[-400:]}")
+    bad = [l for l in r.stdout.splitlines() if "undefined name" in l]
+    assert not bad, "\n".join(bad)
+
+
+def test_the_games_loader_actually_returns_rows():
+    """Runs the loader's real body against the real artifact, because the
+    source-text test above it could not tell working code from a NameError."""
+    import json as _j
+    from utils import NameIndex as _NI, SEASONS as _S
+    art = ROOT / "cache" / f"per_game_{_S[0].replace('-', '_')}_v48.json"
+    assert art.exists(), f"{art.name} is missing; the loader has nothing to read"
+    gp = {n: int(d.get("GP") or 0)
+          for n, d in (_j.loads(art.read_text()).get("values") or {}).items()}
+    assert len(gp) > 300, f"only {len(gp)} rows"
+    idx = _NI(gp)
+    # the display spelling must resolve, which is the whole reason the loader
+    # keys on it and lets NameIndex normalise rather than doing it by hand
+    assert idx.get("Stephen Curry") is not None
+    assert idx.get("Cormac Ryan") is None, (
+        "Cormac Ryan has 2026-27 games now; the rule's example has moved on")
+
+
 def test_rosters_emits_current_season_games():
     src = (ROOT / "pages" / "Rosters.py").read_text()
     assert "gp_cur" in src

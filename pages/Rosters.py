@@ -370,10 +370,18 @@ def _payload() -> str:
         import json as _j
         _pg = _ROOT / "cache" / f"per_game_{_CUR.replace('-', '_')}_v48.json"
         for _nm, _d in (_j.loads(_pg.read_text()).get("values") or {}).items():
-            gp_cur[normalize(_nm)] = int(_d.get("GP") or 0)
+            # KEYED BY THE DISPLAY NAME, because NameIndex normalises on add()
+            # and on get(). The first version called normalize() here, which is
+            # NOT imported in this module: it raised NameError, the except below
+            # swallowed it, and gp_cur stayed empty, so the whole rule silently
+            # did nothing. It shipped that way. The test that was supposed to
+            # cover it only asserted the SOURCE TEXT was present and never ran
+            # the loader; tests/test_depth_chart_order.py now runs pyflakes over
+            # this file, which names an undefined local instantly.
+            gp_cur[_nm] = int(_d.get("GP") or 0)
     except Exception:
         gp_cur = {}
-    gp_idx = NameIndex({k: v for k, v in gp_cur.items()}) if gp_cur else None
+    gp_idx = NameIndex(gp_cur) if gp_cur else None
 
     # last season's per-game line + D-LEBRON
     box = NameIndex()
