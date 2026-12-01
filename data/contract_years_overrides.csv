@@ -1,0 +1,16 @@
+# Hand-verified contract rows that OUTRANK the Basketball Reference scrape.
+# Read by scripts/build_contract_years.py AFTER the merge, so a row here always
+# wins. Every row needs a source: once it reaches the Trade Machine a wrong
+# figure here is indistinguishable from a scraped one.
+#
+# WHY THIS FILE EXISTS. Basketball Reference can TRUNCATE A NON-GUARANTEED TAIL.
+# Isaiah Crawford signed four years with Houston in the 2026 offseason and its
+# page shows two, because seasons three and four are non-guaranteed. The
+# opposite case exists too and must NOT be overridden: Nikola Topic reads one
+# year there because Oklahoma City DECLINED his rookie option on 2026-10-31,
+# which is the correct post-decline state. So a scrape being SHORTER is not by
+# itself evidence of anything; each case is settled by hand or left alone.
+#
+# Columns match data/contract_years_<season>.csv, plus `source`.
+team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,source
+HOU,Isaiah Crawford,4,0,team_option,2029-30,2026:N|2027:N|2028:N|2029:T,hoopsrumors.com 2026-10-18 roster check: his salary is non-guaranteed and he signed a four-year contract with Houston this offseason. basketball-reference /contracts/HOU.html shows only 2026-27 and 2027-28, truncating the non-guaranteed tail. Adjudicated 2026-11-30 against two further contract trackers carrying identical season figures.

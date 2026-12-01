@@ -63,6 +63,7 @@ DATA_CHECKS = (
     ("scripts/check_board_gp.py", "games played vs the schedule"),
     ("scripts/check_next_contracts.py", "Next $ is populated"),
     ("scripts/check_season_surfaces.py", "no team dropped from the pool"),
+    ("scripts/check_contract_years.py", "both contract artifacts agree"),
 )
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -454,6 +455,31 @@ def main() -> int:
                   f"previous revision with a stamp to carry forward. "
                   f"check_next_contracts will refuse the commit.")
     print(f"  (expecting {nc_paths[0].name})")
+
+    # ---- 3d CONTRACT YEARS ---------------------------------------------
+    # data/contract_years_<season>.csv is what the Trade Machine and /Rosters
+    # read for every contract-length chip. It was built from Spotrac, Spotrac
+    # began answering 403 on 2026-11-18, and NOTHING ELSE REBUILT IT: by
+    # 2026-11-30 it disagreed with the nightly next_contracts artifact about 17
+    # players, so the site showed Stephen Curry on an expiring deal while
+    # Rankings showed him $55.7M for 2027-28, and still had Kawhi Leonard on the
+    # Clippers four months after the trade. The rebuild lives here, upstream of
+    # the check in DATA_CHECKS that compares the two, for the same reason 3c
+    # sits upstream of check_next_contracts: a check whose repair step runs
+    # after it can only ever report, never heal.
+    #
+    # NON-FATAL. It is a 30-page scrape of a site that can rate-limit, and the
+    # committed file is stale-but-present rather than absent if it fails. The
+    # check downstream is what decides whether tonight ships.
+    try:
+        if sh(["scripts/build_contract_years.py", "--write"],
+              "contract years", check=False):
+            print("  contract years rebuilt")
+        else:
+            print("  WARNING: contract years did not rebuild; the committed "
+                  "file stands. check_contract_years decides from here.")
+    except Exception as e:
+        print(f"  WARNING: build_contract_years raised {type(e).__name__}: {e}")
 
     # ---- 4 BUILD -------------------------------------------------------
     try:

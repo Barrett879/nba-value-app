@@ -1,44 +1,36 @@
 # Years remaining on every contract on the 2026-27 books, per player.
-# Source: spotrac.com/nba/<team>/yearly (canonical, and current --
-#   BBRef's contract tables still show pre-2026-offseason deals).
+#
+# SOURCE: basketball-reference.com/contracts/<TEAM>.html, the PER-TEAM pages,
+#   rebuilt by scripts/build_contract_years.py. Never the league-wide
+#   /contracts/players.html, which SUMS every team paying a player.
+#
+# This file was built from spotrac.com until 2026-11-30. Spotrac has answered
+#   403 to this machine since 2026-11-18, so its builder could not run, and
+#   nothing else rebuilt the file: 129 of 404 live rows had gone stale and 30
+#   players had no row at all. The old builder preferred Spotrac because BBRef
+#   "still show[s] pre-2026-offseason deals"; that is no longer true, checked
+#   against its own example (Trae Young now reads 4 seasons to 2029-30 with a
+#   player option, the deal it was said to be missing).
+#
 # years_left counts seasons from 2026-27 forward that still owe money;
-#   last_year_type is what the FINAL of those seasons is, so a label
-#   reads '2' for two guaranteed years and '1+TO' for one guaranteed
-#   year followed by a team option.
+#   guaranteed_years is how many LEADING seasons the team is committed to;
+#   last_year_type is what the FINAL of those seasons is, so a label reads
+#   '2' for two guaranteed years and '1+TO' for one guaranteed year followed
+#   by a team option.
 # seasons: per-year detail -- G guaranteed, T team option, P player option,
-#   M mutual option, W two-way.
-# A player missing from the Spotrac pull may be transcribed here from a
-# source we DO hold, and marked. 2026-11-20: Moritz Wagner, whose option
-# year matters because the Free Agent Class board decides who is a free
-# agent next offseason from this file -- both data/real_signings_2026.csv
-# and data/master_roster.csv record his deal as 2yr/$19M with a SECOND-YEAR
-# MUTUAL OPTION, so 2027 is M, not G. Transcription only, no inference:
-# players whose option structure we cannot source are left out, and the
-# board's fallback treats a multi-year signing as running through the
-# board year. Jalen Duren (5yr) and Peyton Watson (4yr) are two such gaps.
-# 2026-11-28: Kevin Porter Jr. moved MIL -> ORL. He was carried here as a
-# one-year MIL guarantee ending 2026-27, which made every status source read
-# him as a 2027 UFA. He signed with Orlando on 2026-11-25: two years at the
-# veteran minimum with a TEAM OPTION on 2027-28, so 2027 is T and the deal
-# ends 2027-28. TRANSCRIPTION ONLY, and NOT from Spotrac, which 403s this
-# machine: the term is Hoops Rumors' report of the Magic press release
-# (Charania / Beede), and BBRef /contracts/ORL.html still did not list him on
-# 2026-11-28. Re-source the option year when Spotrac is reachable again; if it
-# turns out to be a player option rather than a team option, this row's T
-# becomes P and his status flips from Team Option to Player Option.
-# 2026-11-29: ADDED Gabe Vincent (SAC). He signed a NON-GUARANTEED deal on
-# 2026-11-23 and had NO row here at all, so he had no contract-end record
-# (451 of 483 board players had one) and the status chain defaulted him to
-# UFA. The live panel read 'SAC ... UFA' while he was under contract, and
-# cache/fa_pool_v1.json still offered him to the Trade Machine as an ATL
-# free agent. Term confirmed from BBRef /contracts/SAC.html, which lists
-# $1,970,799 for 2026-27 and NO later column, against Emanuel Sharp's four
-# on the same page; three controls (Sabonis, Vincent, LaVine) present, so
-# the parse is not reading an empty page. ONE year, ending 2026-27.
-# RESOLVING CONDITION, not a tense: a non-guaranteed salary becomes fully
-# guaranteed on 2027-01-10. If he is still on the roster then, 2026:N
-# should become 2026:G. If he is waived before it, this row should go and
-# he becomes a free agent again.
+#   M mutual option, N not fully guaranteed, W two-way.
+#
+# THREE THINGS THE SOURCE CANNOT BE TRUSTED FOR, all handled by the builder:
+#   * a team's STRETCHED DEAD MONEY renders as an ordinary contract row, marked
+#     as a team option. Those rows are excluded by the same classify_row that
+#     scripts/build_next_contracts.py uses, so the two builders cannot drift.
+#   * TWO-WAY contracts are almost entirely absent (1 of 71). master_roster.csv
+#     is authoritative for those and overrides both this file and the source.
+#   * a MUTUAL option and a PARTLY GUARANTEED year have no mark in its legend.
+#     Where the two agree on the shape of a contract, the richer label is kept.
+# A player the source has no row for is CARRIED FORWARD from the previous
+#   build and reported, never silently dropped: Kevin Porter Jr. appears there
+#   only as Milwaukee dead money although Orlando employs him.
 team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,spotrac_player
 ATL,Dyson Daniels,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Dyson Daniels
 ATL,Jalen Johnson,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jalen Johnson
@@ -48,8 +40,8 @@ ATL,Aaron Wiggins,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Aaron Wiggins
 ATL,Asa Newell,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Asa Newell
 ATL,Corey Kispert,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Corey Kispert
 ATL,Nickeil Alexander-Walker,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Nickeil Alexander-Walker
-ATL,Buddy Hield,2,1,player_option,2027-28,2026:G|2027:P,Buddy Hield
-ATL,Devin Carter,2,1,team_option,2027-28,2026:G|2027:T,Devin Carter
+CHI,Buddy Hield,2,1,player_option,2027-28,2026:G|2027:P,Buddy Hield
+BOS,Devin Carter,1,0,two_way,2026-27,2026:W,Devin Carter
 ATL,Onyeka Okongwu,2,2,guaranteed,2027-28,2026:G|2027:G,Onyeka Okongwu
 ATL,C.J. McCollum,1,1,guaranteed,2026-27,2026:G,C.J. McCollum
 ATL,Jalen Wilson,1,0,two_way,2026-27,2026:W,Jalen Wilson
@@ -58,10 +50,10 @@ ATL,Keshon Gilbert,1,0,two_way,2026-27,2026:W,Keshon Gilbert
 ATL,Luguentz Dort,1,1,guaranteed,2026-27,2026:G,Luguentz Dort
 ATL,Mouhamed Gueye,1,0,non_guaranteed,2026-27,2026:N,Mouhamed Gueye
 ATL,RayJ Dennis,1,0,two_way,2026-27,2026:W,RayJ Dennis
-ATL,Ryan Nembhard,1,1,guaranteed,2026-27,2026:G,Ryan Nembhard
+DEN,Ryan Nembhard,1,0,two_way,2026-27,2026:W,Ryan Nembhard
 BKN,Joshua Jefferson,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Joshua Jefferson
 BKN,Mikel Brown Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Mikel Brown Jr.
-BKN,Ben Saraf,3,1,non_guaranteed,2028-29,2026:G|2027:T|2028:N,Ben Saraf
+BKN,Ben Saraf,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Ben Saraf
 BKN,Danny Wolf,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Danny Wolf
 BKN,Drake Powell,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Drake Powell
 BKN,Egor Demin,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Egor Demin
@@ -77,36 +69,37 @@ BKN,Michael Porter Jr.,1,1,guaranteed,2026-27,2026:G,Michael Porter Jr.
 BKN,Noah Clowney,1,1,guaranteed,2026-27,2026:G,Noah Clowney
 BKN,Tyler Bilodeau,1,0,two_way,2026-27,2026:W,Tyler Bilodeau
 BOS,Neemias Queta,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Neemias Queta
-BOS,Chris Cenac Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Chris Cenac Jr.
+BOS,Chris Cenac Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Chris Cenac Jr.
 BOS,Jayson Tatum,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Jayson Tatum
-BOS,Jordan Walsh,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,Jordan Walsh
+BOS,Jordan Walsh,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jordan Walsh
 BOS,Ron Harper Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Ron Harper Jr.
 BOS,Derrick White,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Derrick White
 BOS,Hugo Gonzalez,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Hugo Gonzalez
-BOS,Mitchell Robinson,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Mitchell Robinson
+BOS,Mitchell Robinson,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Mitchell Robinson
 BOS,Sam Hauser,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Sam Hauser
 BOS,Baylor Scheierman,2,1,team_option,2027-28,2026:G|2027:T,Baylor Scheierman
 BOS,Paul George,2,1,player_option,2027-28,2026:G|2027:P,Paul George
-BOS,Payton Pritchard,2,2,guaranteed,2027-28,2026:G|2027:G,Payton Pritchard
+BOS,Payton Pritchard,4,3,non_guaranteed,2029-30,2026:G|2027:G|2028:G|2029:N,Payton Pritchard
 BOS,Amari Williams,1,0,two_way,2026-27,2026:W,Amari Williams
 BOS,Luka Garza,1,1,guaranteed,2026-27,2026:G,Luka Garza
 BOS,Mike Conley,1,1,guaranteed,2026-27,2026:G,Mike Conley
-CHA,Christian Anderson,4,2,non_guaranteed,2029-30,2026:G|2027:G|2028:T|2029:N,Christian Anderson
+CHA,Christian Anderson,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Christian Anderson
 CHA,Hannes Steinbach,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Hannes Steinbach
 CHA,Naz Reid,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Naz Reid
 CHA,Coby White,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Coby White
-CHA,Dorian Finney-Smith,3,1,player_option,2028-29,2026:G|2027:N|2028:P,Dorian Finney-Smith
+ATL,Dorian Finney-Smith,3,1,player_option,2028-29,2026:G|2027:N|2028:P,Dorian Finney-Smith
+ATL,Henri Veesaar,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,
 CHA,Kon Knueppel,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Kon Knueppel
 CHA,Liam McNeeley,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Liam McNeeley
 CHA,Ryan Kalkbrenner,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Ryan Kalkbrenner
 CHA,Sion James,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Sion James
 CHA,Grayson Allen,2,1,player_option,2027-28,2026:G|2027:P,Grayson Allen
-CHA,Kylan Boswell,2,0,two_way,2027-28,2026:W|2027:W,Kylan Boswell
-CHA,Michael Ajayi,2,0,two_way,2027-28,2026:W|2027:W,Michael Ajayi
+CHA,Kylan Boswell,1,0,two_way,2026-27,2026:W,Kylan Boswell
+CHA,Michael Ajayi,1,0,two_way,2026-27,2026:W,Michael Ajayi
 CHA,Royce O'Neale,2,2,guaranteed,2027-28,2026:G|2027:G,Royce O'Neale
 CHA,Tidjane Salaun,2,1,team_option,2027-28,2026:G|2027:T,Tidjane Salaun
-CHA,Tre Mann,2,1,team_option,2027-28,2026:G|2027:T,Tre Mann
-CHA,Brandon Miller,1,1,guaranteed,2026-27,2026:G,Brandon Miller
+WAS,Tre Mann,2,1,team_option,2027-28,2026:G|2027:T,Tre Mann
+CHA,Brandon Miller,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Brandon Miller
 CHA,Grant Williams,1,1,guaranteed,2026-27,2026:G,Grant Williams
 CHA,Mouhamadou Gueye,1,0,non_guaranteed,2026-27,2026:N,Mouhamadou Gueye
 CHA,Moussa Diabate,1,1,guaranteed,2026-27,2026:G,Moussa Diabate
@@ -115,14 +108,14 @@ CHA,Pat Connaughton,1,0,non_guaranteed,2026-27,2026:N,Pat Connaughton
 CHI,Caleb Wilson,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Caleb Wilson
 CHI,Dailyn Swain,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Dailyn Swain
 CHI,Josh Giddey,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Josh Giddey
-CHI,Noa Essengue,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Noa Essengue
+CHI,Noa Essengue,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Noa Essengue
 CHI,Patrick Williams,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Patrick Williams
 CHI,Matas Buzelis,2,1,team_option,2027-28,2026:G|2027:T,Matas Buzelis
 CHI,Nicolas Claxton,2,2,guaranteed,2027-28,2026:G|2027:G,Nicolas Claxton
 CHI,Norman Powell,2,1,team_option,2027-28,2026:G|2027:T,Norman Powell
 CHI,Rob Dillingham,2,1,team_option,2027-28,2026:G|2027:T,Rob Dillingham
 CHI,Tre Jones,2,1,team_option,2027-28,2026:G|2027:T,Tre Jones
-CHI,Zach Collins,2,1,team_option,2027-28,2026:G|2027:T,Zach Collins
+CHI,Zach Collins,2,2,guaranteed,2027-28,2026:G|2027:G,Zach Collins
 CHI,Isaac Okoro,1,1,guaranteed,2026-27,2026:G,Isaac Okoro
 CHI,Jalen Smith,1,1,guaranteed,2026-27,2026:G,Jalen Smith
 CHI,Jaylin Sellers,1,0,two_way,2026-27,2026:W,Jaylin Sellers
@@ -132,18 +125,23 @@ CLE,Donovan Mitchell,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:
 CLE,Evan Mobley,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Evan Mobley
 CLE,Jarrett Allen,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Jarrett Allen
 CLE,Sam Merrill,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Sam Merrill
-CLE,Tyrese Proctor,3,2,team_option,2028-29,2026:G|2027:Q|2028:T,Tyrese Proctor
-CLE,Dennis Schröder,2,1,non_guaranteed,2027-28,2026:G|2027:N,Dennis Schröder
+CLE,Tyrese Proctor,3,1,team_option,2028-29,2026:G|2027:Q|2028:T,Tyrese Proctor
+CHA,Dennis Schröder,2,1,non_guaranteed,2027-28,2026:G|2027:N,Dennis Schröder
 CLE,Jaylon Tyson,2,1,team_option,2027-28,2026:G|2027:T,Jaylon Tyson
 CLE,Craig Porter Jr.,1,0,non_guaranteed,2026-27,2026:N,Craig Porter Jr.
 CLE,Ernest Udeh Jr.,1,0,two_way,2026-27,2026:W,Ernest Udeh Jr.
-CLE,Max Strus,1,1,guaranteed,2026-27,2026:G,Max Strus
+LAC,Max Strus,1,1,guaranteed,2026-27,2026:G,Max Strus
 CLE,Nae'qwan Tomlin,1,1,guaranteed,2026-27,2026:G,Nae'qwan Tomlin
 CLE,Riley Minix,1,0,two_way,2026-27,2026:W,Riley Minix
 CLE,Thomas Bryant,1,1,guaranteed,2026-27,2026:G,Thomas Bryant
 CLE,Tristan Enaruna,1,0,two_way,2026-27,2026:W,Tristan Enaruna
+CLE,James Harden,3,2,player_option,2028-29,2026:G|2027:G|2028:P,
+CLE,Khalifa Diop,4,1,team_option,2029-30,2026:G|2027:N|2028:N|2029:T,
+CLE,Mario Hezonja,1,1,guaranteed,2026-27,2026:G,
+CLE,Meleek Thomas,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,
+CLE,Peyton Watson,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,
 DAL,Morez Johnson Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Morez Johnson Jr.
-DAL,PJ Washington,4,4,partly_guaranteed,2029-30,2026:G|2027:G|2028:Q|2029:Q,PJ Washington
+DAL,PJ Washington,4,2,partly_guaranteed,2029-30,2026:G|2027:G|2028:Q|2029:Q,PJ Washington
 DAL,Sergio de Larrea,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Sergio de Larrea
 DAL,Cooper Flagg,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Cooper Flagg
 DAL,Daniel Gafford,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Daniel Gafford
@@ -157,9 +155,9 @@ DAL,Zaccharie Risacher,2,1,team_option,2027-28,2026:G|2027:T,Zaccharie Risacher
 DAL,Dereck Lively II,1,1,guaranteed,2026-27,2026:G,Dereck Lively II
 DAL,Jett Howard,1,0,two_way,2026-27,2026:W,Jett Howard
 DAL,John Poulakidas,1,0,two_way,2026-27,2026:W,John Poulakidas
-DAL,Klay Thompson,1,1,guaranteed,2026-27,2026:G,Klay Thompson
+MIA,Klay Thompson,2,1,player_option,2027-28,2026:G|2027:P,Klay Thompson
 DAL,Marcus Sasser,1,1,guaranteed,2026-27,2026:G,Marcus Sasser
-DAL,Naji Marshall,1,1,guaranteed,2026-27,2026:G,Naji Marshall
+DAL,Naji Marshall,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Naji Marshall
 DAL,Tobi Lawal,1,0,two_way,2026-27,2026:W,Tobi Lawal
 DEN,Christian Braun,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Christian Braun
 DEN,Aaron Gordon,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Aaron Gordon
@@ -177,12 +175,12 @@ DET,Cade Cunningham,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Cade Cunn
 DET,Ebuka Okorie,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Ebuka Okorie
 DET,Chaz Lanier,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Chaz Lanier
 DET,John Collins,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,John Collins
-DET,Kevin Huerter,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Kevin Huerter
+DET,Kevin Huerter,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Kevin Huerter
 DET,Duncan Robinson,2,0,non_guaranteed,2027-28,2026:N|2027:N,Duncan Robinson
 DET,Isaiah Joe,2,1,team_option,2027-28,2026:G|2027:T,Isaiah Joe
 DET,Ron Holland II,2,1,team_option,2027-28,2026:G|2027:T,Ron Holland II
-DET,Ugonna Onyenso,2,0,two_way,2027-28,2026:W|2027:W,Ugonna Onyenso
-DET,Ausar Thompson,1,1,guaranteed,2026-27,2026:G,Ausar Thompson
+DET,Ugonna Onyenso,1,0,two_way,2026-27,2026:W,Ugonna Onyenso
+DET,Ausar Thompson,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Ausar Thompson
 DET,Daniss Jenkins,1,1,guaranteed,2026-27,2026:G,Daniss Jenkins
 DET,Elijah Harkless,1,0,two_way,2026-27,2026:W,Elijah Harkless
 DET,Gary Harris,1,1,guaranteed,2026-27,2026:G,Gary Harris
@@ -191,19 +189,24 @@ DET,Javonte Green,1,1,guaranteed,2026-27,2026:G,Javonte Green
 DET,Paul Reed,1,0,non_guaranteed,2026-27,2026:N,Paul Reed
 DET,Taurean Prince,1,1,guaranteed,2026-27,2026:G,Taurean Prince
 DET,Tolu Smith III,1,0,non_guaranteed,2026-27,2026:N,Tolu Smith III
+DET,Jalen Duren,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,
 GSW,Yaxel Lendeborg,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Yaxel Lendeborg
 GSW,Gui Santos,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Gui Santos
 GSW,Will Richard,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Will Richard
-GSW,Al Horford,2,1,player_option,2027-28,2026:G|2027:P,Al Horford
+GSW,Al Horford,2,2,guaranteed,2027-28,2026:G|2027:G,Al Horford
 GSW,Kristaps Porzingis,2,1,player_option,2027-28,2026:G|2027:P,Kristaps Porzingis
 GSW,Moses Moody,2,2,guaranteed,2027-28,2026:G|2027:G,Moses Moody
-GSW,Brandin Podziemski,1,1,guaranteed,2026-27,2026:G,Brandin Podziemski
+GSW,Brandin Podziemski,6,5,player_option,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:P,Brandin Podziemski
 GSW,Charles Bassey,1,0,non_guaranteed,2026-27,2026:N,Charles Bassey
 GSW,Draymond Green,1,1,guaranteed,2026-27,2026:G,Draymond Green
 GSW,Jimmy Butler,1,1,guaranteed,2026-27,2026:G,Jimmy Butler
 GSW,L.J. Cryer,1,0,two_way,2026-27,2026:W,L.J. Cryer
 GSW,Malevy Leons,1,0,two_way,2026-27,2026:W,Malevy Leons
-GSW,Stephen Curry,1,1,guaranteed,2026-27,2026:G,Stephen Curry
+GSW,Stephen Curry,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Stephen Curry
+GSW,Brandon Williams,1,0,non_guaranteed,2026-27,2026:N,
+GSW,De'Anthony Melton,2,1,player_option,2027-28,2026:G|2027:P,
+GSW,Gary Payton II,1,1,guaranteed,2026-27,2026:G,
+GSW,Georges Niang,1,0,non_guaranteed,2026-27,2026:N,
 HOU,Jabari Smith Jr.,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Jabari Smith Jr.
 HOU,Tari Eason,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Tari Eason
 HOU,Alperen Sengun,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Alperen Sengun
@@ -213,19 +216,20 @@ HOU,Kevin Durant,2,1,player_option,2027-28,2026:G|2027:P,Kevin Durant
 HOU,Marcus Smart,2,1,player_option,2027-28,2026:G|2027:P,Marcus Smart
 HOU,Reed Sheppard,2,1,team_option,2027-28,2026:G|2027:T,Reed Sheppard
 HOU,Steven Adams,2,2,guaranteed,2027-28,2026:G|2027:G,Steven Adams
-HOU,Amen Thompson,1,1,guaranteed,2026-27,2026:G,Amen Thompson
+HOU,Amen Thompson,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Amen Thompson
 HOU,Bogdan Bogdanovic,1,1,guaranteed,2026-27,2026:G,Bogdan Bogdanovic
 HOU,Fred VanVleet,1,1,guaranteed,2026-27,2026:G,Fred VanVleet
 HOU,J.D. Davison,1,0,non_guaranteed,2026-27,2026:N,J.D. Davison
 HOU,Jae’Sean Tate,1,0,non_guaranteed,2026-27,2026:N,Jae’Sean Tate
 HOU,Quadir Copeland,1,0,two_way,2026-27,2026:W,Quadir Copeland
 HOU,Tristen Newton,1,0,two_way,2026-27,2026:W,Tristen Newton
+HOU,Bruce Thornton,4,1,team_option,2029-30,2026:G|2027:N|2028:N|2029:T,
 IND,Aaron Nesmith,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Aaron Nesmith
 IND,T.J. McConnell,3,1,team_option,2028-29,2026:G|2027:N|2028:T,T.J. McConnell
 IND,Tyrese Haliburton,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Tyrese Haliburton
 IND,Andrew Nembhard,2,2,guaranteed,2027-28,2026:G|2027:G,Andrew Nembhard
 IND,Ivica Zubac,2,2,guaranteed,2027-28,2026:G|2027:G,Ivica Zubac
-IND,Jay Huff,2,1,team_option,2027-28,2026:Q|2027:T,Jay Huff
+IND,Jay Huff,2,0,non_guaranteed,2027-28,2026:Q|2027:N,Jay Huff
 IND,Johnny Furphy,2,1,team_option,2027-28,2026:G|2027:T,Johnny Furphy
 IND,Kelly Oubre Jr.,2,2,guaranteed,2027-28,2026:G|2027:G,Kelly Oubre Jr.
 IND,Obi Toppin,2,2,guaranteed,2027-28,2026:G|2027:G,Obi Toppin
@@ -238,20 +242,20 @@ IND,Jarace Walker,1,1,guaranteed,2026-27,2026:G,Jarace Walker
 IND,Kobe Brown,1,0,two_way,2026-27,2026:W,Kobe Brown
 IND,Larry Nance Jr.,1,1,guaranteed,2026-27,2026:G,Larry Nance Jr.
 LAC,Keaton Wagler,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Keaton Wagler
-LAC,Kobe Sanders,4,2,non_guaranteed,2029-30,2026:G|2027:G|2028:N|2029:N,Kobe Sanders
-LAC,Johni Broome,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Johni Broome
+LAC,Kobe Sanders,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Kobe Sanders
+MIN,Johni Broome,1,0,two_way,2026-27,2026:W,Johni Broome
 LAC,Jordan Miller,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Jordan Miller
 LAC,Yanic Konan Niederhauser,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Yanic Konan Niederhauser
-LAC,Cam Christie,2,0,team_option,2027-28,2026:N|2027:T,Cameron Christie
+LAC,Cam Christie,1,0,two_way,2026-27,2026:W,Cameron Christie
 LAC,Darius Garland,2,2,guaranteed,2027-28,2026:G|2027:G,Darius Garland
 LAC,Isaiah Jackson,2,2,guaranteed,2027-28,2026:G|2027:G,Isaiah Jackson
-LAC,Nick Martinelli,2,0,two_way,2027-28,2026:W|2027:W,Nick Martinelli
+LAC,Nick Martinelli,1,0,two_way,2026-27,2026:W,Nick Martinelli
 LAC,Rui Hachimura,2,1,team_option,2027-28,2026:G|2027:T,Rui Hachimura
 LAC,Brook Lopez,1,1,guaranteed,2026-27,2026:G,Brook Lopez
 LAC,Derrick Jones Jr.,1,1,guaranteed,2026-27,2026:G,Derrick Jones Jr.
-LAC,Kawhi Leonard,1,1,guaranteed,2026-27,2026:G,Kawhi Leonard
+TOR,Kawhi Leonard,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Kawhi Leonard
 LAC,Kris Dunn,1,1,guaranteed,2026-27,2026:G,Kris Dunn
-LAC,Sean Pedulla,1,0,two_way,2026-27,2026:W,Sean Pedulla
+SAC,Sean Pedulla,1,0,two_way,2026-27,2026:W,Sean Pedulla
 LAL,Austin Reaves,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Austin Reaves
 LAL,Cameron Carr,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Cameron Carr
 LAL,Quentin Grimes,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Quentin Grimes
@@ -260,8 +264,8 @@ LAL,Walker Kessler,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Walker 
 LAL,Luka Doncic,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Luka Doncic
 LAL,Adou Thiero,2,1,team_option,2027-28,2026:G|2027:T,Adou Thiero
 LAL,Bronny James,2,1,team_option,2027-28,2026:G|2027:T,Bronny James
-LAL,Collin Sexton,2,1,player_option,2027-28,2026:G|2027:P,Collin Sexton
-LAL,Dalton Knecht,2,1,team_option,2027-28,2026:G|2027:T,Dalton Knecht
+LAL,Collin Sexton,2,2,guaranteed,2027-28,2026:G|2027:G,Collin Sexton
+NYK,Dalton Knecht,1,0,two_way,2026-27,2026:W,Dalton Knecht
 LAL,Jaden Hardy,2,1,team_option,2027-28,2026:G|2027:T,Jaden Hardy
 LAL,Jarred Vanderbilt,2,1,player_option,2027-28,2026:G|2027:P,Jarred Vanderbilt
 LAL,AK Okereke,1,0,two_way,2026-27,2026:W,AK Okereke
@@ -271,17 +275,17 @@ LAL,Jake LaRavia,1,1,guaranteed,2026-27,2026:G,Jake LaRavia
 LAL,Kevon Looney,1,1,guaranteed,2026-27,2026:G,Kevon Looney
 LAL,Matisse Thybulle,1,1,guaranteed,2026-27,2026:G,Matisse Thybulle
 LAL,Ziaire Williams,1,1,guaranteed,2026-27,2026:G,Ziaire Williams
-MEM,Cameron Boozer,4,2,non_guaranteed,2029-30,2026:G|2027:G|2028:T|2029:N,Cameron Boozer
+MEM,Cameron Boozer,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Cameron Boozer
 MEM,Karim Lopez,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Karim Lopez
 MEM,Cam Spencer,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Cam Spencer
 MEM,Cedric Coward,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Cedric Coward
-MEM,Quinten Post,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Quinten Post
-MEM,Walter Clayton Jr.,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Walter Clayton Jr.
-MEM,AJ Johnson,2,1,team_option,2027-28,2026:G|2027:T,AJ Johnson
+MEM,Quinten Post,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,Quinten Post
+DAL,Walter Clayton Jr.,1,0,two_way,2026-27,2026:W,Walter Clayton Jr.
+NOP,AJ Johnson,2,1,team_option,2027-28,2026:G|2027:T,AJ Johnson
 MEM,Isaiah Stewart,2,1,team_option,2027-28,2026:G|2027:T,Isaiah Stewart
-MEM,Jaylen Wells,2,1,team_option,2027-28,2026:Q|2027:T,Jaylen Wells
+MEM,Jaylen Wells,2,0,team_option,2027-28,2026:Q|2027:T,Jaylen Wells
 MEM,Jerami Grant,2,1,player_option,2027-28,2026:G|2027:P,Jerami Grant
-MEM,Scotty Pippen Jr.,2,1,team_option,2027-28,2026:G|2027:T,Scotty Pippen Jr.
+MEM,Scotty Pippen Jr.,2,1,non_guaranteed,2027-28,2026:G|2027:N,Scotty Pippen Jr.
 MEM,Ty Jerome,2,1,player_option,2027-28,2026:G|2027:P,Ty Jerome
 MEM,Zach Edey,2,0,team_option,2027-28,2026:N|2027:T,Zach Edey
 MEM,D'Angelo Russell,1,1,guaranteed,2026-27,2026:G,D'Angelo Russell
@@ -300,13 +304,15 @@ MIA,Dru Smith,2,1,team_option,2027-28,2026:G|2027:T,Dru Smith
 MIA,Giannis Antetokounmpo,2,1,player_option,2027-28,2026:G|2027:P,Giannis Antetokounmpo
 MIA,Myron Gardner,2,0,non_guaranteed,2027-28,2026:N|2027:N,Myron Gardner
 MIA,Davion Mitchell,1,1,guaranteed,2026-27,2026:G,Davion Mitchell
-MIA,Pelle Larsson,1,0,non_guaranteed,2026-27,2026:N,Pelle Larsson
+MIA,Pelle Larsson,5,0,non_guaranteed,2030-31,2026:N|2027:G|2028:G|2029:G|2030:N,Pelle Larsson
 MIA,Simone Fontecchio,1,1,guaranteed,2026-27,2026:G,Simone Fontecchio
 MIA,Tim Hardaway Jr.,1,1,guaranteed,2026-27,2026:G,Tim Hardaway Jr.
 MIA,Tre Donaldson,1,0,two_way,2026-27,2026:W,Tre Donaldson
 MIA,Vladislav Goldin,1,0,two_way,2026-27,2026:W,Vladislav Goldin
+MIA,Nick Richards,1,1,guaranteed,2026-27,2026:G,
+MIA,Ryan Conwell,3,2,team_option,2028-29,2026:G|2027:G|2028:T,
 MIL,AJ Green,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,AJ Green
-MIL,Bogoljub Marković,4,2,team_option,2029-30,2026:G|2027:Q|2028:N|2029:T,Bogoljub Marković
+MIL,Bogoljub Marković,4,1,team_option,2029-30,2026:G|2027:Q|2028:N|2029:T,Bogoljub Marković
 MIL,Brayden Burries,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Brayden Burries
 MIL,Gary Trent Jr.,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Gary Trent Jr.
 MIL,Nate Ament,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Nate Ament
@@ -314,7 +320,7 @@ MIL,Kasparas Jakucionis,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Kasparas Ja
 MIL,Myles Turner,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Myles Turner
 MIL,Ousmane Dieng,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Ousmane Dieng
 MIL,Kel'el Ware,2,0,team_option,2027-28,2026:N|2027:T,Kel'el Ware
-MIL,Pete Nance,2,0,team_option,2027-28,2026:N|2027:T,Pete Nance
+MIL,Pete Nance,1,0,non_guaranteed,2026-27,2026:N,Pete Nance
 MIL,Ryan Rollins,2,1,player_option,2027-28,2026:G|2027:P,Ryan Rollins
 MIL,Caris LeVert,1,1,guaranteed,2026-27,2026:G,Caris LeVert
 MIL,Cormac Ryan,1,0,two_way,2026-27,2026:W,Cormac Ryan
@@ -325,7 +331,7 @@ MIL,Kyle Kuzma,1,1,guaranteed,2026-27,2026:G,Kyle Kuzma
 MIL,Tyler Herro,1,1,guaranteed,2026-27,2026:G,Tyler Herro
 MIN,Ayo Dosunmu,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Ayo Dosunmu
 MIN,Anthony Edwards,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Anthony Edwards
-MIN,Jaden McDaniels,3,3,guaranteed,2028-29,2026:G|2027:Q|2028:G,Jaden McDaniels
+MIN,Jaden McDaniels,4,1,guaranteed,2029-30,2026:G|2027:Q|2028:G|2029:G,Jaden McDaniels
 MIN,Jaylen Clark,3,2,non_guaranteed,2028-29,2026:G|2027:G|2028:N,Jaylen Clark
 MIN,Joan Beringer,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Joan Beringer
 MIN,LaMelo Ball,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,LaMelo Ball
@@ -334,14 +340,14 @@ MIN,Terrence Shannon Jr.,2,1,team_option,2027-28,2026:G|2027:T,Terrence Shannon 
 MIN,Bones Hyland,1,1,guaranteed,2026-27,2026:G,Nah'Shon Hyland
 MIN,Donte DiVincenzo,1,1,guaranteed,2026-27,2026:G,Donte DiVincenzo
 MIN,Enrique Freeman,1,0,two_way,2026-27,2026:W,Enrique Freeman
-MIN,Josh Green,1,1,guaranteed,2026-27,2026:G,Josh Green
+UTA,Josh Green,1,1,guaranteed,2026-27,2026:G,Josh Green
 MIN,Rocco Zikarsky,1,0,two_way,2026-27,2026:W,Rocco Zikarsky
 MIN,Trey Lyles,1,0,non_guaranteed,2026-27,2026:N,Trey Lyles
 MIN,Zyon Pullin,1,0,two_way,2026-27,2026:W,Zyon Pullin
 NOP,Herb Jones,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Herb Jones
 NOP,Derik Queen,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Derik Queen
 NOP,Jeremiah Fears,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Jeremiah Fears
-NOP,Micah Peavy,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Micah Peavy
+OKC,Micah Peavy,1,0,two_way,2026-27,2026:W,Micah Peavy
 NOP,Trey Murphy III,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Trey Murphy III
 NOP,Bryce McGowens,2,1,team_option,2027-28,2026:G|2027:T,Bryce McGowens
 NOP,DeAndre Jordan,2,2,guaranteed,2027-28,2026:G|2027:G,DeAndre Jordan
@@ -350,13 +356,13 @@ NOP,Yves Missi,2,1,team_option,2027-28,2026:G|2027:T,Yves Missi
 NOP,Zion Williamson,2,1,non_guaranteed,2027-28,2026:G|2027:N,Zion Williamson
 NOP,Hunter Dickinson,1,0,two_way,2026-27,2026:W,Hunter Dickinson
 NOP,Jaron Pierre Jr.,1,0,two_way,2026-27,2026:W,Jaron Pierre Jr.
-NOP,Jordan Hawkins,1,1,guaranteed,2026-27,2026:G,Jordan Hawkins
+CHI,Jordan Hawkins,1,0,two_way,2026-27,2026:W,Jordan Hawkins
 NOP,Jordan Poole,1,1,guaranteed,2026-27,2026:G,Jordan Poole
 NOP,Karlo Matkovic,1,1,guaranteed,2026-27,2026:G,Karlo Matkovic
-NOP,Saddiq Bey,1,1,guaranteed,2026-27,2026:G,Saddiq Bey
-NYK,Landry Shamet,4,2,player_option,2029-30,2026:G|2027:G|2028:N|2029:P,Landry Shamet
+NOP,Saddiq Bey,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Saddiq Bey
+NYK,Landry Shamet,4,2,guaranteed,2029-30,2026:G|2027:G|2028:N|2029:G,Landry Shamet
 NYK,Mikal Bridges,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Mikal Bridges
-NYK,Mohamed Diawara,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Mohamed Diawara
+NYK,Mohamed Diawara,4,2,guaranteed,2029-30,2026:G|2027:G|2028:N|2029:G,Mohamed Diawara
 NYK,Jalen Brunson,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Jalen Brunson
 NYK,Jose Alvarado,3,2,non_guaranteed,2028-29,2026:G|2027:G|2028:N,Jose Alvarado
 NYK,OG Anunoby,3,2,player_option,2028-29,2026:G|2027:G|2028:P,OG Anunoby
@@ -367,6 +373,7 @@ NYK,Tyler Kolek,2,1,team_option,2027-28,2026:G|2027:T,Tyler Kolek
 NYK,Andre Drummond,1,1,guaranteed,2026-27,2026:G,Andre Drummond
 NYK,Jordan Clarkson,1,1,guaranteed,2026-27,2026:G,Jordan Clarkson
 NYK,Miles McBride,1,1,guaranteed,2026-27,2026:G,Miles McBride
+NYK,James Wiseman,1,0,non_guaranteed,2026-27,2026:N,
 OKC,Chet Holmgren,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Chet Holmgren
 OKC,Jalen Williams,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Jalen Williams
 OKC,Shai Gilgeous-Alexander,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Shai Gilgeous-Alexander
@@ -378,15 +385,15 @@ OKC,Thomas Sorber,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Thomas Sorber
 OKC,Ajay Mitchell,2,0,team_option,2027-28,2026:N|2027:T,Ajay Mitchell
 OKC,Jared McCain,2,1,team_option,2027-28,2026:G|2027:T,Jared McCain
 OKC,Jaylin Williams,2,1,team_option,2027-28,2026:G|2027:T,Jaylin Williams
-OKC,Nikola Topic,2,1,team_option,2027-28,2026:G|2027:T,Nikola Topic
+OKC,Nikola Topic,1,1,guaranteed,2026-27,2026:G,Nikola Topic
 OKC,Brooks Barnhizer,1,0,two_way,2026-27,2026:W,Brooks Barnhizer
-OKC,Cason Wallace,1,1,guaranteed,2026-27,2026:G,Cason Wallace
+OKC,Cason Wallace,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Cason Wallace
 OKC,Josh Dix,1,0,two_way,2026-27,2026:W,Josh Dix
 OKC,Kenrich Williams,1,1,guaranteed,2026-27,2026:G,Kenrich Williams
 OKC,Otega Oweh,1,0,two_way,2026-27,2026:W,Otega Oweh
 ORL,Paolo Banchero,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Paolo Banchero
 ORL,Franz Wagner,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Franz Wagner
-ORL,Jalen Suggs,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jalen Suggs
+ORL,Jalen Suggs,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,Jalen Suggs
 ORL,Desmond Bane,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Desmond Bane
 ORL,Jase Richardson,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Jase Richardson
 ORL,Noah Penda,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Noah Penda
@@ -402,7 +409,7 @@ ORL,Jamal Cain,1,0,non_guaranteed,2026-27,2026:N,Jamal Cain
 ORL,Jevon Carter,1,1,guaranteed,2026-27,2026:G,Jevon Carter
 ORL,Jonathan Isaac,1,1,guaranteed,2026-27,2026:G,Jonathan Isaac
 ORL,Nikola Vucevic,1,1,guaranteed,2026-27,2026:G,Nikola Vucevic
-PHI,Dean Wade,4,4,partly_guaranteed,2029-30,2026:G|2027:G|2028:G|2029:Q,Dean Wade
+PHI,Dean Wade,4,3,partly_guaranteed,2029-30,2026:G|2027:G|2028:G|2029:Q,Dean Wade
 PHI,Labaron Philon Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Labaron Philon Jr.
 PHI,Jaylen Brown,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Jaylen Brown
 PHI,Joel Embiid,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Joel Embiid
@@ -417,6 +424,7 @@ PHI,Caleb Love,1,0,two_way,2026-27,2026:W,Caleb Love
 PHI,Dominick Barlow,1,1,guaranteed,2026-27,2026:G,Dominick Barlow
 PHI,Jabari Walker,1,0,non_guaranteed,2026-27,2026:N,Jabari Walker
 PHI,Rayan Rupert,1,0,two_way,2026-27,2026:W,Rayan Rupert
+PHI,Kentavious Caldwell-Pope,1,1,guaranteed,2026-27,2026:G,
 PHX,Collin Gillespie,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Collin Gillespie
 PHX,Devin Booker,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Devin Booker
 PHX,Koa Peat,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Koa Peat
@@ -426,10 +434,10 @@ PHX,Mark Williams,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Mark Williams
 PHX,Rasheer Fleming,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Rasheer Fleming
 PHX,Jalen Green,2,1,player_option,2027-28,2026:G|2027:P,Jalen Green
 PHX,Luke Kennard,2,1,player_option,2027-28,2026:G|2027:P,Luke Kennard
-PHX,Oso Ighodaro,2,1,team_option,2027-28,2026:G|2027:T,Oso Ighodaro
+PHX,Oso Ighodaro,5,1,guaranteed,2030-31,2026:G|2027:T|2028:G|2029:G|2030:G,Oso Ighodaro
 PHX,Ryan Dunn,2,1,team_option,2027-28,2026:G|2027:T,Ryan Dunn
 PHX,CJ Huntley,1,0,two_way,2026-27,2026:W,CJ Huntley
-PHX,Dillon Brooks,1,1,guaranteed,2026-27,2026:G,Dillon Brooks
+PHX,Dillon Brooks,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Dillon Brooks
 PHX,Haywood Highsmith,1,0,non_guaranteed,2026-27,2026:N,Haywood Highsmith
 PHX,Jamaree Bouyea,1,0,non_guaranteed,2026-27,2026:N,Jamaree Bouyea
 PHX,Koby Brea,1,0,two_way,2026-27,2026:W,Koby Brea
@@ -443,7 +451,7 @@ POR,Damian Lillard,2,1,player_option,2027-28,2026:G|2027:P,Damian Lillard
 POR,Deni Avdija,2,2,guaranteed,2027-28,2026:G|2027:G,Deni Avdija
 POR,Donovan Clingan,2,0,team_option,2027-28,2026:N|2027:T,Donovan Clingan
 POR,Ja Morant,2,2,guaranteed,2027-28,2026:G|2027:G,Ja Morant
-POR,John Tonje,2,0,two_way,2027-28,2026:W|2027:W,John Tonje
+POR,John Tonje,1,0,two_way,2026-27,2026:W,John Tonje
 POR,Jrue Holiday,2,1,player_option,2027-28,2026:G|2027:P,Jrue Holiday
 POR,Vit Krejci,2,0,team_option,2027-28,2026:N|2027:T,Vit Krejci
 POR,Branden Carlson,1,1,guaranteed,2026-27,2026:G,Branden Carlson
@@ -456,17 +464,20 @@ SAC,Keegan Murray,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Keeg
 SAC,Alex Karaban,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Alex Karaban
 SAC,Darius Acuff Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Darius Acuff Jr.
 SAC,Dylan Cardwell,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Dylan Cardwell
-SAC,Nique Clifford,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Nique Clifford
+OKC,Nique Clifford,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Nique Clifford
 SAC,Adam Flagler,2,0,two_way,2027-28,2026:W|2027:W,Adam Flagler
 SAC,Daeqwon Plowden,2,2,guaranteed,2027-28,2026:G|2027:G,Daeqwon Plowden
 SAC,Domantas Sabonis,2,2,guaranteed,2027-28,2026:G|2027:G,Domantas Sabonis
-SAC,Jonathan Mogbo,2,0,two_way,2027-28,2026:W|2027:W,Jonathan Mogbo
+SAC,Jonathan Mogbo,1,0,two_way,2026-27,2026:W,Jonathan Mogbo
 SAC,Malik Monk,2,1,player_option,2027-28,2026:G|2027:P,Malik Monk
 SAC,Maxime Raynaud,2,1,team_option,2027-28,2026:G|2027:T,Maxime Raynaud
 SAC,Precious Achiuwa,2,2,guaranteed,2027-28,2026:G|2027:G,Precious Achiuwa
 SAC,De'Andre Hunter,1,1,guaranteed,2026-27,2026:G,De'Andre Hunter
 SAC,Zach LaVine,1,1,guaranteed,2026-27,2026:G,Zach LaVine
 SAC,Gabe Vincent,1,0,non_guaranteed,2026-27,2026:N,Gabe Vincent
+SAC,Ben Simmons,1,0,non_guaranteed,2026-27,2026:N,
+SAC,Emanuel Sharp,3,2,team_option,2028-29,2026:G|2027:G|2028:T,
+SAC,Mason Plumlee,1,1,guaranteed,2026-27,2026:G,
 SAS,Victor Wembanyama,6,5,player_option,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:P,Victor Wembanyama
 SAS,De'Aaron Fox,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,De'Aaron Fox
 SAS,Jayden Quaintance,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Jayden Quaintance
@@ -483,18 +494,22 @@ SAS,Harrison Barnes,1,1,guaranteed,2026-27,2026:G,Harrison Barnes
 SAS,Ja'Kobi Gillespie,1,0,two_way,2026-27,2026:W,Ja'Kobi Gillespie
 SAS,Keldon Johnson,1,1,guaranteed,2026-27,2026:G,Keldon Johnson
 SAS,Maliq Brown,1,0,two_way,2026-27,2026:W,Maliq Brown
+SAS,Jordan McLaughlin,1,1,guaranteed,2026-27,2026:G,
 TOR,Allen Graves,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Allen Graves
-TOR,Jakob Poeltl,4,4,partly_guaranteed,2029-30,2026:G|2027:G|2028:G|2029:Q,Jakob Poeltl
+TOR,Jakob Poeltl,4,3,partly_guaranteed,2029-30,2026:G|2027:G|2028:G|2029:Q,Jakob Poeltl
 TOR,Scottie Barnes,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Scottie Barnes
 TOR,Collin Murray-Boyles,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Collin Murray-Boyles
 TOR,Immanuel Quickley,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Immanuel Quickley
 TOR,Alijah Martin,2,1,player_option,2027-28,2026:G|2027:P,Alijah Martin
-TOR,Brandon Ingram,2,1,player_option,2027-28,2026:G|2027:P,Brandon Ingram
+LAC,Brandon Ingram,2,1,player_option,2027-28,2026:G|2027:P,Brandon Ingram
 TOR,Ja'Kobe Walter,2,1,team_option,2027-28,2026:G|2027:T,Ja'Kobe Walter
 TOR,Chucky Hepburn,1,0,two_way,2026-27,2026:W,Chucky Hepburn
-TOR,Gradey Dick,1,1,guaranteed,2026-27,2026:G,Gradey Dick
-TOR,Jaden Bradley,1,0,two_way,2026-27,2026:W,Jaden Bradley
-TOR,Jamal Shead,1,1,guaranteed,2026-27,2026:G,Jamal Shead
+LAC,Gradey Dick,1,1,guaranteed,2026-27,2026:G,Gradey Dick
+LAC,Baba Miller,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,
+LAC,Bradley Beal,2,1,player_option,2027-28,2026:G|2027:P,
+LAC,Nicolas Batum,1,1,guaranteed,2026-27,2026:G,
+TOR,Jaden Bradley,4,1,team_option,2029-30,2026:G|2027:N|2028:N|2029:T,Jaden Bradley
+TOR,Jamal Shead,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jamal Shead
 TOR,Jamison Battle,1,0,non_guaranteed,2026-27,2026:N,Jamison Battle
 TOR,Kyle Anderson,1,1,guaranteed,2026-27,2026:G,Kyle Anderson
 TOR,R.J. Barrett,1,1,guaranteed,2026-27,2026:G,R.J. Barrett
@@ -503,19 +518,21 @@ UTA,Darryn Peterson,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Darryn P
 UTA,Jaren Jackson Jr.,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Jaren Jackson Jr.
 UTA,Ace Bailey,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Ace Bailey
 UTA,Lauri Markkanen,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Lauri Markkanen
-UTA,Cody Williams,2,1,team_option,2027-28,2026:G|2027:T,Cody Williams
+MIN,Cody Williams,2,1,team_option,2027-28,2026:G|2027:T,Cody Williams
+MIN,Isaiah Evans,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,
+MIN,Jonathan Kuminga,2,1,player_option,2027-28,2026:G|2027:P,
 UTA,Isaiah Collier,2,1,team_option,2027-28,2026:G|2027:T,Isaiah Collier
 UTA,Jaxson Hayes,2,1,team_option,2027-28,2026:G|2027:T,Jaxson Hayes
 UTA,Josh Okogie,2,1,team_option,2027-28,2026:G|2027:T,Josh Okogie
 UTA,Jusuf Nurkic,2,2,guaranteed,2027-28,2026:G|2027:G,Jusuf Nurkic
 UTA,Kyle Filipowski,2,0,team_option,2027-28,2026:N|2027:T,Kyle Filipowski
-UTA,Mo Bamba,2,0,team_option,2027-28,2026:N|2027:T,Mohamed Bamba
+UTA,Mo Bamba,2,0,guaranteed,2027-28,2026:N|2027:G,Mohamed Bamba
 UTA,Svi Mykhailiuk,2,0,team_option,2027-28,2026:N|2027:T,Sviatoslav Mykhailiuk
 UTA,Tamar Bates,2,0,two_way,2027-28,2026:W|2027:W,Tamar Bates
 UTA,Blake Hinson,1,0,two_way,2026-27,2026:W,Blake Hinson
 UTA,Brice Sensabaugh,1,1,guaranteed,2026-27,2026:G,Brice Sensabaugh
 UTA,John Konchar,1,1,guaranteed,2026-27,2026:G,John Konchar
-UTA,Keyonte George,1,1,guaranteed,2026-27,2026:G,Keyonte George
+UTA,Keyonte George,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Keyonte George
 UTA,Trey Alexander,1,0,two_way,2026-27,2026:W,Trey Alexander
 WAS,AJ Dybantsa,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,AJ Dybantsa
 WAS,Trae Young,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Trae Young
@@ -529,8 +546,14 @@ WAS,Justin Champagnie,2,0,team_option,2027-28,2026:N|2027:T,Justin Champagnie
 WAS,Kyshawn George,2,1,team_option,2027-28,2026:G|2027:T,Kyshawn George
 WAS,Tristan Vukcevic,2,1,team_option,2027-28,2026:G|2027:T,Tristan Vukcevic
 WAS,Bilal Coulibaly,1,1,guaranteed,2026-27,2026:G,Bilal Coulibaly
-WAS,Cam Whitmore,1,1,guaranteed,2026-27,2026:G,Cam Whitmore
+DEN,Cam Whitmore,1,0,two_way,2026-27,2026:W,Cam Whitmore
+DEN,Alpha Diallo,1,0,non_guaranteed,2026-27,2026:N,
+DEN,DeMar DeRozan,1,1,guaranteed,2026-27,2026:G,
+DEN,Trevon Brazile,1,1,guaranteed,2026-27,2026:G,
 WAS,Deandre Ayton,1,1,guaranteed,2026-27,2026:G,Deandre Ayton
 WAS,Felix Okpara,1,0,two_way,2026-27,2026:W,Felix Okpara
 WAS,Jamir Watkins,1,0,two_way,2026-27,2026:W,Jamir Watkins
-WAS,Julian Reese,1,0,two_way,2026-27,2026:W,Julian Reese
+WAS,Anthony Gill,1,1,guaranteed,2026-27,2026:G,
+NOP,Julian Reese,1,0,two_way,2026-27,2026:W,Julian Reese
+NOP,Bennedict Mathurin,2,1,player_option,2027-28,2026:G|2027:P,
+NOP,Trendon Watford,1,0,non_guaranteed,2026-27,2026:N,
