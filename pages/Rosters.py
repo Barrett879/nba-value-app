@@ -342,6 +342,39 @@ def _payload() -> str:
         xs, ys = curve
         return round(float(_np.interp(float(score), xs, ys)), 1)
 
+    # CURRENT-season games played, for the depth chart only.
+    #
+    # `box` below is LAST season, so its `gp` cannot answer "has he played this
+    # year". The depth chart needs that question answered because a player with
+    # no 2026-27 games is not in the rotation, whatever his card prints: Cormac
+    # Ryan sat third in Milwaukee's SG column on a 10.4 from 2025-26.
+    #
+    # bs_yr is NOT the signal, although it looks like one. score_of falls back
+    # to the prior season BEFORE a below-floor current score, so a player with
+    # a handful of 2026-27 minutes still prints a prior-season tag. He HAS
+    # played. 29 players carry that tag today and not all of them qualify.
+    #
+    # The COMMITTED artifact, never fetch_league_stats and never
+    # league_stats_<CUR>.parquet: this is a request path, and on Render the
+    # live season is exactly the one with no league_stats parquet, so the live
+    # call returns {} and every player would read as having played nothing.
+    # The version literal is registered in nightly.py's VERSIONED under
+    # per_game alongside the three readers already there, which is what stops
+    # the next bump leaving this one opening a file nobody writes.
+    #
+    # EMITTED ONLY IF THE FILE LOADED. A missing artifact must degrade to the
+    # old behaviour, not reorder all thirty depth charts at once, so the key is
+    # absent rather than null and the template reads absent as "played".
+    gp_cur = {}
+    try:
+        import json as _j
+        _pg = _ROOT / "cache" / f"per_game_{_CUR.replace('-', '_')}_v48.json"
+        for _nm, _d in (_j.loads(_pg.read_text()).get("values") or {}).items():
+            gp_cur[normalize(_nm)] = int(_d.get("GP") or 0)
+    except Exception:
+        gp_cur = {}
+    gp_idx = NameIndex({k: v for k, v in gp_cur.items()}) if gp_cur else None
+
     # last season's per-game line + D-LEBRON
     box = NameIndex()
     try:
@@ -553,6 +586,9 @@ def _payload() -> str:
                 "barrett": bar, "bs_yr": bar_yr,
                 # what the column SORTS on; see ORDER_MIN_MINUTES
                 "ord": order_of(name),
+                # 2026-27 games. Absent when the artifact did not load, which
+                # the template reads as "played" so a bad load changes nothing.
+                **({"gp_cur": (gp_idx.get(name) or 0)} if gp_idx else {}),
                 **(box.get(name) or {}),
                 "opt": o.get("d") or None,
                 "opt_note": o.get("note") or None,

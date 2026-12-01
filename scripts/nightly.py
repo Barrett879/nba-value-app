@@ -88,7 +88,15 @@ VERSIONED = {
                  # card would fall back to last season for the whole league
                  # without raising.
                  ("pages/Trade_Machine.py",
-                  r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json")],
+                  r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json"),
+                 # The depth chart's "has he played this season" test. Added
+                 # 2026-11-30 WITH that reader, same reason as the two above.
+                 # This one fails QUIETLY in a particular way if it is missed:
+                 # the loader swallows the error and emits no gp_cur at all, so
+                 # every chart silently reverts to the old order instead of
+                 # raising.
+                 ("pages/Rosters.py",
+                  r"per_game_\{_CUR\.replace\('-', '_'\)\}_v(\d+)\.json")],
     "defense_blend": [("scripts/build_defense_blend.py", r'^VERSION = "v(\d+)"'),
                       ("utils.py",
                        r"defense_blend_\{season\.replace\('-', '_'\)\}_v(\d+)\.json")],

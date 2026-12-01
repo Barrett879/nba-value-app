@@ -939,16 +939,31 @@ function rosterPanel(t){
       // back in January) at the top of the Warriors' SF column ahead of the
       // healthy man pinned second. Pins order the available; injuries decide
       // who is available.
+      // A player with NO 2026-27 GAMES is not in the rotation either, so he
+      // goes to the end on the same principle as an injury, and a pin does not
+      // hold him up: Cormac Ryan sat third in Milwaukee's SG column on a 10.4
+      // from 2025-26, above two men playing every night. The card already said
+      // so, printing "(25-26)" beside the score; the column just was not
+      // reading it.
+      //
+      // gp_cur ABSENT means the server could not load the artifact, and that
+      // reads as "played" on purpose. The alternative is that one failed file
+      // read silently reorders all thirty depth charts at once.
+      const playedThis = p => p.gp_cur == null || p.gp_cur > 0;
       const sidelined = list.filter(p => p.iout).sort(cmpD);
-      const active = list.filter(p => !p.iout);
+      const rostered = list.filter(p => !p.iout);
+      // OUT wins over never-played when a man is both: it is the stronger
+      // statement about today, and it keeps him in exactly one group.
+      const unplayed = rostered.filter(p => !playedThis(p)).sort(cmpD);
+      const active = rostered.filter(playedThis);
       const pins = active.filter(p => p.dord != null).sort((a, b) => a.dord - b.dord);
-      if (!pins.length) return active.sort(cmpD).concat(sidelined);
+      if (!pins.length) return active.sort(cmpD).concat(unplayed, sidelined);
       const rest = active.filter(p => p.dord == null).sort(cmpD), out = [];
       for (const p of pins) {
         while (out.length < p.dord - 1 && rest.length) out.push(rest.shift());
         out.push(p);
       }
-      return out.concat(rest, sidelined);
+      return out.concat(rest, unplayed, sidelined);
     };
     const pool = t.players.filter(p => p.kind !== "free_agent" && match(p));
     // The hint that used to sit here is gone at Barrett's request (2026-10-30).
