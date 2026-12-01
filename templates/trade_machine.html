@@ -619,7 +619,14 @@ function validateTrade(trade){
     }
     const before=new Set(t.owned_future_firsts), covered=new Set(before);
     for(const p of t.out_picks) if(p.round===1&&!p.swap) covered.delete(p.year);
-    for(const p of t.in_picks) if(p.round===1&&!p.swap&&!p.protection) covered.add(p.year);
+    // An ACQUIRED first covers its year unless it might not convey. This used
+    // to be `!p.protection`, which disagreed with the server: the Python
+    // baseline counts a swap the origin always survives (BOS 2028, LAC 2029,
+    // MIN 2030, NOP 2027, ORL 2029 all carry a protection string yet leave
+    // their holder with a first in every branch), so the same pick covered
+    // while you held it and stopped covering the moment you acquired it.
+    const guar=p=>p.guaranteed===true||(p.guaranteed!==false&&!p.protection);
+    for(const p of t.in_picks) if(p.round===1&&!p.swap&&guar(p)) covered.add(p.year);
     const years=[]; for(let y=CFG.next_draft_year;y<=horizonLast;y++) years.push(y);
     const pairs=cov=>{const run=years.filter(y=>!cov.has(y));const s=new Set();
       for(let i=0;i+1<run.length;i++) if(run[i+1]===run[i]+1) s.add(run[i]+":"+run[i+1]); return s;};
@@ -848,6 +855,10 @@ function buildTrade(){
     }else{
       const pk=DATA.teams[abbr].picks[Number(id)]; if(!pk) continue;
       const tpk={year:pk.year,round:pk.round||1,protection:pk.protection||"",
+                 // tri-state from the server (true/false/null). NEVER read the
+                 // raw ledger column here: it is the string "0" for an explicit
+                 // denial, and "0" is truthy in JS.
+                 guaranteed:(pk.guaranteed===undefined?null:pk.guaranteed),
                  swap:isSwapMove(pk,mv)};
       tt[abbr].out_picks.push(tpk); tt[dest].in_picks.push(tpk);
     }

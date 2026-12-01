@@ -24,7 +24,8 @@ import streamlit.components.v1 as components
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    _headshot_id_map, fetch_dlebron, normalize,
                    display_position, position_override_index, render_nav,
-                   render_page_chrome, script_json, _bootstrap_warm)
+                   render_page_chrome, script_json, _bootstrap_warm,
+                   pick_is_tradeable, pick_guarantee)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -265,13 +266,24 @@ def _payload() -> str:
         players.sort(key=lambda x: -x["salary"])
         picks = []
         for pk in ledger.get(abbr, {}).get("controls", []):
-            low = (pk.get("notes") or "").lower()
-            if "frozen" in low or "untradeable" in low or "untradable" in low:
+            # A FROZEN pick is retained but cannot be traded. This used to
+            # keyword-scan `notes` for frozen/untradeable/untradable, which
+            # made a SENTENCE load-bearing: PHX 2033 (clean, held by CHA) was
+            # dropped from Charlotte's tradeable list for merely MENTIONING
+            # that PHX 2032 was frozen, while PHX 2032 itself -- having no row
+            # -- was offered as clean. The flag is now a column in
+            # data/pick_ledger.csv, so prose can describe a freeze without
+            # enforcing one, and a freeze must be declared to be enforced.
+            if not pick_is_tradeable(pk):
                 continue
             swap_only = bool(pk.get("swap_with")) and pk["origin"] == abbr
             entry = {"year": pk["year"], "origin": pk["origin"],
                      "round": pk.get("round", 1),
-                     "protection": pk.get("protection", "")}
+                     "protection": pk.get("protection", ""),
+                     # tri-state, NOT the raw column: "0" is truthy in JS, so
+                     # passing the string would make the client read every
+                     # explicit denial as a guarantee.
+                     "guaranteed": pick_guarantee(pk)}
             if swap_only:
                 # a swap-encumbered own pick is the residual (worse of the
                 # two); it can move, but ONLY as a further swap right so the

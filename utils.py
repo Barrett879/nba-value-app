@@ -8951,3 +8951,56 @@ def apply_projections(df: pd.DataFrame) -> pd.DataFrame:
     )
     df["value_diff"] = df["salary"] - df["projected_salary"]  # positive = overpaid
     return df
+
+
+def pick_is_tradeable(pk: dict) -> bool:
+    """Can this ledger pick be put into a trade?
+
+    Lives here, not in pages/Trade_Machine.py, because a predicate inside that
+    page can only be tested by reading its source text -- and a source-text
+    test passes on code that cannot execute. This one is imported and run.
+
+    A pick is untradeable when it is FROZEN: the team keeps it (and it still
+    covers that team's Stepien year) but cannot move it until the freeze lifts.
+
+    This used to be decided by scanning the row's `notes` prose for the words
+    frozen / untradeable / untradable, which made an English sentence
+    load-bearing and inverted two Suns picks for months: PHX 2032 is frozen per
+    two trackers but had no row at all, so it was offered as a clean own pick,
+    while PHX 2033 -- clean, and held by Charlotte -- was dropped from
+    Charlotte's tradeable list because its notes MENTIONED the 2032 freeze. A
+    remark about one pick disabled a different one. The flag is now a column,
+    so prose can describe a freeze without enforcing one, and a freeze has to
+    be declared to be enforced.
+
+    Forfeited picks never reach here: the builder leaves them out of `controls`
+    entirely, because they are not picks anybody holds.
+    """
+    return not pk.get("frozen")
+
+
+def pick_guarantee(pk: dict):
+    """Does this pick's controller end that draft holding a first? Tri-state.
+
+    True / False when the ledger declares an answer, None when it does not and
+    the caller should fall back to inferring from `protection`.
+
+    IT RETURNS A REAL TRI-STATE, NOT THE RAW COLUMN, because the raw column is
+    a string and the browser is the second consumer: "0" is TRUTHY in
+    JavaScript. Handing the CSV value straight through would make every
+    explicit zero read as a guarantee on the client while reading as a denial
+    on the server -- the two halves of the Stepien check disagreeing, silently,
+    in the direction that permits an illegal trade.
+
+    Shared rather than duplicated because there are three call sites now (the
+    builder's coverage pass, the Trade Machine payload, and the JS port via
+    that payload) and the previous shared-rule bug in this codebase was exactly
+    this shape: two readers of one fact, agreeing on most inputs.
+    """
+    v = (pk.get("guaranteed_first") or "")
+    v = v.strip().lower() if isinstance(v, str) else v
+    if v in (True, "1", "true", "yes"):
+        return True
+    if v in (False, "0", "false", "no") and v != "":
+        return False
+    return None
