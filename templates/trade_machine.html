@@ -237,6 +237,13 @@ body{background:transparent;color:var(--fg1);
 .card.pick .who{flex:1 1 9.5rem}
 .card.pick .mvs{display:flex;flex-wrap:wrap;gap:.3rem;margin-left:auto}
 .card.pick .nm{white-space:normal;line-height:1.25}
+/* Locked "Owed to" cards: they explain where a team's protected picks went and
+   that it cannot trade them. Dashed and dimmed, never lifted on hover. */
+.owedhd{margin:.75rem 0 .35rem;font-size:.7rem;font-weight:800;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--fg4)}
+.owedhd span{margin-left:.45rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--fg5)}
+.card.pick.owed{cursor:default;opacity:.8;border-style:dashed;background-image:none}
+.card.pick.owed:hover{box-shadow:none;transform:none}
 /* Stays neutral on purpose. Hueing these per position was tried and reverted:
    thirty small rainbow chips down a board is a lot of noise for an attribute
    nobody trades on. Colour belongs on the big surfaces, not on every row. */
@@ -801,6 +808,11 @@ function restore(token){
         if(idx<0&&kind==="S")
           idx=DATA.teams[src].picks.findIndex(p=>String(p.year)===yr&&p.origin===src
             &&(p.round||1)===1&&(p.cpty||"").split("/").includes(org));
+        // ...and one naming any year-slot of a rolling debt ("2028:DEN:1")
+        // finds the single card that debt is now shown as
+        if(idx<0)
+          idx=DATA.teams[src].picks.findIndex(p=>p.origin===org
+            &&(!rnd||String(p.round||1)===rnd)&&(p.years||[]).map(String).includes(yr));
         if(idx>=0) state.moves["K|"+src+"|"+idx]={to:dest,swap:kind==="S"};
       }
     }
@@ -1039,16 +1051,20 @@ function render(){
     const rosterKeys=displayOrder(a);
     const freeAgents=(DATA.fas&&DATA.fas[a]||[]).filter(f=>!state.moves["F|"+a+"|"+f.n]);
     const ownPicks=T.picks.map((pk,ix)=>[pk,pickKey(a,ix)]).filter(([,k])=>!state.moves[k]);
+    const owed=T.owed||[];
+    // [key, label, count shown, items that keep the tab open]: the Picks count
+    // is what can be traded, but locked "Owed to" cards keep the tab openable
     const TABS=[["players","Players",rosterKeys.length],
-                ["picks","Picks",ownPicks.length],
+                ["picks","Picks",ownPicks.length,ownPicks.length+owed.length],
                 ["snt","S&amp;T",freeAgents.length],
                 ["te","TE",(T.tpes||[]).length]];
     const want=state.tab[a]||"players";
+    const open=t=>(t[3]!==undefined?t[3]:t[2])>0;
     // never strand the user on a tab that emptied out from under them
-    const cur=(TABS.find(([k,,n])=>k===want&&n>0)||TABS.find(([,,n])=>n>0)||TABS[0])[0];
-    html+=`<div class="ptabs">`+TABS.map(([k,label,n])=>
-      `<button class="ptab${k===cur?" on":""}${n?"":" empty"}" data-tab="${k}" data-tabteam="${a}"
-        ${n?"":"disabled"}>${label}<span class="tcount">${n}</span></button>`).join("")+`</div>
+    const cur=(TABS.find(t=>t[0]===want&&open(t))||TABS.find(open)||TABS[0])[0];
+    html+=`<div class="ptabs">`+TABS.map(t=>{const [k,label,n]=t, o=open(t);
+      return `<button class="ptab${k===cur?" on":""}${o?"":" empty"}" data-tab="${k}" data-tabteam="${a}"
+        ${o?"":"disabled"}>${label}<span class="tcount">${n}</span></button>`;}).join("")+`</div>
       <div class="zone" data-drop="${a}"><div class="zl">Receives (drag players or picks here)</div>`;
     for(const [key,mv] of incoming){
       const [kind,src,id]=key.split("|");
@@ -1087,7 +1103,12 @@ function render(){
       html+=`<div class="pickgrid">`;
       for(const [pk,key] of ownPicks) html+=pickHTML(pk,a,key,false);
       html+=`</div>`;
-      if(!ownPicks.length) html+=`<div class="tabempty">Every pick is already in the trade.</div>`;
+      if(!ownPicks.length) html+=`<div class="tabempty">${T.picks.length?"Every pick is already in the trade.":"No picks this team can trade."}</div>`;
+      if(owed.length){
+        html+=`<div class="owedhd">Owed to other teams<span>cannot be traded</span></div><div class="pickgrid">`;
+        for(const o of owed) html+=owedHTML(o,a);
+        html+=`</div>`;
+      }
     }else if(cur==="snt"){
       html+=`<div class="tabnote">Sign and trade their own free agents. Set the starting salary; minimum three-year deal.</div>`;
       for(const f of freeAgents){
@@ -1358,13 +1379,32 @@ const PICK_TAG={protected:" (Protected)",swap:" (Swap)",pool:" (Pool)",
                 conditional:" (Conditional)",frozen:" (Frozen)"};
 function pickTitle(pk,src,inZone,asSwap){
   const R=(pk.round||1)===1?"1st":"2nd";
+  const Y=pk.span||pk.year;          // a rolling debt shows its years: "2027-29"
   const who=pk.origin===src&&!inZone?"own":pk.origin;
   if(pk.swap_right||asSwap)
-    return `${pk.year} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
-  if(pk.end==="best"&&pk.cpty) return `${pk.year} ${pk.cpty} ${R} Swap (Best)`;
-  if(pk.end==="worst") return `${pk.year} ${who} ${R} Swap (Worst)`;
-  return `${pk.year} ${who} ${R}`
+    return `${Y} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
+  if(pk.end==="best"&&pk.cpty) return `${Y} ${pk.cpty} ${R} Swap (Best)`;
+  if(pk.end==="worst") return `${Y} ${who} ${R} Swap (Worst)`;
+  return `${Y} ${who} ${R}`
     +(PICK_TAG[pk.kind]||(!pk.kind&&pk.protection?" (Protected)":""));
+}
+// A LOCKED card: a pick this team keeps only inside a protected range. The
+// ledger lists it under the team it is owed to, so the keeper's panel used to
+// simply lack the pick, with no reason given (Barrett, Denver, 2026-12-02).
+// Pure, no DOM, so tests run it under JavaScriptCore.
+function owedTitle(o,src){
+  const R=(o.round||1)===1?"1st":"2nd";
+  return `${o.span||o.year} ${o.origin===src?"own":o.origin} ${R} (Owed to ${o.owed_to})`;
+}
+function owedHTML(o,src){
+  const rnd=o.round||1;
+  const badge=`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;
+  const logo=DATA.logos&&DATA.logos[o.origin]
+    ?`<div class="pkwrap"><img loading="lazy" draggable="false" src="${DATA.logos[o.origin]}" alt="">${badge}</div>`
+    :`<div class="noimg" style="border-radius:6px"></div>`;
+  return `<div class="card pick owed" draggable="false" title="Owed to ${esc(o.owed_to)}: ${esc(src)} cannot trade this pick">${logo}
+    <div class="who"><div class="nm">${esc(owedTitle(o,src))}</div>
+    <div class="sub">${esc(o.card||"")}</div></div></div>`;
 }
 function pickHTML(pk,src,key,inZone,asSwap,dest){
   const others=picked().filter(x=>x!==src);
@@ -1521,6 +1561,7 @@ function wire(){
   // drag and drop
   root.querySelectorAll(".card").forEach(c=>{
     c.addEventListener("dragstart",e=>{
+      if(!c.dataset.key){e.preventDefault();return;}   // locked "Owed to" card
       e.dataTransfer.setData("text/plain",c.dataset.key);
       e.dataTransfer.effectAllowed="move";
       c.classList.add("dragging");

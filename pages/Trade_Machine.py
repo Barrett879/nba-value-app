@@ -26,7 +26,7 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
-                   swap_right_folds)
+                   swap_right_folds, fold_pick_debts, owed_cards)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -164,6 +164,9 @@ def _payload() -> str:
                     apron_sal[r["team"].strip()] = float(r["apron_M"])
                 except (KeyError, TypeError, ValueError):
                     continue
+    # picks each team keeps only inside a protected range, listed under the
+    # recipient in the ledger: shown to the keeper as locked "Owed to" cards
+    owed = owed_cards(ledger)
     # verified master list of outstanding traded-player exceptions; shown as
     # info on team panels (verdicts do not model TPE absorption yet)
     tpes = {}
@@ -266,7 +269,8 @@ def _payload() -> str:
             })
         players.sort(key=lambda x: -x["salary"])
         picks = []
-        for pk in ledger.get(abbr, {}).get("controls", []):
+        # one card per rolling debt (utils.fold_pick_debts), not per year-slot
+        for pk in fold_pick_debts(ledger.get(abbr, {}).get("controls", [])):
             # A FROZEN pick is retained but cannot be traded. This used to
             # keyword-scan `notes` for frozen/untradeable/untradable, which
             # made a SENTENCE load-bearing: PHX 2033 (clean, held by CHA) was
@@ -294,7 +298,10 @@ def _payload() -> str:
                      # and for a swap the end this team holds plus the teams
                      # whose picks it can end up with ("2028 BOS 1st Swap (Best)")
                      "card": pk.get("card", ""), "kind": pk.get("kind", ""),
-                     "end": pk.get("end", ""), "cpty": pk.get("cpty", "")}
+                     "end": pk.get("end", ""), "cpty": pk.get("cpty", ""),
+                     "span": pk.get("span", "")}
+            if pk.get("years"):
+                entry["years"] = pk["years"]
             if swap_only:
                 # a swap-encumbered own pick is the residual (worse of the
                 # two); it can move, but ONLY as a further swap right so the
@@ -344,7 +351,10 @@ def _payload() -> str:
                                           if hc else None),
                        "hard_cap_why": hc["why"] if hc else None,
                        "apron_salary": apron_sal.get(abbr),
-                       "tpes": tpes.get(abbr, [])}
+                       "tpes": tpes.get(abbr, []),
+                       # locked "Owed to <holder>" cards: picks this team keeps
+                       # only inside a protected range; never tradeable here
+                       "owed": owed.get(abbr, [])}
     # held SWAP RIGHTS. A right to swap a first for another team's is not a
     # second asset: the holder still makes ONE pick, the better of the two.
     # Barrett, 2026-12-02, looking at San Antonio's "2028 BOS swap" card beside

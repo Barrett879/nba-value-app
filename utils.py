@@ -9058,3 +9058,56 @@ def swap_right_folds(ledger_teams: dict, holder: str, year) -> bool:
         p["origin"] == holder and p.get("round", 1) == 1
         and str(p["year"]) == str(year) and pick_is_tradeable(p)
         for p in ledger_teams.get(holder, {}).get("controls", []))
+
+
+def fold_pick_debts(picks: list) -> list:
+    """One card per ROLLING DEBT instead of one per year it might convey in.
+
+    Denver owes OKC two firsts, each top-5 protected and rolling forward a year
+    when protected, so the ledger holds four year-slots (2027-2030) for two
+    assets. Shown one card per slot, a mock trader could trade the same debt
+    twice and could not tell what OKC is actually owed (Barrett, 2026-12-02:
+    "the conditional stuff isn't clear"). Rows sharing a `debt` id collapse into
+    the one row that carries a `span`, which gains `years`: every year-slot it
+    stands for, so an old share link naming any of them still finds it.
+    """
+    groups: dict = {}
+    for p in picks:
+        d = (p.get("debt") or "").strip()
+        if d:
+            groups.setdefault(d, []).append(p)
+    out = []
+    for p in picks:
+        d = (p.get("debt") or "").strip()
+        if not d:
+            out.append(p)
+        elif (p.get("span") or "").strip():
+            out.append(dict(p, years=sorted(int(x["year"]) for x in groups[d])))
+    return out
+
+
+def owed_cards(ledger_teams: dict) -> dict:
+    """{team: [locked card, ...]} for picks a team keeps only if protected.
+
+    A protected pick is listed under its RECIPIENT (Barrett's convention A), so
+    the team that keeps it inside the protected range saw nothing at all:
+    Denver's panel showed no 2027-2030 firsts and no reason. Each row with a
+    `keeper` now also yields a locked card on that team's panel, "Owed to
+    <holder>", worded from the keeper's side. A rolling debt yields one card,
+    from the row that stands for it. These cards cannot be traded.
+    """
+    out: dict = {}
+    for led in ledger_teams.values():
+        for p in led.get("controls", []):
+            keeper = (p.get("keeper") or "").strip()
+            if not keeper or not pick_is_tradeable(p):
+                continue
+            if (p.get("debt") or "").strip() and not (p.get("span") or "").strip():
+                continue
+            out.setdefault(keeper, []).append({
+                "year": p["year"], "origin": p["origin"], "round": p.get("round", 1),
+                "owed_to": p["controlled_by"], "card": (p.get("owed") or "").strip(),
+                "span": (p.get("span") or "").strip()})
+    for cards in out.values():
+        cards.sort(key=lambda c: (int(c["year"]), c.get("round", 1), c["origin"]))
+    return out

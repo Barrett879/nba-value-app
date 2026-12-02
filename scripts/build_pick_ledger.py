@@ -143,6 +143,13 @@ def main() -> None:
                 "kind": (r.get("kind") or "").strip(),
                 "end": (r.get("end") or "").strip().lower(),
                 "cpty": (r.get("cpty") or "").strip(),
+                # display only: who keeps it inside the protected range and the
+                # line on that team's locked "Owed to" card; a rolling debt's id
+                # and, on the row that stands for it, the years it can convey in
+                "keeper": (r.get("keeper") or "").strip(),
+                "owed": (r.get("owed") or "").strip(),
+                "debt": (r.get("debt") or "").strip(),
+                "span": (r.get("span") or "").strip(),
             }
             key = (origin, year)
             bucket = rows2 if rnd == 2 else rows
@@ -160,12 +167,14 @@ def main() -> None:
                 "protection": "", "swap_with": "", "notes": "",
                 "forfeited": False, "frozen": False,
                 "guaranteed_first": "", "card": "", "kind": "", "end": "", "cpty": "",
+                "keeper": "", "owed": "", "debt": "", "span": "",
             })
             all_picks.append(rows2.get((t, y)) or {
                 "year": y, "origin": t, "controlled_by": t, "round": 2,
                 "protection": "", "swap_with": "", "notes": "",
                 "forfeited": False, "frozen": False,
                 "guaranteed_first": "", "card": "", "kind": "", "end": "", "cpty": "",
+                "keeper": "", "owed": "", "debt": "", "span": "",
             })
     for rnd in (1, 2):
         per_year = {y: sum(1 for p in all_picks

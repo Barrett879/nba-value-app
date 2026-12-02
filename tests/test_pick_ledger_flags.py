@@ -1001,3 +1001,127 @@ def test_no_first_that_might_not_convey_claims_stepien_credit():
              if _might_not_convey(r.get("card")) and _credited(r)]
     assert not risky, ("firsts that might not convey yet count for Stepien:"
                        + chr(10) + chr(10).join(risky))
+
+
+# ── who keeps a protected pick, and rolling debts as single assets ───────────
+#
+# Barrett, 2026-12-02: "the conditional stuff isn't clear (see Nuggets for
+# example). Can the Nuggets trade those picks?" A protected pick is listed under
+# its RECIPIENT, so the team that keeps it inside the protected range saw
+# nothing; and Denver's two rolling debts to OKC showed as four year cards.
+def _top_level_protected(card):
+    return bool(re.search(r"(^|; )protected \d", card or ""))
+
+
+def test_every_pick_held_under_protection_names_its_keeper():
+    """The recipient's card says "protected 1-5": then some OTHER team keeps
+    the pick in that range, and that team's panel must say so (a locked "Owed
+    to" card). A debt's other year-slots ride on the row that stands for it."""
+    rows = _committed()
+    leads = {r["debt"]: r for r in rows if r.get("debt") and r.get("span")}
+    missing = []
+    for r in rows:
+        if r.get("kind") in ("forfeited", "frozen") or not _top_level_protected(r.get("card")):
+            continue
+        src = leads.get(r["debt"], r) if r.get("debt") else r
+        if not (src.get("keeper") and src.get("owed")):
+            missing.append(f"{r['year']} {r['origin']} r{r.get('round') or '1'} -> "
+                           f"{r['controlled_by']}: {r['card']!r}")
+    assert not missing, ("protected picks whose keeper sees nothing:" + chr(10)
+                         + chr(10).join(missing))
+
+
+def test_keeper_and_owed_lines_are_well_formed():
+    bad = []
+    for r in _committed():
+        key = f"{r['year']} {r['origin']} r{r.get('round') or '1'}"
+        keeper, owed = (r.get("keeper") or ""), (r.get("owed") or "")
+        if bool(keeper) != bool(owed):
+            bad.append(f"{key}: keeper and owed come together ({keeper!r}, {owed!r})")
+        if not keeper:
+            continue
+        if keeper not in CODES or keeper == r["controlled_by"]:
+            bad.append(f"{key}: keeper {keeper!r} must be another team than {r['controlled_by']}")
+        why = _desc_problem(owed)
+        if why:
+            bad.append(f"{key} owed ({why}): {owed!r}")
+        if r["controlled_by"] not in owed:
+            bad.append(f"{key}: the owed line never names {r['controlled_by']}, the team it is owed to")
+    assert not bad, chr(10).join(bad)
+
+
+def test_rolling_debts_are_whole():
+    groups = {}
+    for r in _committed():
+        if r.get("debt"):
+            groups.setdefault(r["debt"], []).append(r)
+    assert groups, "positive control: Denver's debts to OKC exist"
+    bad = []
+    for d, rs in groups.items():
+        leads = [r for r in rs if r.get("span")]
+        if len(leads) != 1:
+            bad.append(f"{d}: needs exactly one row with a span, has {len(leads)}")
+            continue
+        lead = leads[0]
+        if len({(r["origin"], r.get("round") or "1", r["controlled_by"]) for r in rs}) != 1:
+            bad.append(f"{d}: its year-slots disagree on origin, round or holder")
+        m = re.fullmatch(r"(\d{4})-(\d{2})", lead["span"])
+        years = [int(r["year"]) for r in rs]
+        if not m:
+            bad.append(f"{d}: span {lead['span']!r} is not YYYY-YY")
+        elif not (int(m.group(1)) <= min(years) and max(years) <= 2000 + int(m.group(2))):
+            bad.append(f"{d}: span {lead['span']} does not cover its years {sorted(years)}")
+        if not (lead.get("card") and lead.get("keeper") and lead.get("owed")):
+            bad.append(f"{d}: the row that stands for it needs card, keeper and owed")
+    assert not bad, chr(10).join(bad)
+
+
+def test_okc_shows_one_card_per_denver_debt():
+    from utils import fold_pick_debts
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    shown = [p for p in fold_pick_debts(teams["OKC"]["controls"])
+             if p["origin"] == "DEN" and p.get("round", 1) == 1]
+    assert sorted(p.get("span") for p in shown) == ["2027-29", "2029-30"], shown
+    # and no team shows two cards of one debt, or loses a pick that is no debt
+    for t, led in teams.items():
+        folded = fold_pick_debts(led["controls"])
+        debts = [p["debt"] for p in folded if p.get("debt")]
+        assert len(debts) == len(set(debts)), t
+        assert [p for p in folded if not p.get("debt")] == \
+               [p for p in led["controls"] if not p.get("debt")], t
+
+
+def test_owed_cards_reach_the_keeper():
+    from utils import owed_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    owed = owed_cards(teams)
+    den = [(c.get("span") or str(c["year"]), c["round"], c["owed_to"]) for c in owed["DEN"]]
+    assert den == [("2027-29", 1, "OKC"), ("2028", 2, "WAS"), ("2029-30", 1, "OKC")], den
+    # PHI keeps the Clippers' 2028 first at 1-16 although LAC is its origin
+    assert ("LAC", "BOS") in [(c["origin"], c["owed_to"]) for c in owed["PHI"]]
+
+
+def _js_owed_title(o, src):
+    html = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"(function owedTitle\(.*?\n\})", html, re.S)
+    assert m, "owedTitle moved or was renamed; this test must follow it"
+    js = m.group(1) + f";owedTitle({json.dumps(o)},{json.dumps(src)})"
+    out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+@pytest.mark.parametrize("o,src,expected", [
+    (dict(year=2027, span="2027-29", origin="DEN", round=1, owed_to="OKC"), "DEN",
+     "2027-29 own 1st (Owed to OKC)"),
+    (dict(year=2028, origin="DEN", round=2, owed_to="WAS"), "DEN", "2028 own 2nd (Owed to WAS)"),
+    (dict(year=2028, origin="LAC", round=1, owed_to="BOS"), "PHI", "2028 LAC 1st (Owed to BOS)"),
+])
+def test_owed_card_titles(o, src, expected):
+    assert _js_owed_title(o, src) == expected
+
+
+def test_a_debt_card_title_shows_its_years():
+    assert _js_title(dict(year=2027, span="2027-29", origin="DEN", kind="protected"),
+                     "OKC") == "2027-29 DEN 1st (Protected)"
