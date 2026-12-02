@@ -276,14 +276,20 @@ def _payload() -> str:
             # enforcing one, and a freeze must be declared to be enforced.
             if not pick_is_tradeable(pk):
                 continue
-            swap_only = bool(pk.get("swap_with")) and pk["origin"] == abbr
+            # A team that HOLDS the swap right on its own pick is the WINNING side:
+            # it keeps its pick plus the upgrade, so it is not "worst pick ... moves
+            # only as a swap". Eleven rows encoded that by naming themselves in
+            # swap_with, which rendered "worst pick between SAS and SAS".
+            swap_only = (bool(pk.get("swap_with")) and pk["origin"] == abbr
+                         and (pk.get("swap_holder") or "").strip() != pk["origin"])
             entry = {"year": pk["year"], "origin": pk["origin"],
                      "round": pk.get("round", 1),
                      "protection": pk.get("protection", ""),
                      # tri-state, NOT the raw column: "0" is truthy in JS, so
                      # passing the string would make the client read every
                      # explicit denial as a guarantee.
-                     "guaranteed": pick_guarantee(pk)}
+                     "guaranteed": pick_guarantee(pk),
+                     "card": pk.get("card", ""), "kind": pk.get("kind", "")}
             if swap_only:
                 # a swap-encumbered own pick is the residual (worse of the
                 # two); it can move, but ONLY as a further swap right so the
@@ -357,7 +363,8 @@ def _payload() -> str:
             if holder in teams and holder != pk["origin"]:
                 teams[holder]["picks"].append({
                     "year": pk["year"], "origin": pk["origin"], "round": 1,
-                    "protection": pk.get("protection", ""), "swap_right": True})
+                    "protection": pk.get("protection", ""), "swap_right": True,
+                    "card": pk.get("card_right", ""), "kind": "swap"})
     for t in teams.values():
         t["picks"].sort(key=lambda p: (p["year"], p["origin"], p.get("round", 1)))
     # free agents each team can sign-and-trade (its OWN FAs; est value seeds

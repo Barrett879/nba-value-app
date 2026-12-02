@@ -369,9 +369,7 @@ def test_a_newer_row_does_not_advance_the_ledgers_asof(tmp_path):
     field yet, so it was a latent false claim rather than a live one -- the
     kind that is believed later, by someone with no way to know better.
     """
-    src = tmp_path / "pick_ledger.csv"
-    out = tmp_path / "pick_ledger.json"
-    teams_json = _build(tmp_path, [
+    _build(tmp_path, [
         _row(2030, "LAC", "LAC", asof="2026-12-01"),
         _row(2031, "LAC", "LAC", asof="2026-12-01"),
     ], verified="2026-07-27")
@@ -567,3 +565,113 @@ def test_no_team_is_handed_both_halves_without_the_pairing_being_stated():
     assert not silent, (
         "a team holds both halves of a favourability pair with no condition "
         "stated:\n  " + "\n  ".join(silent))
+
+
+def test_no_own_pick_names_itself_as_its_swap_partner_without_a_holder():
+    """swap_with = the row's own team rendered 'worst pick between SAS and SAS'.
+
+    Eleven rows wrote 'this team holds the favorable right' as prose in
+    swap_with. The engine marks an own pick with a swap as the LOSING side
+    unless swap_holder says the team holds it, so the holder must be a column.
+    """
+    import re
+    bad = []
+    for r in _committed():
+        sw = (r.get("swap_with") or "").strip()
+        if (sw and re.match(r"\s*" + r["origin"] + r"\b", sw)
+                and r["controlled_by"] == r["origin"]
+                and (r.get("swap_holder") or "").strip() != r["origin"]):
+            bad.append(f"{r['year']} {r['origin']} r{r.get('round') or '1'}: {sw[:60]!r}")
+    assert not bad, "own pick names itself as swap partner, no holder:\n  " + "\n  ".join(bad)
+
+
+def test_engine_respects_swap_holder_for_own_picks():
+    src = (ROOT / "pages" / "Trade_Machine.py").read_text()
+    assert 'swap_holder") or "").strip() != pk["origin"]' in src
+
+
+def test_no_swap_holder_without_a_swap_partner():
+    """Seven second-round rows carried a swap_holder copied from the same
+    team-year's FIRST-round row, with no swap partner of their own. Inert in
+    the engine (holders are read for firsts only) but card text reads the
+    column, so each would have become a false "swap right" card. A holder
+    means nothing without swap_with; seconds never use the swap fields.
+    """
+    bad = [f"{r['year']} {r['origin']} r{r.get('round') or '1'} holder={r['swap_holder']!r}"
+           for r in _committed()
+           if (r.get("swap_holder") or "").strip()
+           and (not (r.get("swap_with") or "").strip() or (r.get("round") or "1") == "2")]
+    assert not bad, "swap_holder with no swap, or on a second:\n  " + "\n  ".join(bad)
+
+
+def test_reciprocal_swaps_name_their_holder():
+    """Portland and Milwaukee's 2028 and 2030 swaps were each recorded from both
+    sides with no holder. Milwaukee's side was free text the engine cannot
+    parse, Portland's was a bare MIL, so the engine took Milwaukee as the holder
+    and showed the Lillard-trade swaps exactly inverted. When two own-pick rows
+    in a year name each other, a holder must say who wins.
+    """
+    import re
+    own = {(r["year"], r["origin"]): r for r in _committed()
+           if (r.get("round") or "1") == "1" and r["controlled_by"] == r["origin"]}
+    bad = []
+    for (y, o), r in own.items():
+        m = re.match(r"\s*([A-Z]{3})\b", r.get("swap_with") or "")
+        if not m or m.group(1) == o:
+            continue
+        other = own.get((y, m.group(1)))
+        if other and re.match(r"\s*" + o + r"\b", other.get("swap_with") or "") \
+                and not (r.get("swap_holder") or "").strip() \
+                and not (other.get("swap_holder") or "").strip():
+            bad.append(f"{y} {o} <-> {m.group(1)}")
+    assert not bad, "reciprocal swap with no holder (direction is a guess):\n  " + "\n  ".join(sorted(set(bad)))
+
+
+def test_lillard_swaps_belong_to_portland():
+    rows = {(r["year"], r["origin"], r.get("round") or "1"): r for r in _committed()}
+    for y in ("2028", "2030"):
+        assert rows[(y, "MIL", "1")]["swap_holder"] == "POR", y
+
+
+def test_no_protection_was_cut_at_the_applier_limit():
+    """The pool applier once stored protection[:500], cutting eight pool
+    descriptions mid-sentence (up to 231 chars lost). A cut condition is a
+    wrong condition; exactly 500 chars is that bug's signature.
+    """
+    cut = [f"{r['year']} {r['origin']} r{r.get('round') or '1'}" for r in _committed()
+           if len(r.get("protection") or "") == 500]
+    assert not cut, f"protection exactly 500 chars (truncated?): {cut}"
+
+
+EM_DASH = chr(0x2014)
+
+
+def _card_style_problem(t):
+    """Why a card line breaks house style, or "" when it is fine."""
+    if len(t) > 90:
+        return "over 90 chars"
+    if EM_DASH in t:
+        return "em dash"
+    if " you" in t.lower() or t.lower().startswith("you"):
+        return "addresses the reader"
+    return ""
+
+
+def test_card_style_check_catches_what_it_claims():
+    # positive controls: the check must fire on each thing it bans
+    assert _card_style_problem("x" * 91) == "over 90 chars"
+    assert _card_style_problem("Boston keeps it " + EM_DASH + " unless 1-4.") == "em dash"
+    assert _card_style_problem("You can swap it for Boston's 1st.") == "addresses the reader"
+    assert _card_style_problem("Swap it if you like.") == "addresses the reader"
+    assert _card_style_problem("San Antonio can swap it for Boston's 1st.") == ""
+
+
+def test_every_card_line_is_short_and_house_style():
+    bad = []
+    for r in _committed():
+        for f in ("card", "card_right"):
+            t = r.get(f) or ""
+            why = _card_style_problem(t) if t else ""
+            if why:
+                bad.append(f"{r['year']} {r['origin']} {f} ({why}): {t!r}")
+    assert not bad, "card lines breaking house style:" + chr(10) + chr(10).join(bad)

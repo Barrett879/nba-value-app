@@ -228,6 +228,14 @@ body{background:transparent;color:var(--fg1);
 /* Years left on the deal: bold against the rest of the line, never green or
    red -- those mean under and over value here, and length is not a verdict. */
 .card .sub .yrs{font-weight:800}
+/* pick cards carry a one-line plain-English explanation; let it wrap */
+.card.pick .sub{white-space:normal;line-height:1.3;overflow:visible;text-overflow:clip}
+/* In a four-team trade a first-round card carries three swap buttons, which
+   squeezed that explanation to a word per line. When the row is too narrow
+   for both, the buttons now drop under the text instead. */
+.card.pick{flex-wrap:wrap}
+.card.pick .who{flex:1 1 9.5rem}
+.card.pick .mvs{display:flex;flex-wrap:wrap;gap:.3rem;margin-left:auto}
 /* Stays neutral on purpose. Hueing these per position was tried and reverted:
    thirty small rainbow chips down a board is a lot of noise for an attribute
    nobody trades on. Colour belongs on the big surfaces, not on every row. */
@@ -1340,24 +1348,32 @@ function pickHTML(pk,src,key,inZone,asSwap){
     const swp=o=>(rnd===1&&!isRight)?`<button class="mv sw" data-swap="${key}" data-to="${o}" title="Trade as a swap right (worse of the two picks)">&#8644; swap</button>`:"";
     btn=(rnd===1&&!isRight)?others.map(o=>swp(o)).join(""):"";
   }
+  // Title tag from the pick's checked `kind`, not from whether the protection
+  // column is non-empty: pool and swap descriptions live there too, so every
+  // one of them used to read "(protected)" (Barrett, SAS 2028).
+  const PICK_TAG={protected:" (protected)",swap:" (swap)",pool:" (pool)",
+                  conditional:" (conditional)",frozen:" (frozen)"};
   const lbl=isRight
-    ?`${pk.year} ${pk.origin} swap`+(pk.protection?" (protected)":"")
+    ?`${pk.year} ${pk.origin} swap`
     :`${pk.year} ${pk.origin===src&&!inZone?"own":pk.origin} ${rnd===1?"1st":"2nd"}`
-      +(pk.protection?" (protected)":"")+(asSwap?" (swap)":"");
+      +(asSwap?" (swap)":(PICK_TAG[pk.kind]||(!pk.kind&&pk.protection?" (protected)":"")));
   const badge=isRight
     ?`<div class="pkrnd sw" title="Holds the right to swap first-round picks with this team">&#8644;</div>`
     :`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;
   const logo=DATA.logos&&DATA.logos[pk.origin]
     ?`<div class="pkwrap"><img loading="lazy" src="${DATA.logos[pk.origin]}" alt="">${badge}</div>`
     :`<div class="noimg" style="border-radius:6px"></div>`;
-  const sub=isRight
+  // The checked plain-English line for this pick, when there is one. Escaped:
+  // the old fallback below interpolated swap_with raw, which is how a row
+  // naming itself printed "worst pick between SAS and SAS".
+  const sub=(!inZone&&pk.card)?esc(pk.card):isRight
     ?(inZone?"pick swap right":`swap right, best pick between ${src} and ${pk.origin}`)
     :(swapOnly&&!inZone
       ?`worst pick between ${src} and ${pk.swap_with||"the swap holder"}, moves only as a swap`
       :(asSwap?"pick swap":"draft pick"));
   return `<div class="card pick" draggable="true" data-key="${key}">${logo}
     <div class="who"><div class="nm">${esc(lbl)}</div>
-    <div class="sub">${sub}</div></div>${btn}</div>`;
+    <div class="sub">${sub}</div></div>${btn?`<div class="mvs">${btn}</div>`:""}</div>`;
 }
 
 function pruneTeam(abbr){
