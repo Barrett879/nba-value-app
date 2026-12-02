@@ -26,7 +26,8 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
-                   swap_right_folds, fold_pick_debts, owed_cards)
+                   swap_right_folds, fold_pick_debts, owed_cards,
+                   claim_cards)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -167,6 +168,9 @@ def _payload() -> str:
     # picks each team keeps only inside a protected range, listed under the
     # recipient in the ledger: shown to the keeper as locked "Owed to" cards
     owed = owed_cards(ledger)
+    # ...and the mirror: picks a team gets only in some branch while another
+    # team holds them today (utils.claim_cards), shown as locked "(Claim)" cards
+    claims = claim_cards(ledger)
     # verified master list of outstanding traded-player exceptions; shown as
     # info on team panels (verdicts do not model TPE absorption yet)
     tpes = {}
@@ -354,7 +358,8 @@ def _payload() -> str:
                        "tpes": tpes.get(abbr, []),
                        # locked "Owed to <holder>" cards: picks this team keeps
                        # only inside a protected range; never tradeable here
-                       "owed": owed.get(abbr, [])}
+                       "owed": owed.get(abbr, []),
+                       "claims": claims.get(abbr, [])}
     # held SWAP RIGHTS. A right to swap a first for another team's is not a
     # second asset: the holder still makes ONE pick, the better of the two.
     # Barrett, 2026-12-02, looking at San Antonio's "2028 BOS swap" card beside

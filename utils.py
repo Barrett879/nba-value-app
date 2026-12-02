@@ -9111,3 +9111,39 @@ def owed_cards(ledger_teams: dict) -> dict:
     for cards in out.values():
         cards.sort(key=lambda c: (int(c["year"]), c.get("round", 1), c["origin"]))
     return out
+
+
+_CLAIM_CLAUSE = re.compile(r"^to ([A-Z]{3}) ((?:if|at) .+)$")
+
+
+def claim_cards(ledger_teams: dict) -> dict:
+    """{team: [locked card, ...]} for picks a team gets only in some branch
+    while ANOTHER team holds them today.
+
+    The mirror of owed_cards. A contingent transfer stays with its present
+    holder (OKC is owed San Antonio's 2027 first only if it lands 17-30, but
+    Sacramento holds the row), so the team with the claim saw nothing on its
+    own panel. Derived from the holder's uniform card: a clause "to OKC at
+    17-30" gives OKC a "(Claim)" card reading "from SAC at 17-30". The rows of a
+    folded debt and the pick's own origin are skipped: the origin getting its
+    own pick back is what its "Owed to" card already says.
+    """
+    out: dict = {}
+    for led in ledger_teams.values():
+        for p in led.get("controls", []):
+            if not pick_is_tradeable(p) or (p.get("debt") or "").strip():
+                continue
+            for clause in (p.get("card") or "").split("; "):
+                m = _CLAIM_CLAUSE.match(clause.strip())
+                if not m:
+                    continue
+                team = m.group(1)
+                if team in (p["controlled_by"], p["origin"]):
+                    continue
+                out.setdefault(team, []).append({
+                    "year": p["year"], "origin": p["origin"], "round": p.get("round", 1),
+                    "from": p["controlled_by"],
+                    "card": f"from {p['controlled_by']} {m.group(2)}"})
+    for cards in out.values():
+        cards.sort(key=lambda c: (int(c["year"]), c.get("round", 1), c["origin"]))
+    return out

@@ -1051,11 +1051,11 @@ function render(){
     const rosterKeys=displayOrder(a);
     const freeAgents=(DATA.fas&&DATA.fas[a]||[]).filter(f=>!state.moves["F|"+a+"|"+f.n]);
     const ownPicks=T.picks.map((pk,ix)=>[pk,pickKey(a,ix)]).filter(([,k])=>!state.moves[k]);
-    const owed=T.owed||[];
+    const owed=T.owed||[], claims=T.claims||[];
     // [key, label, count shown, items that keep the tab open]: the Picks count
     // is what can be traded, but locked "Owed to" cards keep the tab openable
     const TABS=[["players","Players",rosterKeys.length],
-                ["picks","Picks",ownPicks.length,ownPicks.length+owed.length],
+                ["picks","Picks",ownPicks.length,ownPicks.length+owed.length+claims.length],
                 ["snt","S&amp;T",freeAgents.length],
                 ["te","TE",(T.tpes||[]).length]];
     const want=state.tab[a]||"players";
@@ -1107,6 +1107,11 @@ function render(){
       if(owed.length){
         html+=`<div class="owedhd">Owed to other teams<span>cannot be traded</span></div><div class="pickgrid">`;
         for(const o of owed) html+=owedHTML(o,a);
+        html+=`</div>`;
+      }
+      if(claims.length){
+        html+=`<div class="owedhd">Claims on other teams' picks<span>cannot be traded</span></div><div class="pickgrid">`;
+        for(const c of claims) html+=owedHTML(c,a);
         html+=`</div>`;
       }
     }else if(cur==="snt"){
@@ -1396,14 +1401,23 @@ function owedTitle(o,src){
   const R=(o.round||1)===1?"1st":"2nd";
   return `${o.span||o.year} ${o.origin===src?"own":o.origin} ${R} (Owed to ${o.owed_to})`;
 }
+// The mirror: a pick this team gets only in some branch while another team
+// holds it today ("2027 SAS 1st (Claim) / from SAC at 17-30"). Never tradeable.
+function claimTitle(c,src){
+  const R=(c.round||1)===1?"1st":"2nd";
+  return `${c.year} ${c.origin===src?"own":c.origin} ${R} (Claim)`;
+}
 function owedHTML(o,src){
   const rnd=o.round||1;
   const badge=`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;
   const logo=DATA.logos&&DATA.logos[o.origin]
     ?`<div class="pkwrap"><img loading="lazy" draggable="false" src="${DATA.logos[o.origin]}" alt="">${badge}</div>`
     :`<div class="noimg" style="border-radius:6px"></div>`;
-  return `<div class="card pick owed" draggable="false" title="Owed to ${esc(o.owed_to)}: ${esc(src)} cannot trade this pick">${logo}
-    <div class="who"><div class="nm">${esc(owedTitle(o,src))}</div>
+  const claim=!!o.from;
+  const tip=claim?`Held by ${esc(o.from)} today: ${esc(src)} gets it only in this branch and cannot trade it`
+                 :`Owed to ${esc(o.owed_to)}: ${esc(src)} cannot trade this pick`;
+  return `<div class="card pick owed" draggable="false" title="${tip}">${logo}
+    <div class="who"><div class="nm">${esc(claim?claimTitle(o,src):owedTitle(o,src))}</div>
     <div class="sub">${esc(o.card||"")}</div></div></div>`;
 }
 function pickHTML(pk,src,key,inZone,asSwap,dest){

@@ -1125,3 +1125,80 @@ def test_owed_card_titles(o, src, expected):
 def test_a_debt_card_title_shows_its_years():
     assert _js_title(dict(year=2027, span="2027-29", origin="DEN", kind="protected"),
                      "OKC") == "2027-29 DEN 1st (Protected)"
+
+
+# ── claims: picks a team gets only in some branch while another holds them ───
+def _claim_clauses(rows):
+    """{(claimant, year, origin, round)} from every holder card clause
+    "to X if ..." / "to X at ...", as utils.claim_cards should read them."""
+    out = set()
+    for r in rows:
+        if r.get("kind") in ("forfeited", "frozen") or r.get("debt"):
+            continue
+        for c in (r.get("card") or "").split("; "):
+            m = re.match(r"^to ([A-Z]{3}) (if|at) ", c)
+            if m and m.group(1) not in (r["controlled_by"], r["origin"]):
+                out.add((m.group(1), int(r["year"]), r["origin"], int(r.get("round") or 1)))
+    return out
+
+
+def test_claim_cards_match_the_holders_cards_both_ways():
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    got = {(t, int(c["year"]), c["origin"], int(c["round"]))
+           for t, cs in claim_cards(teams).items() for c in cs}
+    want = _claim_clauses(_committed())
+    assert len(want) >= 10, "positive control: the ledger names claimants"
+    assert got == want, (f"claims with no clause: {sorted(got - want)}; "
+                         f"clauses with no claim: {sorted(want - got)}")
+
+
+def test_claim_reader_on_a_synthetic_ledger():
+    from utils import claim_cards
+
+    def pick(year, origin, ctrl, card, **kw):
+        return {"year": year, "origin": origin, "controlled_by": ctrl, "round": 1,
+                "card": card, **kw}
+    teams = {"SAC": {"controls": [
+        pick(2027, "SAS", "SAC", "to OKC at 17-30"),
+        pick(2028, "SAC", "SAC", "to SAC if anything"),          # the holder itself
+        pick(2029, "DEN", "OKC", "protected 1-5; to DEN if X"),     # nor the origin
+        pick(2030, "DEN", "SAC", "to DEN if X", debt="D1"),        # a folded debt row
+    ]}}
+    cl = claim_cards(teams)
+    assert list(cl) == ["OKC"]
+    assert cl["OKC"][0]["card"] == "from SAC at 17-30"
+
+
+def test_every_else_consequence_is_held_or_claimed():
+    """"protected 1-4; else LAL 2027 2nd" promises MEM a pick: MEM must hold it
+    or show a claim on it, so the two views of one fact cannot drift apart."""
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    claims = {(t, int(c["year"]), c["origin"], int(c["round"]))
+              for t, cs in claim_cards(teams).items() for c in cs}
+    held = {(t, int(p["year"]), p["origin"], int(p.get("round", 1)))
+            for t, led in teams.items() for p in led["controls"]}
+    bad = []
+    for r in _committed():
+        for m in re.finditer(r"\belse ([A-Z]{3}) (\d{4}) (1st|2nd)\b", r.get("card") or ""):
+            k = (r["controlled_by"], int(m.group(2)), m.group(1), 1 if m.group(3) == "1st" else 2)
+            if k not in claims and k not in held:
+                bad.append(f"{r['year']} {r['origin']} -> {r['controlled_by']}: {r['card']!r} "
+                           f"promises {m.group(1)} {m.group(2)} {m.group(3)}, "
+                           f"which {r['controlled_by']} neither holds nor claims")
+    assert not bad, chr(10).join(bad)
+
+
+def test_claim_card_title():
+    html = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"(function claimTitle\(.*?\n\})", html, re.S)
+    assert m, "claimTitle moved or was renamed; this test must follow it"
+    for c, src, expected in [
+            (dict(year=2027, origin="SAS", round=1), "OKC", "2027 SAS 1st (Claim)"),
+            (dict(year=2028, origin="MIA", round=2), "CHA", "2028 MIA 2nd (Claim)")]:
+        js = m.group(1) + f";claimTitle({json.dumps(c)},{json.dumps(src)})"
+        out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
+                             capture_output=True, text=True, timeout=60)
+        assert out.returncode == 0, out.stderr
+        assert out.stdout.strip() == expected
