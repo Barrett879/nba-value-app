@@ -450,6 +450,10 @@ PROTECTED_RECIPIENT = {
     ("2029", "DEN", "1"): "OKC", ("2030", "CHA", "2"): "BOS",
     ("2030", "DEN", "1"): "OKC", ("2030", "GSW", "1"): "MEM",
     ("2030", "MEM", "2"): "MIN", ("2032", "GSW", "2"): "MEM",
+    # Added 2026-12-02 by the whole-pool review. Both already named their
+    # recipient; the detector below caught that they were unregistered, which
+    # is what it is for -- an unregistered row could drift back unnoticed.
+    ("2028", "PHI", "1"): "BKN", ("2028", "DET", "2"): "PHI",
 }
 
 
