@@ -9114,19 +9114,23 @@ def owed_cards(ledger_teams: dict) -> dict:
 
 
 _CLAIM_CLAUSE = re.compile(r"^to ([A-Z]{3}) ((?:if|at) .+)$")
+_ELSE_PICK = re.compile(r"\belse ([A-Z]{3}) (\d{4}) (1st|2nd)\b")
+_LANDS_PICK = re.compile(r"\b([A-Z]{3}) (\d{4}) (1st|2nd) lands\b")
 
 
-def claim_cards(ledger_teams: dict) -> dict:
-    """{team: [locked card, ...]} for picks a team gets only in some branch
-    while ANOTHER team holds them today.
+def _rnd(word: str) -> int:
+    return 1 if word == "1st" else 2
 
-    The mirror of owed_cards. A contingent transfer stays with its present
-    holder (OKC is owed San Antonio's 2027 first only if it lands 17-30, but
-    Sacramento holds the row), so the team with the claim saw nothing on its
-    own panel. Derived from the holder's uniform card: a clause "to OKC at
-    17-30" gives OKC a "(Claim)" card reading "from SAC at 17-30". The rows of a
-    folded debt and the pick's own origin are skipped: the origin getting its
-    own pick back is what its "Owed to" card already says.
+
+def all_claims(ledger_teams: dict) -> dict:
+    """{team: [claim, ...]}: every pick a team gets only in some branch while
+    ANOTHER team holds it today, read off the holder's uniform card.
+
+    A contingent transfer stays with its present holder (OKC is owed San
+    Antonio's 2027 first if it lands 17-30, but Sacramento holds the row), so
+    the claim lives only in the holder's card: a clause "to OKC at 17-30". The
+    rows of a folded debt and the pick's own origin are skipped: the origin
+    getting its pick back is what its "Owed to" card already says.
     """
     out: dict = {}
     for led in ledger_teams.values():
@@ -9142,8 +9146,54 @@ def claim_cards(ledger_teams: dict) -> dict:
                     continue
                 out.setdefault(team, []).append({
                     "year": p["year"], "origin": p["origin"], "round": p.get("round", 1),
-                    "from": p["controlled_by"],
+                    "from": p["controlled_by"], "cond": m.group(2),
                     "card": f"from {p['controlled_by']} {m.group(2)}"})
     for cards in out.values():
         cards.sort(key=lambda c: (int(c["year"]), c.get("round", 1), c["origin"]))
+    return out
+
+
+def claim_cards(ledger_teams: dict) -> dict:
+    """{team: [pick entry, ...]}: the claims a team can TRADE.
+
+    Barrett, 2026-12-02: "you cant trade claims?" In the NBA a claim is an
+    asset, but most of ours are not separate ones: they are the BACKUP half of
+    a protected pick the claimant already holds (Memphis gets the Lakers' 2027
+    2nd only if the Lakers' 1st lands 1-4, and its "2027 LAL 1st" card says
+    "else LAL 2027 2nd"). A backup moves with that card, so it gets no card of
+    its own. Backups of another claim (OKC's two 2027 2nds if San Antonio's
+    first lands 1-16) are folded into that claim's line. What is left stands
+    alone and is tradeable like any pick, never Stepien credit (it may never
+    convey): "2027 SAS 1st (Claim) / from SAC at 17-30; else CHA 2027 2nd and
+    SAC 2027 2nd".
+    """
+    raw = all_claims(ledger_teams)
+    out: dict = {}
+    for team, claims in raw.items():
+        promised = {(m.group(1), int(m.group(2)), _rnd(m.group(3)))
+                    for p in fold_pick_debts(ledger_teams.get(team, {}).get("controls", []))
+                    for m in _ELSE_PICK.finditer(p.get("card") or "")}
+        mine = {(c["origin"], int(c["year"]), c["round"]) for c in claims}
+        mains, backups = [], {}
+        for c in claims:
+            key = (c["origin"], int(c["year"]), c["round"])
+            if key in promised:
+                continue                                  # rides on a card it holds
+            ref = _LANDS_PICK.search(c["cond"])
+            rk = (ref.group(1), int(ref.group(2)), _rnd(ref.group(3))) if ref else None
+            if rk and rk != key and rk in mine:
+                backups.setdefault(rk, []).append(c)      # rides on another claim
+                continue
+            mains.append(c)
+        for c in mains:
+            key = (c["origin"], int(c["year"]), c["round"])
+            line = c["card"]
+            extra = sorted(backups.get(key, []), key=lambda b: (b["origin"], int(b["year"])))
+            if extra:
+                line += "; else " + " and ".join(
+                    f"{b['origin']} {b['year']} {'1st' if b['round'] == 1 else '2nd'}" for b in extra)
+            out.setdefault(team, []).append({
+                "year": c["year"], "origin": c["origin"], "round": c["round"],
+                "from": c["from"], "card": line, "protection": line,
+                "kind": "claim", "claim": True, "guaranteed": False})
     return out

@@ -1142,11 +1142,11 @@ def _claim_clauses(rows):
     return out
 
 
-def test_claim_cards_match_the_holders_cards_both_ways():
-    from utils import claim_cards
+def test_claims_match_the_holders_cards_both_ways():
+    from utils import all_claims
     teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     got = {(t, int(c["year"]), c["origin"], int(c["round"]))
-           for t, cs in claim_cards(teams).items() for c in cs}
+           for t, cs in all_claims(teams).items() for c in cs}
     want = _claim_clauses(_committed())
     assert len(want) >= 10, "positive control: the ledger names claimants"
     assert got == want, (f"claims with no clause: {sorted(got - want)}; "
@@ -1154,7 +1154,7 @@ def test_claim_cards_match_the_holders_cards_both_ways():
 
 
 def test_claim_reader_on_a_synthetic_ledger():
-    from utils import claim_cards
+    from utils import all_claims as claim_cards
 
     def pick(year, origin, ctrl, card, **kw):
         return {"year": year, "origin": origin, "controlled_by": ctrl, "round": 1,
@@ -1173,10 +1173,10 @@ def test_claim_reader_on_a_synthetic_ledger():
 def test_every_else_consequence_is_held_or_claimed():
     """"protected 1-4; else LAL 2027 2nd" promises MEM a pick: MEM must hold it
     or show a claim on it, so the two views of one fact cannot drift apart."""
-    from utils import claim_cards
+    from utils import all_claims
     teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     claims = {(t, int(c["year"]), c["origin"], int(c["round"]))
-              for t, cs in claim_cards(teams).items() for c in cs}
+              for t, cs in all_claims(teams).items() for c in cs}
     held = {(t, int(p["year"]), p["origin"], int(p.get("round", 1)))
             for t, led in teams.items() for p in led["controls"]}
     bad = []
@@ -1191,14 +1191,46 @@ def test_every_else_consequence_is_held_or_claimed():
 
 
 def test_claim_card_title():
-    html = TEMPLATE.read_text(encoding="utf-8")
-    m = re.search(r"(function claimTitle\(.*?\n\})", html, re.S)
-    assert m, "claimTitle moved or was renamed; this test must follow it"
-    for c, src, expected in [
-            (dict(year=2027, origin="SAS", round=1), "OKC", "2027 SAS 1st (Claim)"),
-            (dict(year=2028, origin="MIA", round=2), "CHA", "2028 MIA 2nd (Claim)")]:
-        js = m.group(1) + f";claimTitle({json.dumps(c)},{json.dumps(src)})"
-        out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
-                             capture_output=True, text=True, timeout=60)
-        assert out.returncode == 0, out.stderr
-        assert out.stdout.strip() == expected
+    for pk, src, zone, expected in [
+            (dict(year=2027, origin="SAS", claim=True, kind="claim"), "OKC", False,
+             "2027 SAS 1st (Claim)"),
+            (dict(year=2030, origin="DET", round=2, claim=True, kind="claim"), "LAC", True,
+             "2030 DET 2nd (Claim)")]:
+        assert _js_title(pk, src, zone) == expected
+
+
+def test_only_standalone_claims_are_tradeable():
+    """Barrett: "you cant trade claims?" A claim is an asset, but most of ours
+    are the BACKUP half of a protected pick the claimant already holds and move
+    with that card. What stands alone trades like any pick."""
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    cc = claim_cards(teams)
+    got = {(t, int(c["year"]), c["origin"], int(c["round"])): c for t, cs in cc.items() for c in cs}
+    assert set(got) == {("OKC", 2027, "SAS", 1), ("LAC", 2030, "DET", 2)}, sorted(got)
+    assert got[("OKC", 2027, "SAS", 1)]["card"] == \
+        "from SAC at 17-30; else CHA 2027 2nd and SAC 2027 2nd"
+    assert all(c["guaranteed"] is False and c["claim"] and c["protection"] for c in got.values()), \
+        "a claim may never convey: it must never count for the Stepien rule"
+
+
+def test_backup_claims_fold_on_a_synthetic_ledger():
+    from utils import claim_cards
+
+    def pick(year, origin, ctrl, card, rnd=1, **kw):
+        return {"year": year, "origin": origin, "controlled_by": ctrl, "round": rnd,
+                "card": card, **kw}
+    teams = {
+        # MEM holds LAL's 1st, whose card names the 2nd it gets instead
+        "MEM": {"controls": [pick(2027, "LAL", "MEM", "protected 1-4; else LAL 2027 2nd")]},
+        "BKN": {"controls": [pick(2027, "LAL", "BKN", "to MEM if LAL 2027 1st lands 1-4", 2)]},
+        # OKC's claim on SAS's 1st, and two 2nds that back it up
+        "SAC": {"controls": [pick(2027, "SAS", "SAC", "to OKC at 17-30"),
+                             pick(2027, "SAC", "SAC", "to OKC if SAS 2027 1st lands 1-16", 2),
+                             pick(2027, "CHA", "SAC", "to OKC if SAS 2027 1st lands 1-16", 2)]},
+        "OKC": {"controls": []},
+    }
+    cc = claim_cards(teams)
+    assert "MEM" not in cc, "a backup promised by MEM's own card must not trade on its own"
+    assert [(c["origin"], c["card"]) for c in cc["OKC"]] == \
+        [("SAS", "from SAC at 17-30; else CHA 2027 2nd and SAC 2027 2nd")]

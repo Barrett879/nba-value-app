@@ -168,8 +168,9 @@ def _payload() -> str:
     # picks each team keeps only inside a protected range, listed under the
     # recipient in the ledger: shown to the keeper as locked "Owed to" cards
     owed = owed_cards(ledger)
-    # ...and the mirror: picks a team gets only in some branch while another
-    # team holds them today (utils.claim_cards), shown as locked "(Claim)" cards
+    # ...and the mirror: claims a team can trade, picks it gets only in some
+    # branch while another team holds them today (utils.claim_cards). Backup
+    # claims ride on the protected pick they back up and get no card.
     claims = claim_cards(ledger)
     # verified master list of outstanding traded-player exceptions; shown as
     # info on team panels (verdicts do not model TPE absorption yet)
@@ -313,6 +314,13 @@ def _payload() -> str:
                 entry["swap_only"] = True
                 entry["swap_with"] = pk.get("swap_with", "").strip()
             picks.append(entry)
+        # standalone claims trade like any pick; `guaranteed` is False because
+        # a claim may never convey, so it never counts for the Stepien rule
+        for c in claims.get(abbr, []):
+            picks.append({"year": c["year"], "origin": c["origin"], "round": c["round"],
+                          "protection": c["protection"], "guaranteed": False,
+                          "card": c["card"], "kind": "claim", "claim": True,
+                          "end": "", "cpty": "", "span": ""})
         hc = hard_caps.get(abbr)
         teams[abbr] = {"name": t["name"], "payroll": t["payroll"], "size": t["size"],
                        # Salary still owed to players who are NOT on the
@@ -358,8 +366,7 @@ def _payload() -> str:
                        "tpes": tpes.get(abbr, []),
                        # locked "Owed to <holder>" cards: picks this team keeps
                        # only inside a protected range; never tradeable here
-                       "owed": owed.get(abbr, []),
-                       "claims": claims.get(abbr, [])}
+                       "owed": owed.get(abbr, [])}
     # held SWAP RIGHTS. A right to swap a first for another team's is not a
     # second asset: the holder still makes ONE pick, the better of the two.
     # Barrett, 2026-12-02, looking at San Antonio's "2028 BOS swap" card beside
