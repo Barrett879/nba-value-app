@@ -498,3 +498,68 @@ def test_no_unclassified_protected_pick_shape():
     assert not stray, (
         "protected-pick shape found outside PROTECTED_RECIPIENT; add it and "
         "set controlled_by to the recipient:\n  " + "\n  ".join(stray))
+
+
+# ── favourability pairs must never be invisible ──────────────────────────────
+#
+# When a source says "more favorable of A and B to T then the other to U", the
+# A and B picks SPLIT: T ends with exactly one of them and U with the other.
+#
+# Twelve such pairs were recorded in `notes` and in no column the engine reads,
+# and the consequence was a COUNT error rather than a label error: the ledger
+# handed BOTH picks of a pair to the same team, so that team was offered a pick
+# it can never receive while the other team was offered none. 2027 BKN r2 and
+# 2027 DAL r2 were both controlled_by=WAS, and Washington receives one of them.
+#
+# This test does NOT assert who owns which. Which PHYSICAL pick lands where is
+# set by the draft order, so asserting an owner per slot would encode a
+# projection as a term -- an adjudicating agent flagged exactly that and
+# refused to name one. What it does assert is that the PAIRING is declared in
+# `protection`, which the engine renders, so the relationship can never again
+# exist only in prose.
+FAVOURABILITY_PAIRS = [
+    (2027, 2, "BKN", "DAL"), (2027, 2, "BOS", "ORL"), (2027, 2, "GSW", "PHX"),
+    (2027, 1, "MIL", "NOP"), (2027, 2, "NOP", "POR"), (2028, 2, "LAC", "CHA"),
+    (2029, 2, "ATL", "MIA"), (2029, 2, "WAS", "IND"), (2031, 2, "CLE", "BOS"),
+    (2031, 2, "GSW", "MIN"), (2031, 2, "NOP", "ORL"), (2032, 2, "HOU", "PHX"),
+]
+
+
+@pytest.mark.parametrize("year,rnd,a,b", FAVOURABILITY_PAIRS)
+def test_both_halves_of_a_favourability_pair_declare_a_condition(year, rnd, a, b):
+    by = _by_key()
+    for origin in (a, b):
+        row = by.get((str(year), origin, str(rnd)))
+        assert row is not None, f"{year} {origin} r{rnd} lost its ledger row"
+        prot = (row.get("protection") or "").strip()
+        assert prot, (
+            f"{year} {origin} r{rnd} is half of the {a}/{b} favourability pair "
+            f"but its protection column is EMPTY, so the engine renders it as "
+            f"an unconditional pick. The pairing has to be visible: when it "
+            f"was not, both halves of this kind of pair were handed to one "
+            f"team and the tool offered a pick that team can never receive.")
+
+
+def test_no_team_is_handed_both_halves_without_the_pairing_being_stated():
+    """The count error itself, stated as an assertion.
+
+    If one team controls BOTH halves of a pair, at minimum both rows must say
+    so in `protection` -- otherwise the ledger silently claims a team holds two
+    picks where it holds one. Whether to split the ownership is a judgment
+    call (the physical assignment depends on draft order), but it can never be
+    silent.
+    """
+    by = _by_key()
+    silent = []
+    for year, rnd, a, b in FAVOURABILITY_PAIRS:
+        ra = by.get((str(year), a, str(rnd))) or {}
+        rb = by.get((str(year), b, str(rnd))) or {}
+        ca, cb = ra.get("controlled_by"), rb.get("controlled_by")
+        if ca and ca == cb:
+            for origin, row in ((a, ra), (b, rb)):
+                if not (row.get("protection") or "").strip():
+                    silent.append(f"{year} {origin} r{rnd} -> {ca} "
+                                  f"(holds both halves, says nothing)")
+    assert not silent, (
+        "a team holds both halves of a favourability pair with no condition "
+        "stated:\n  " + "\n  ".join(silent))

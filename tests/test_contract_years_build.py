@@ -33,6 +33,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -328,19 +329,20 @@ def test_the_check_catches_a_planted_disagreement(tmp_path, monkeypatch):
         b"GSW,Stephen Curry,3,2,player_option,2028-29,2026:G|2027:G|2028:P",
         b"GSW,Stephen Curry,1,1,guaranteed,2026-27,2026:G")
     assert stale != src, "the fixture no longer matches the committed row"
-    bak = tmp_path / "bak.csv"
-    bak.write_bytes(src)
-    try:
-        (ROOT / "data" / "contract_years_2026_27.csv").write_bytes(stale)
-        r = _run_check()
-        assert r.returncode == 1, (
-            "the check PASSED a board where the Trade Machine calls Curry "
-            f"expiring and Rankings pays him $55.7M:\n{r.stdout[-1800:]}")
-        assert "Stephen Curry" in r.stdout, (
-            f"it failed but never named him:\n{r.stdout[-1500:]}")
-    finally:
-        (ROOT / "data" / "contract_years_2026_27.csv").write_bytes(src)
-    assert (ROOT / "data" / "contract_years_2026_27.csv").read_bytes() == src
+    # Planted in a TEMP file. This test used to overwrite the real committed
+    # file and restore it in a `finally`, which a killed process skips -- and
+    # the nightly stages data/contract_years_*.csv explicitly, so a stale copy
+    # left behind would ship. The real file is now only ever read here.
+    planted = tmp_path / "contract_years_2026_27.csv"
+    planted.write_bytes(stale)
+    r = _run_check([f"--csv={planted}"])
+    assert r.returncode == 1, (
+        "the check PASSED a board where the Trade Machine calls Curry "
+        f"expiring and Rankings pays him $55.7M:\n{r.stdout[-1800:]}")
+    assert "Stephen Curry" in r.stdout, (
+        f"it failed but never named him:\n{r.stdout[-1500:]}")
+    assert (ROOT / "data" / "contract_years_2026_27.csv").read_bytes() == src, (
+        "the real committed file changed during a test that must only read it")
 
 
 def test_the_count_ceiling_fires_on_many_small_disagreements(bcy):
@@ -370,16 +372,15 @@ def test_the_count_ceiling_fires_on_many_small_disagreements(bcy):
             planted += 1
         lines.append(line)
     assert planted >= 10, f"only {planted} plantable rows; the fixture is stale"
-    try:
-        path.write_bytes("\n".join(lines).encode("utf-8"))
-        r = _run_check()
-        assert r.returncode == 1, (
-            f"the check PASSED {planted} planted stale contracts:\n"
-            f"{r.stdout[-1800:]}")
-        assert "ceiling" in r.stdout
-    finally:
-        path.write_bytes(src)
-    assert path.read_bytes() == src
+    tmp = Path(tempfile.mkdtemp()) / "contract_years_2026_27.csv"
+    tmp.write_bytes("\n".join(lines).encode("utf-8"))
+    r = _run_check([f"--csv={tmp}"])
+    assert r.returncode == 1, (
+        f"the check PASSED {planted} planted stale contracts:\n"
+        f"{r.stdout[-1800:]}")
+    assert "ceiling" in r.stdout
+    assert path.read_bytes() == src, (
+        "the real committed file changed during a test that must only read it")
 
 
 def test_the_check_never_writes_to_either_artifact(bcy):

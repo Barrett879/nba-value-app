@@ -70,10 +70,19 @@ def _commented(path):
                                   and not l.lstrip().startswith("#"))
 
 
-def main(season: str) -> int:
+def main(season: str, csv_override: str | None = None) -> int:
     nxt = int(season.split("-")[0]) + 1
     next_label = f"{nxt}-{str(nxt + 1)[-2:]}"
-    csv_path = ROOT / "data" / f"contract_years_{season.replace('-', '_')}.csv"
+    # --csv=PATH exists for the TESTS, not for production. Without it, the only
+    # way to prove this check fails on bad data was to overwrite the real
+    # committed file and restore it in a `finally` -- which survives an
+    # exception but not a killed process (a `timeout` wrapper, a sleeping Mac,
+    # two suites racing on the same file). A stale copy left behind would then
+    # be staged by the nightly, which ships data/contract_years_*.csv
+    # explicitly. The tests now plant their bad data in a temp file and point
+    # here; every production caller passes no flag and reads the real file.
+    csv_path = (Path(csv_override) if csv_override
+                else ROOT / "data" / f"contract_years_{season.replace('-', '_')}.csv")
     if not csv_path.exists():
         print(f"FAIL: {csv_path.name} does not exist. The Trade Machine reads it "
               f"for every contract chip. See docs/season_rollover.md.")
@@ -162,4 +171,6 @@ def main(season: str) -> int:
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    sys.exit(main(args[0] if args else utils.SEASONS[0]))
+    csv_arg = next((a.split("=", 1)[1] for a in sys.argv[1:]
+                    if a.startswith("--csv=")), None)
+    sys.exit(main(args[0] if args else utils.SEASONS[0], csv_arg))
