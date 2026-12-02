@@ -154,6 +154,26 @@ b.in_picks = [TradePick(2027, 1)]
 b.out_picks = [TradePick(2028, 1, protection="top-10")]
 a.in_picks = [TradePick(2028, 1, protection="top-10")]
 assert "STEPIEN" in codes(validate(two_team(a, b), CFG))   # 2027+2028 both uncovered
+# ...unless the pick is a CERTAIN share. A pool or swap share carries its terms
+# in `protection` ("best of BOS/SAS") yet always leaves its holder a first, and
+# the ledger declares that with guaranteed=True. Acquired, it covers its year:
+# the browser engine read it that way from 2026-12-01, this one only from
+# 2026-12-02 (25 real picks were judged differently by the two).
+a = team("MEM", 160.0, owned_future_firsts=[2027, 2029, 2031, 2032, 2033])
+b = team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2027, 1)]
+b.in_picks = [TradePick(2027, 1)]
+b.out_picks = [TradePick(2028, 1, protection="best of BOS/SAS", guaranteed=True)]
+a.in_picks = list(b.out_picks)
+assert validate(two_team(a, b), CFG).legal          # the certain share covers 2028
+# an explicit denial never covers, even with no protection text at all
+a = team("MEM", 160.0, owned_future_firsts=[2027, 2029, 2031, 2032, 2033])
+b = team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2027, 1)]
+b.in_picks = [TradePick(2027, 1)]
+b.out_picks = [TradePick(2028, 1, guaranteed=False)]
+a.in_picks = list(b.out_picks)
+assert "STEPIEN" in codes(validate(two_team(a, b), CFG))
 # horizon: 2034 pick is beyond the 7th draft (2033)
 a, b = team("MEM", 160.0, owned_future_firsts=list(own)), team("CHA", 130.0)
 a.out_picks = [TradePick(2034, 1)]

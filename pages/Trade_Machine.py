@@ -25,7 +25,8 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    _headshot_id_map, fetch_dlebron, normalize,
                    display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
-                   pick_is_tradeable, pick_guarantee)
+                   pick_is_tradeable, pick_guarantee, held_swap_rights,
+                   swap_right_folds)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -289,7 +290,11 @@ def _payload() -> str:
                      # passing the string would make the client read every
                      # explicit denial as a guarantee.
                      "guaranteed": pick_guarantee(pk),
-                     "card": pk.get("card", ""), "kind": pk.get("kind", "")}
+                     # display only: the uniform descriptor, the title tag,
+                     # and for a swap the end this team holds plus the teams
+                     # whose picks it can end up with ("2028 BOS 1st Swap (Best)")
+                     "card": pk.get("card", ""), "kind": pk.get("kind", ""),
+                     "end": pk.get("end", ""), "cpty": pk.get("cpty", "")}
             if swap_only:
                 # a swap-encumbered own pick is the residual (worse of the
                 # two); it can move, but ONLY as a further swap right so the
@@ -340,31 +345,23 @@ def _payload() -> str:
                        "hard_cap_why": hc["why"] if hc else None,
                        "apron_salary": apron_sal.get(abbr),
                        "tpes": tpes.get(abbr, [])}
-    # held SWAP RIGHTS: surface each right as a tradable card on the HOLDER's
-    # panel. swap_with names the COUNTERPARTY, not the holder -- two-team
-    # swaps are often recorded on BOTH origins' rows, and reading swap_with
-    # as the holder once flipped the Kessler swaps (a false "LAL holds UTA
-    # 2030 swap" card). Resolution order: an explicit swap_holder wins; a
-    # single-sided swap_with means that team holds the right; a reciprocal
-    # recording with no explicit holder emits nothing (ambiguous webs stay
-    # in notes). The origin's encumbered own pick stays hidden as before.
-    _swaps = {(p["origin"], p["year"]): (p.get("swap_with") or "").strip()
-              for led in ledger.values() for p in led.get("controls", [])
-              if p.get("round", 1) == 1 and p["controlled_by"] == p["origin"]}
-    for abbr, led in ledger.items():
-        for pk in led.get("controls", []):
-            if pk["controlled_by"] != pk["origin"] or pk.get("round", 1) != 1:
-                continue
-            sw = (pk.get("swap_with") or "").strip()
-            holder = (pk.get("swap_holder") or "").strip()
-            if not holder and sw in teams and sw != pk["origin"]:
-                reciprocal = _swaps.get((sw, pk["year"])) == pk["origin"]
-                holder = "" if reciprocal else sw
-            if holder in teams and holder != pk["origin"]:
-                teams[holder]["picks"].append({
-                    "year": pk["year"], "origin": pk["origin"], "round": 1,
-                    "protection": pk.get("protection", ""), "swap_right": True,
-                    "card": pk.get("card_right", ""), "kind": "swap"})
+    # held SWAP RIGHTS. A right to swap a first for another team's is not a
+    # second asset: the holder still makes ONE pick, the better of the two.
+    # Barrett, 2026-12-02, looking at San Antonio's "2028 BOS swap" card beside
+    # its own 2028 first: "it doesn't really make sense to have 2 objects
+    # representing the same asset". So a right whose holder still controls a
+    # tradeable first of its own that year is FOLDED into that card (its
+    # ledger row carries end="best" and the counterparty in cpty, and the
+    # title reads "2028 BOS 1st Swap (Best)"); only a holder without its own
+    # pick that year still gets a separate swap-right card. Which team holds a
+    # right is resolved in utils.held_swap_rights, the same code the tests run.
+    for holder, pk in held_swap_rights(ledger):
+        if holder not in teams or swap_right_folds(ledger, holder, pk["year"]):
+            continue
+        teams[holder]["picks"].append({
+            "year": pk["year"], "origin": pk["origin"], "round": 1,
+            "protection": pk.get("protection", ""), "swap_right": True,
+            "card": "", "kind": "swap", "end": "best", "cpty": pk["origin"]})
     for t in teams.values():
         t["picks"].sort(key=lambda p: (p["year"], p["origin"], p.get("round", 1)))
     # free agents each team can sign-and-trade (its OWN FAs; est value seeds

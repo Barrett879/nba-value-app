@@ -116,6 +116,25 @@ class TradePick:
     round: int                       # 1 | 2
     protection: str = ""             # non-empty = protected/conditional
     swap: bool = False               # swap right, not the pick itself (5.5)
+    # Does whoever holds this pick end its draft with a first in EVERY branch?
+    # True / False when the pick ledger declares it (utils.pick_guarantee),
+    # None to infer from `protection`. A pool or swap share carries its terms
+    # in `protection` ("best of BOS/SAS") yet always leaves its holder a first,
+    # so `protection` alone cannot say whether an acquired first covers its
+    # year. The browser engine read this flag from 2026-12-01; this engine did
+    # not until 2026-12-02, so the two disagreed on 25 real picks.
+    guaranteed: bool | None = None
+
+
+def pick_covers_year(p: TradePick) -> bool:
+    """Does an ACQUIRED first cover its year for the Stepien rule?
+
+    The same rule as the browser's `guar` (templates/trade_machine.html) and
+    the ledger builder's coverage pass: an explicit guarantee covers, an
+    explicit denial never does, and an undeclared pick covers only when it
+    carries no protection text (S9.15: it might not convey).
+    """
+    return p.guaranteed is True or (p.guaranteed is not False and not p.protection)
 
 
 @dataclass
@@ -582,8 +601,8 @@ def check_hard_caps(trade: Trade, cfg: CBAConfig):
 
 def check_stepien(trade: Trade, cfg: CBAConfig):
     """Spec 5.1-5.5 + S9.15: no two consecutive future drafts without a first;
-    swaps keep the year covered; protected incoming picks do not cover a year;
-    7-draft horizon."""
+    swaps keep the year covered; an incoming pick that might not convey does
+    not cover its year (pick_covers_year); 7-draft horizon."""
     v, n = [], []
     horizon_last = cfg.next_draft_year + cfg.pick_trade_horizon_drafts - 1
     for t in trade.teams:
@@ -612,8 +631,8 @@ def check_stepien(trade: Trade, cfg: CBAConfig):
             if p.round == 1 and not p.swap:
                 covered.discard(p.year)          # swap = year stays covered (5.5)
         for p in t.in_picks:
-            if p.round == 1 and not p.swap and not p.protection:
-                covered.add(p.year)              # protected does not cover (S9.15)
+            if p.round == 1 and not p.swap and pick_covers_year(p):
+                covered.add(p.year)              # might not convey: no cover (S9.15)
         # The rule bars trades that CREATE a consecutive-gap pair. A team whose
         # ledger already shows a conservative gap (protection structures the
         # league approved) is not violated by unrelated pick trades -- only a

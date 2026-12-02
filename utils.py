@@ -9004,3 +9004,57 @@ def pick_guarantee(pk: dict):
     if v in (False, "0", "false", "no") and v != "":
         return False
     return None
+
+
+def held_swap_rights(ledger_teams: dict) -> list:
+    """Every first-round swap right in the pick ledger, as (holder, pick) pairs.
+
+    `ledger_teams` is cache/pick_ledger.json's "teams" mapping. `pick` is the
+    SWAPPED pick's row (its origin is the team whose first the holder can take).
+
+    swap_with names the COUNTERPARTY, not the holder: two-team swaps are often
+    recorded on both origins' rows, and reading swap_with as the holder once
+    flipped the Kessler swaps. Resolution order: an explicit swap_holder wins;
+    a single-sided swap_with means that team holds the right; a reciprocal
+    recording with no explicit holder yields nothing. A holder equal to the
+    pick's own origin is that team holding a right over OTHER picks, recorded
+    on its own row, and is not a right over itself.
+
+    Lives here rather than in pages/Trade_Machine.py so tests can call the
+    same code the page runs instead of re-implementing it.
+    """
+    codes = set(ledger_teams)
+    rows = [p for led in ledger_teams.values() for p in led.get("controls", [])]
+    recorded = {(p["origin"], p["year"]): (p.get("swap_with") or "").strip()
+                for p in rows
+                if p.get("round", 1) == 1 and p["controlled_by"] == p["origin"]}
+    out = []
+    for p in rows:
+        if p["controlled_by"] != p["origin"] or p.get("round", 1) != 1:
+            continue
+        sw = (p.get("swap_with") or "").strip()
+        holder = (p.get("swap_holder") or "").strip()
+        if not holder and sw in codes and sw != p["origin"]:
+            holder = "" if recorded.get((sw, p["year"])) == p["origin"] else sw
+        if holder in codes and holder != p["origin"]:
+            out.append((holder, p))
+    return out
+
+
+def swap_right_folds(ledger_teams: dict, holder: str, year) -> bool:
+    """Is a swap right held by `holder` in `year` part of the holder's own pick?
+
+    A team holding the right to swap its first for another team's does not
+    own two assets: it will make ONE pick, the better of the two. Barrett
+    (2026-12-02): "it doesn't really make sense to have 2 objects representing
+    the same asset", after the Trade Machine showed San Antonio a "2028 BOS
+    swap" card beside its own 2028 first. So whenever the holder still
+    controls a tradeable first of its own that year, the right is folded into
+    that card (titled "<year> <counterparty> 1st Swap (Best)") and no
+    separate swap-right card is emitted. Only a holder WITHOUT its own pick
+    that year still gets a standalone swap-right card.
+    """
+    return any(
+        p["origin"] == holder and p.get("round", 1) == 1
+        and str(p["year"]) == str(year) and pick_is_tradeable(p)
+        for p in ledger_teams.get(holder, {}).get("controls", []))

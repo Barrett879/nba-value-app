@@ -320,6 +320,18 @@ def test_python_coverage_rule_matches_the_same_truth_table(
     assert (2029 in teams["MEM"]["covered"]) is expected
 
 
+@pytest.mark.parametrize("protection,guaranteed,expected", TRUTH)
+def test_trade_engine_coverage_rule_matches_the_same_truth_table(
+        protection, guaranteed, expected):
+    """trade_rules.py is the source of truth the browser engine is tested
+    against, and until 2026-12-02 it ignored the flag: it judged an acquired
+    "swap vs SAS" first with guaranteed=True as not covering its year while
+    the browser said it did. Same table, third implementation."""
+    from trade_rules import TradePick, pick_covers_year
+    assert pick_covers_year(TradePick(2029, 1, protection=protection,
+                                      guaranteed=guaranteed)) is expected
+
+
 def test_the_string_zero_is_why_the_payload_must_convert():
     """Documents the trap, by proving the raw column breaks the client.
 
@@ -452,7 +464,28 @@ PROTECTED_RECIPIENT = {
     # recipient; the detector below caught that they were unregistered, which
     # is what it is for -- an unregistered row could drift back unnoticed.
     ("2028", "PHI", "1"): "BKN", ("2028", "DET", "2"): "PHI",
+    # Added 2026-12-02 when the detector below learned the second wording of
+    # the same shape, "Top-55 protected to BOS". HOU 2031 already named its
+    # recipient.
+    ("2031", "HOU", "2"): "BOS",
 }
+
+# Rows of the protected shape that Barrett ruled stay with their ORIGIN. The
+# convention is a default, not a law of nature: name each exception and why.
+KEPT_BY_ORIGIN = {
+    # "2030 det 2nd is their own" (Barrett, 2026-12-02). Top-55 protected to
+    # LAC, so DET keeps it unless it lands 56-60; its year is also disputed.
+    ("2030", "DET", "2"): "Barrett 2026-12-02: '2030 det 2nd is their own'",
+}
+
+
+@pytest.mark.parametrize("key", sorted(KEPT_BY_ORIGIN))
+def test_a_pick_ruled_the_origins_own_stays_with_the_origin(key):
+    r = _by_key()[key]
+    assert r["controlled_by"] == key[1], (
+        f"{key} was ruled the origin's own pick ({KEPT_BY_ORIGIN[key]}) but is "
+        f"listed under {r['controlled_by']}")
+    assert key not in PROTECTED_RECIPIENT, "a row cannot be in both maps"
 
 
 def _by_key():
@@ -491,11 +524,15 @@ def test_no_unclassified_protected_pick_shape():
     """
     import re
     shape = re.compile(r"^\s*[\d-]+\s+Own\s*;\s*[\d-]+\s+to\s+([A-Z]{3})\b")
+    # the same shape in tracker wording. Missing it is how DET 2030 r2 ("Top-55
+    # protected to LAC") sat under DET while its twins named the recipient.
+    shape2 = re.compile(r"(?i)^\s*top-?(?:\d+)\s+protected\s+to\s+([A-Z]{3})\b")
     stray = []
     for r in _committed():
         key = (r["year"], r["origin"], (r.get("round") or "1"))
-        m = shape.match(r.get("protection") or "")
-        if m and key not in PROTECTED_RECIPIENT:
+        prot = r.get("protection") or ""
+        m = shape.match(prot) or shape2.match(prot)
+        if m and key not in PROTECTED_RECIPIENT and key not in KEPT_BY_ORIGIN:
             stray.append(f"{key} -> protection conveys to {m.group(1)}")
     assert not stray, (
         "protected-pick shape found outside PROTECTED_RECIPIENT; add it and "
@@ -643,35 +680,324 @@ def test_no_protection_was_cut_at_the_applier_limit():
     assert not cut, f"protection exactly 500 chars (truncated?): {cut}"
 
 
-EM_DASH = chr(0x2014)
+EM_DASH, EN_DASH = chr(0x2014), chr(0x2013)
+CODES = set("ATL BKN BOS CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL "
+            "MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS".split())
+# Barrett, 2026-12-02: "Abbreviate every team name". Full names and nicknames
+# a descriptor must never contain.
+TEAM_WORDS = ("Atlanta Boston Brooklyn Charlotte Chicago Cleveland Dallas Denver "
+              "Detroit Golden Houston Indiana Clippers Lakers Memphis Miami "
+              "Milwaukee Minnesota Orleans Knicks Oklahoma Thunder Orlando "
+              "Philadelphia Phoenix Portland Sacramento Antonio Spurs Toronto Utah "
+              "Washington Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks "
+              "Nuggets Pistons Warriors Rockets Pacers Grizzlies Heat Bucks "
+              "Timberwolves Pelicans Magic Sixers 76ers Suns Blazers Kings Raptors "
+              "Jazz Wizards").split()
 
 
-def _card_style_problem(t):
-    """Why a card line breaks house style, or "" when it is fine."""
+def _desc_problem(t):
+    """Why a card descriptor breaks the uniform style, or "" when it is fine."""
     if len(t) > 90:
         return "over 90 chars"
-    if EM_DASH in t:
-        return "em dash"
-    if " you" in t.lower() or t.lower().startswith("you"):
+    if EM_DASH in t or EN_DASH in t:
+        return "em or en dash"
+    if re.search(r"\byou\b", t, re.I):
         return "addresses the reader"
+    if t[:1] != t[:1].lower():
+        return "must start lowercase"
+    if t.endswith("."):
+        return "trailing period"
+    for w in TEAM_WORDS:
+        if re.search(rf"\b{w}\b", t):
+            return f"team name {w!r} instead of a code"
+    for c in re.findall(r"\b[A-Z]{3}\b", t):
+        if c not in CODES:
+            return f"unknown code {c}"
+    for m in re.finditer(r"\bof ((?:[A-Z]{3}/)+[A-Z]{3})\b", t):
+        if m.group(1).split("/") != sorted(m.group(1).split("/")):
+            return f"set not alphabetical: {m.group(1)}"
     return ""
 
 
-def test_card_style_check_catches_what_it_claims():
+def test_descriptor_style_check_catches_what_it_claims():
     # positive controls: the check must fire on each thing it bans
-    assert _card_style_problem("x" * 91) == "over 90 chars"
-    assert _card_style_problem("Boston keeps it " + EM_DASH + " unless 1-4.") == "em dash"
-    assert _card_style_problem("You can swap it for Boston's 1st.") == "addresses the reader"
-    assert _card_style_problem("Swap it if you like.") == "addresses the reader"
-    assert _card_style_problem("San Antonio can swap it for Boston's 1st.") == ""
+    assert _desc_problem("x" * 91) == "over 90 chars"
+    assert _desc_problem("best of BOS" + EM_DASH + "SAS") == "em or en dash"
+    assert _desc_problem("you get the best of BOS/SAS") == "addresses the reader"
+    assert _desc_problem("Best of BOS/SAS") == "must start lowercase"
+    assert _desc_problem("best of BOS/SAS.") == "trailing period"
+    assert _desc_problem("best of Boston's and SAS's").startswith("team name")
+    assert _desc_problem("worst of LAL and the Clippers").startswith("team name")
+    assert _desc_problem("best of BOS/XYZ") == "unknown code XYZ"
+    assert _desc_problem("best of SAS/BOS") == "set not alphabetical: SAS/BOS"
+    # and must pass the forms the vocabulary allows
+    for ok in ("draft pick", "best of BOS/SAS (no swap if BOS No. 1)",
+               "worst of DEN/LAC/OKC/TOR (DEN 1-5 protected)",
+               "protected 1-4; else LAL 2027 2nd", "protected 31-55",
+               "worst of LAL and best of CLE/UTA",
+               "to CHA if MIA 2027 1st lands 1-14"):
+        assert _desc_problem(ok) == "", ok
 
 
-def test_every_card_line_is_short_and_house_style():
+def test_every_card_descriptor_is_uniform():
+    """Clean picks read exactly "draft pick"; every other card, the vocabulary."""
     bad = []
     for r in _committed():
-        for f in ("card", "card_right"):
-            t = r.get(f) or ""
-            why = _card_style_problem(t) if t else ""
-            if why:
-                bad.append(f"{r['year']} {r['origin']} {f} ({why}): {t!r}")
-    assert not bad, "card lines breaking house style:" + chr(10) + chr(10).join(bad)
+        key = f"{r['year']} {r['origin']} r{r.get('round') or '1'} ({r.get('kind')})"
+        t = (r.get("card") or "").strip()
+        kind = r.get("kind")
+        if kind in ("forfeited", "frozen"):
+            continue                        # never shown
+        if kind == "clean":
+            if t != "draft pick":
+                bad.append(f"{key}: a clean pick must read 'draft pick', not {t!r}")
+            continue
+        if not t or t == "draft pick":
+            bad.append(f"{key}: an encumbered pick needs its terms, got {t!r}")
+            continue
+        why = _desc_problem(t)
+        if why:
+            bad.append(f"{key} ({why}): {t!r}")
+    assert not bad, "card descriptors breaking the uniform style:" + chr(10) + chr(10).join(bad)
+
+
+def test_swap_end_and_counterparties_are_well_formed():
+    bad = []
+    for r in _committed():
+        key = f"{r['year']} {r['origin']} r{r.get('round') or '1'}"
+        end, cpty = (r.get("end") or ""), (r.get("cpty") or "")
+        if end not in ("", "best", "worst"):
+            bad.append(f"{key}: end {end!r}")
+        if (end == "best") != bool(cpty):
+            bad.append(f"{key}: cpty must be set exactly when end is best "
+                       f"(end={end!r}, cpty={cpty!r})")
+        if r.get("kind") == "clean" and end:
+            bad.append(f"{key}: a clean pick cannot hold a swap end")
+        if cpty:
+            parts = cpty.split("/")
+            if parts != sorted(set(parts)) or any(c not in CODES for c in parts):
+                bad.append(f"{key}: cpty {cpty!r} must be sorted unique team codes")
+            if r["controlled_by"] in parts:
+                bad.append(f"{key}: cpty names the card's own team")
+            for c in parts:
+                if c not in (r.get("card") or ""):
+                    bad.append(f"{key}: counterparty {c} is missing from the descriptor")
+    assert not bad, chr(10).join(bad)
+
+
+def test_every_held_swap_right_folds_into_its_holders_own_card():
+    """One card per asset: no separate swap-right card while the holder has its pick.
+
+    Barrett, 2026-12-02, on San Antonio showing "2028 BOS swap" beside its own
+    2028 first: "it doesn't really make sense to have 2 objects representing
+    the same asset". Runs utils.held_swap_rights and swap_right_folds, the code
+    the page runs, over the committed payload input.
+    """
+    from utils import held_swap_rights, swap_right_folds
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    rights = held_swap_rights(teams)
+    assert len(rights) >= 10, "the resolver stopped finding swap rights at all"
+    rows = _by_key()
+    bad = []
+    for holder, pk in rights:
+        if not swap_right_folds(teams, holder, pk["year"]):
+            bad.append(f"{pk['year']} {holder} holds a right over {pk['origin']} "
+                       f"but no own first to fold it into")
+            continue
+        own = rows.get((str(pk["year"]), holder, "1"))
+        if not own or pk["origin"] not in (own.get("card") or ""):
+            bad.append(f"{pk['year']} {holder}'s own card never mentions "
+                       f"{pk['origin']}, whose pick it can swap for")
+    assert not bad, chr(10).join(bad)
+
+
+def test_a_holder_without_its_own_pick_keeps_a_separate_swap_card():
+    from utils import held_swap_rights, swap_right_folds
+
+    def pick(year, origin, ctrl, **kw):
+        return {"year": year, "origin": origin, "controlled_by": ctrl, "round": 1,
+                "swap_with": "", "swap_holder": "", **kw}
+    bos = pick(2028, "BOS", "BOS", swap_with="SAS", swap_holder="SAS")
+    cases = {
+        "holder keeps its own pick": ({"SAS": [pick(2028, "SAS", "SAS")]}, True),
+        "holder's own pick is frozen": ({"SAS": [pick(2028, "SAS", "SAS", frozen=True)]}, False),
+        "holder traded its own pick": ({"SAS": [], "UTA": [pick(2028, "SAS", "UTA")]}, False),
+        "holder kept a different year": ({"SAS": [pick(2029, "SAS", "SAS")]}, False),
+    }
+    for name, (extra, folds) in cases.items():
+        teams = {"BOS": {"controls": [bos]}, "SAS": {"controls": []}, "UTA": {"controls": []}}
+        for t, ps in extra.items():
+            teams[t]["controls"] = ps
+        assert [(h, p["origin"]) for h, p in held_swap_rights(teams)] == [("SAS", "BOS")], name
+        assert swap_right_folds(teams, "SAS", 2028) is folds, name
+
+
+_ORD = r"(best|worst|2nd-best|3rd-best|4th-best)"
+
+
+def _repeated_pool_shares(rows):
+    """Pool ordinals handed out twice. Each share of a pool exists once."""
+    seen, bad = {}, []
+    for r in rows:
+        m = re.match(rf"^{_ORD} of ((?:[A-Z]{{3}}/)+[A-Z]{{3}})(?: \([^)]*\))?(?:;|$)",
+                     r.get("card") or "")
+        if not m:
+            continue
+        k = (r["year"], r.get("round") or "1", m.group(2), m.group(1))
+        if k in seen:
+            bad.append(f"{k[0]} r{k[1]}: '{k[3]} of {k[2]}' on both {seen[k]} and {r['origin']}")
+        seen[k] = r["origin"]
+    return bad
+
+
+def test_pool_share_check_catches_a_repeat():
+    rows = [{"year": "2028", "round": "2", "origin": "MIL", "card": "best of GSW/MIL/OKC"},
+            {"year": "2028", "round": "2", "origin": "OKC", "card": "best of GSW/MIL/OKC"}]
+    assert _repeated_pool_shares(rows), "a repeated share must be caught"
+    rows[1]["card"] = "worst of GSW/MIL/OKC"
+    assert not _repeated_pool_shares(rows)
+
+
+def test_no_pool_share_is_handed_out_twice():
+    bad = _repeated_pool_shares(_committed())
+    assert not bad, chr(10).join(bad)
+
+
+def test_two_team_swaps_mirror():
+    """The best end on the holder means the worst end on the other team's pick."""
+    rows = _by_key()
+    bad = []
+    for (y, o, rnd), r in rows.items():
+        cpty = r.get("cpty") or ""
+        if r.get("end") != "best" or not cpty or "/" in cpty:
+            continue
+        other = rows.get((y, cpty, rnd))
+        if other is None or other["controlled_by"] != cpty:
+            continue
+        if other.get("end") == "worst":
+            continue
+        # A two-layer pick can sit on the worst end of this swap and the best
+        # end of another: MIL 2030 is "best of MIA and worst of MIL/POR",
+        # titled by its outer step. Its descriptor must then state the worst-of.
+        worst_sets = [set(m.group(1).split("/")) for m in re.finditer(
+            r"\bworst of ((?:[A-Z]{3}/)*[A-Z]{3})\b", other.get("card") or "")]
+        if not any({o, cpty} <= ws for ws in worst_sets):
+            bad.append(f"{y} r{rnd}: {o} holds the best end against {cpty}, but "
+                       f"{cpty}'s own card neither has end='worst' nor says "
+                       f"'worst of' {o} and {cpty}: {other.get('card')!r}")
+    assert not bad, chr(10).join(bad)
+
+
+def _js_title(pk, src, in_zone=False, as_swap=False):
+    """Run the REAL pickTitle out of the template under JavaScriptCore."""
+    html = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"(const PICK_TAG=\{.*?\};\s*function pickTitle\(.*?\n\})", html, re.S)
+    assert m, "pickTitle moved or was renamed; this test must follow it"
+    js = (m.group(1) + f";pickTitle({json.dumps(pk)},{json.dumps(src)},"
+          f"{json.dumps(in_zone)},{json.dumps(as_swap)})")
+    out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+TITLES = [
+    # Barrett's own example: San Antonio's 2028 first with its Boston swap
+    (dict(year=2028, origin="SAS", end="best", cpty="BOS", kind="swap"), "SAS", False, False,
+     "2028 BOS 1st Swap (Best)"),
+    (dict(year=2028, origin="BOS", end="worst", kind="swap"), "BOS", False, False,
+     "2028 own 1st Swap (Worst)"),
+    # the worst end staged as a swap is the RECEIVER's best end
+    (dict(year=2028, origin="BOS", end="worst", kind="swap"), "BOS", True, True,
+     "2028 BOS 1st Swap (Best)"),
+    (dict(year=2030, origin="SAS", end="best", cpty="DAL/MIN", kind="swap"), "SAS", False, False,
+     "2030 DAL/MIN 1st Swap (Best)"),
+    (dict(year=2027, origin="ATL", kind="clean"), "SAS", False, False, "2027 ATL 1st"),
+    (dict(year=2028, origin="SAS", kind="clean"), "SAS", False, False, "2028 own 1st"),
+    (dict(year=2028, origin="SAS", kind="clean"), "SAS", True, False, "2028 SAS 1st"),
+    (dict(year=2028, origin="GSW", round=2, kind="pool"), "BOS", False, False, "2028 GSW 2nd (Pool)"),
+    (dict(year=2027, origin="LAL", kind="protected", protection="1-4 Own"), "MEM", False, False,
+     "2027 LAL 1st (Protected)"),
+    (dict(year=2030, origin="IND", round=2, end="worst", kind="swap"), "IND", False, False,
+     "2030 own 2nd Swap (Worst)"),
+    # a standalone right (only when the holder has no own pick that year)
+    (dict(year=2028, origin="BOS", swap_right=True, cpty="BOS", kind="swap"), "SAS", False, False,
+     "2028 BOS 1st Swap (Best)"),
+]
+
+
+@pytest.mark.parametrize("pk,src,in_zone,as_swap,expected", TITLES)
+def test_card_titles_follow_the_uniform_rule(pk, src, in_zone, as_swap, expected):
+    assert _js_title(pk, src, in_zone, as_swap) == expected
+
+
+# ── Stepien credit must match what a first can actually do ───────────────────
+#
+# A first covers its year for its holder, and for any team that ACQUIRES it,
+# when guaranteed_first is "1", or when it is blank and `protection` is empty
+# (builder coverage pass, the browser's guar(), trade_rules.pick_covers_year).
+# The uniform `card` descriptor says in words whether the pick might not reach
+# its holder ("protected 1-8", "only if ...", "to OKC at 17-30", "rolls to ...").
+# The two must agree in both directions.
+_UNCERTAIN = re.compile(r"(^|; )(protected \d|only if|to [A-Z]{3} (if|at)|rolls to)")
+
+
+def _might_not_convey(card):
+    """Does a uniform descriptor say this pick might not reach its holder?"""
+    return bool(_UNCERTAIN.search(card or ""))
+
+
+def _credited(r):
+    """Does this first give its holder, and a team acquiring it, Stepien credit?"""
+    gf = (r.get("guaranteed_first") or "").strip()
+    return gf == "1" or (gf == "" and not (r.get("protection") or "").strip())
+
+
+def test_uncertainty_reader_catches_what_it_claims():
+    for c in ("protected 1-8; else PHI 2028 2nd", "worst of MIL/NOP; protected 1-4",
+              "2nd-best of DEN/LAC/OKC; only if DEN 2027 1st lands 6-30",
+              "to OKC at 17-30", "to CHA if MIA 2027 1st lands 1-14",
+              "protected 1-5; rolls to 2029; only if DEN 2027 1st lands 1-5"):
+        assert _might_not_convey(c), c
+    # member conditions and further swap layers do not make a share uncertain:
+    # the holder still ends the draft with exactly one first
+    for c in ("draft pick", "best of BOS/SAS (no swap if BOS No. 1)",
+              "worst of DEN/LAC/OKC/TOR (DEN 1-5 protected)",
+              "worst of BOS/SAS (no swap if BOS No. 1); can swap up to LAC/PHI "
+              "if LAC 1-16 (PHI 1-8 only)",
+              "worst of MIL/POR; then WAS can swap"):
+        assert not _might_not_convey(c), c
+
+
+def _first_round_rows():
+    return [r for r in _committed()
+            if (r.get("round") or "1") == "1"
+            and r.get("kind") not in ("forfeited", "frozen")]
+
+
+def test_every_certain_first_carries_its_stepien_credit():
+    """A first that always reaches its holder must cover its year.
+
+    A pool or swap share keeps its terms in `protection`, which on its own reads
+    as "might not convey". Without guaranteed_first=1 a team that ACQUIRES the
+    share gets no Stepien coverage, and the tool refuses legal trades. Found
+    2026-12-02 on Memphis's share of the 2027 CLE/MIN/UTA pool, whose two sibling
+    shares already carried the flag. (The builder side of the same rule is
+    driven by test_python_coverage_rule_matches_the_same_truth_table.)
+    """
+    missing = [f"{r['year']} {r['origin']} r1 -> {r['controlled_by']}: {r['card']!r}"
+               for r in _first_round_rows()
+               if not _might_not_convey(r.get("card")) and not _credited(r)]
+    assert not missing, ("certain firsts without Stepien credit (set "
+                         "guaranteed_first=1):" + chr(10) + chr(10).join(missing))
+
+
+def test_no_first_that_might_not_convey_claims_stepien_credit():
+    """The dangerous direction: credit on a pick that might never arrive lets
+    the tool approve a trade the Stepien rule forbids."""
+    risky = [f"{r['year']} {r['origin']} r1 -> {r['controlled_by']} "
+             f"(guaranteed_first={r.get('guaranteed_first') or '-'}): {r['card']!r}"
+             for r in _first_round_rows()
+             if _might_not_convey(r.get("card")) and _credited(r)]
+    assert not risky, ("firsts that might not convey yet count for Stepien:"
+                       + chr(10) + chr(10).join(risky))

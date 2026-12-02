@@ -212,6 +212,27 @@ a.out_players = [snt_player("FA", 12.0, prior=10.0)]
 b.in_players = [TradePlayer("FA", 12.0)]
 vectors.append(V("row J: pure outbound snt dump stays legal", a, b))
 
+# Receiver credit (2026-12-02). A pool or swap share carries its terms in
+# `protection` but always leaves its holder a first; the ledger says so with
+# guaranteed=True, and an acquired share then covers its year. MEM already has
+# no 2030 first, so sending 2029 is legal only if the 2030 it receives counts.
+GAP30 = [2027, 2028, 2029, 2031, 2032, 2033]
+for label, kw, legal_expected in [
+        ("certain share covers its year",
+         dict(protection="best of BOS/SAS", guaranteed=True), True),
+        ("protected, undeclared share does not cover",
+         dict(protection="protected 1-16"), False),
+        ("explicit denial does not cover",
+         dict(guaranteed=False), False)]:
+    a, b = team("MEM", 160.0, firsts=list(GAP30)), team("CHA", 130.0, firsts=list(ALL7))
+    a.out_picks = [TradePick(2029, 1)]
+    b.in_picks = list(a.out_picks)
+    b.out_picks = [TradePick(2030, 1, **kw)]
+    a.in_picks = list(b.out_picks)
+    vec = V(f"stepien receiver credit: {label}", a, b)
+    assert vec["legal"] is legal_expected, (label, vec)
+    vectors.append(vec)
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "

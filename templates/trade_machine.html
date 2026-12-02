@@ -236,6 +236,7 @@ body{background:transparent;color:var(--fg1);
 .card.pick{flex-wrap:wrap}
 .card.pick .who{flex:1 1 9.5rem}
 .card.pick .mvs{display:flex;flex-wrap:wrap;gap:.3rem;margin-left:auto}
+.card.pick .nm{white-space:normal;line-height:1.25}
 /* Stays neutral on purpose. Hueing these per position was tried and reverted:
    thirty small rainbow chips down a board is a lot of noise for an attribute
    nobody trades on. Colour belongs on the big surfaces, not on every row. */
@@ -792,8 +793,14 @@ function restore(token){
           state.moves["F|"+src+"|"+nm]={to:dest,swap:false,salary:sal,tpe:kind==="G"};
       }else{
         const [yr,org,rnd]=String(id).split(":");
-        const idx=DATA.teams[src].picks.findIndex(p=>String(p.year)===yr&&p.origin===org
+        let idx=DATA.teams[src].picks.findIndex(p=>String(p.year)===yr&&p.origin===org
           &&(!rnd||String(p.round||1)===rnd));
+        // A link made before 2026-12-02 can move a SEPARATE swap-right card
+        // ("2028:BOS:1" sent by San Antonio). That right now lives on the
+        // holder's own pick card, so the leg maps there instead of vanishing.
+        if(idx<0&&kind==="S")
+          idx=DATA.teams[src].picks.findIndex(p=>String(p.year)===yr&&p.origin===src
+            &&(p.round||1)===1&&(p.cpty||"").split("/").includes(org));
         if(idx>=0) state.moves["K|"+src+"|"+idx]={to:dest,swap:kind==="S"};
       }
     }
@@ -1047,7 +1054,7 @@ function render(){
       const [kind,src,id]=key.split("|");
       if(kind!=="P"&&kind!=="F"){               // players land in the roster grid
         const pk=DATA.teams[src].picks[Number(id)];
-        html+=pickHTML(pk,src,key,true,isSwapMove(pk,mv));
+        html+=pickHTML(pk,src,key,true,isSwapMove(pk,mv),a);
       }
     }
     html+=`</div><div class="pbody">`;
@@ -1336,7 +1343,30 @@ function isSwapMove(pk,mv){
   // swap, regardless of how it was staged (button or drag)
   return !!(mv&&mv.swap)||!!pk.swap_right||!!pk.swap_only;
 }
-function pickHTML(pk,src,key,inZone,asSwap){
+// CARD TITLE. One card per tradable asset, named the same way everywhere
+// (Barrett, 2026-12-02):
+//  - the best end of a swap is named after the pick(s) it can swap into.
+//    "2028 BOS 1st Swap (Best)" is San Antonio's own 2028 first together with
+//    its right to take Boston's: one asset, no separate swap-right card;
+//  - the worst end is the team's own pick: "2028 own 1st Swap (Worst)";
+//  - a pick staged in THIS trade as a new swap is the receiver's best end;
+//  - anything else takes its checked `kind` as the tag, never "is the
+//    protection column non-empty": pool and swap terms live there too, so
+//    every one of them used to read "(protected)".
+// A pure function, no DOM, so tests run it under JavaScriptCore.
+const PICK_TAG={protected:" (Protected)",swap:" (Swap)",pool:" (Pool)",
+                conditional:" (Conditional)",frozen:" (Frozen)"};
+function pickTitle(pk,src,inZone,asSwap){
+  const R=(pk.round||1)===1?"1st":"2nd";
+  const who=pk.origin===src&&!inZone?"own":pk.origin;
+  if(pk.swap_right||asSwap)
+    return `${pk.year} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
+  if(pk.end==="best"&&pk.cpty) return `${pk.year} ${pk.cpty} ${R} Swap (Best)`;
+  if(pk.end==="worst") return `${pk.year} ${who} ${R} Swap (Worst)`;
+  return `${pk.year} ${who} ${R}`
+    +(PICK_TAG[pk.kind]||(!pk.kind&&pk.protection?" (Protected)":""));
+}
+function pickHTML(pk,src,key,inZone,asSwap,dest){
   const others=picked().filter(x=>x!==src);
   const rnd=pk.round||1;
   const isRight=!!pk.swap_right;
@@ -1348,29 +1378,25 @@ function pickHTML(pk,src,key,inZone,asSwap){
     const swp=o=>(rnd===1&&!isRight)?`<button class="mv sw" data-swap="${key}" data-to="${o}" title="Trade as a swap right (worse of the two picks)">&#8644; swap</button>`:"";
     btn=(rnd===1&&!isRight)?others.map(o=>swp(o)).join(""):"";
   }
-  // Title tag from the pick's checked `kind`, not from whether the protection
-  // column is non-empty: pool and swap descriptions live there too, so every
-  // one of them used to read "(protected)" (Barrett, SAS 2028).
-  const PICK_TAG={protected:" (protected)",swap:" (swap)",pool:" (pool)",
-                  conditional:" (conditional)",frozen:" (frozen)"};
-  const lbl=isRight
-    ?`${pk.year} ${pk.origin} swap`
-    :`${pk.year} ${pk.origin===src&&!inZone?"own":pk.origin} ${rnd===1?"1st":"2nd"}`
-      +(asSwap?" (swap)":(PICK_TAG[pk.kind]||(!pk.kind&&pk.protection?" (protected)":"")));
-  const badge=isRight
-    ?`<div class="pkrnd sw" title="Holds the right to swap first-round picks with this team">&#8644;</div>`
+  const lbl=pickTitle(pk,src,inZone,asSwap);
+  const best=!isRight&&!asSwap&&pk.end==="best"&&!!pk.cpty;
+  const worst=!isRight&&!asSwap&&pk.end==="worst";
+  const badge=(isRight||asSwap||best||worst)
+    ?`<div class="pkrnd sw" title="${worst?"Another team can swap this pick for a better one":"Ends with the better pick of a swap"}">&#8644;</div>`
     :`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;
-  const logo=DATA.logos&&DATA.logos[pk.origin]
-    ?`<div class="pkwrap"><img loading="lazy" src="${DATA.logos[pk.origin]}" alt="">${badge}</div>`
+  // the best end shows the team it can swap INTO, matching its title
+  const lt=best?pk.cpty.split("/")[0]:pk.origin;
+  const logo=DATA.logos&&DATA.logos[lt]
+    ?`<div class="pkwrap"><img loading="lazy" src="${DATA.logos[lt]}" alt="">${badge}</div>`
     :`<div class="noimg" style="border-radius:6px"></div>`;
-  // The checked plain-English line for this pick, when there is one. Escaped:
-  // the old fallback below interpolated swap_with raw, which is how a row
-  // naming itself printed "worst pick between SAS and SAS".
-  const sub=(!inZone&&pk.card)?esc(pk.card):isRight
-    ?(inZone?"pick swap right":`swap right, best pick between ${src} and ${pk.origin}`)
-    :(swapOnly&&!inZone
-      ?`worst pick between ${src} and ${pk.swap_with||"the swap holder"}, moves only as a swap`
-      :(asSwap?"pick swap":"draft pick"));
+  // The uniform descriptor: "draft pick" for a clean pick, otherwise the
+  // checked terms in one fixed vocabulary with team codes ("best of BOS/SAS
+  // (BOS No. 1 protected)", "protected 1-4; else LAL 2027 2nd"). Escaped: an
+  // older fallback interpolated swap_with raw, which is how a row naming
+  // itself printed "worst pick between SAS and SAS".
+  const sub=(asSwap&&dest)?`best of ${[dest,pk.origin].sort().join("/")}`
+    :pk.card?esc(pk.card)
+    :isRight?"swap right":swapOnly?"subject to a swap":"draft pick";
   return `<div class="card pick" draggable="true" data-key="${key}">${logo}
     <div class="who"><div class="nm">${esc(lbl)}</div>
     <div class="sub">${sub}</div></div>${btn?`<div class="mvs">${btn}</div>`:""}</div>`;

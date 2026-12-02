@@ -137,10 +137,12 @@ def main() -> None:
                 # permitting illegal ones. PHI 2028 and UTA 2027 keep the
                 # historic answer: those two really can lose the pick.
                 "guaranteed_first": (r.get("guaranteed_first") or "").strip().lower(),
-                # display only: the card line, the swap-right card line, the title tag
+                # display only: the uniform descriptor, the title tag, and for
+                # a swap the end this team holds and its counterparties
                 "card": (r.get("card") or "").strip(),
-                "card_right": (r.get("card_right") or "").strip(),
                 "kind": (r.get("kind") or "").strip(),
+                "end": (r.get("end") or "").strip().lower(),
+                "cpty": (r.get("cpty") or "").strip(),
             }
             key = (origin, year)
             bucket = rows2 if rnd == 2 else rows
@@ -157,13 +159,13 @@ def main() -> None:
                 "year": y, "origin": t, "controlled_by": t, "round": 1,
                 "protection": "", "swap_with": "", "notes": "",
                 "forfeited": False, "frozen": False,
-                "guaranteed_first": "", "card": "", "card_right": "", "kind": "",
+                "guaranteed_first": "", "card": "", "kind": "", "end": "", "cpty": "",
             })
             all_picks.append(rows2.get((t, y)) or {
                 "year": y, "origin": t, "controlled_by": t, "round": 2,
                 "protection": "", "swap_with": "", "notes": "",
                 "forfeited": False, "frozen": False,
-                "guaranteed_first": "", "card": "", "card_right": "", "kind": "",
+                "guaranteed_first": "", "card": "", "kind": "", "end": "", "cpty": "",
             })
     for rnd in (1, 2):
         per_year = {y: sum(1 for p in all_picks
