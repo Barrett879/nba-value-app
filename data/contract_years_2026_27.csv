@@ -175,7 +175,7 @@ DET,Cade Cunningham,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Cade Cunn
 DET,Ebuka Okorie,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Ebuka Okorie
 DET,Chaz Lanier,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Chaz Lanier
 DET,John Collins,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,John Collins
-DET,Kevin Huerter,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Kevin Huerter
+DET,Kevin Huerter,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Kevin Huerter
 DET,Duncan Robinson,2,0,non_guaranteed,2027-28,2026:N|2027:N,Duncan Robinson
 DET,Isaiah Joe,2,1,team_option,2027-28,2026:G|2027:T,Isaiah Joe
 DET,Ron Holland II,2,1,team_option,2027-28,2026:G|2027:T,Ron Holland II
@@ -264,7 +264,7 @@ LAL,Walker Kessler,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Walker 
 LAL,Luka Doncic,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Luka Doncic
 LAL,Adou Thiero,2,1,team_option,2027-28,2026:G|2027:T,Adou Thiero
 LAL,Bronny James,2,1,team_option,2027-28,2026:G|2027:T,Bronny James
-LAL,Collin Sexton,2,2,guaranteed,2027-28,2026:G|2027:G,Collin Sexton
+LAL,Collin Sexton,2,1,player_option,2027-28,2026:G|2027:P,Collin Sexton
 NYK,Dalton Knecht,1,0,two_way,2026-27,2026:W,Dalton Knecht
 LAL,Jaden Hardy,2,1,team_option,2027-28,2026:G|2027:T,Jaden Hardy
 LAL,Jarred Vanderbilt,2,1,player_option,2027-28,2026:G|2027:P,Jarred Vanderbilt
