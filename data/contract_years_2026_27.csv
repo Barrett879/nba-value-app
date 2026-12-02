@@ -75,7 +75,7 @@ BOS,Jordan Walsh,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jordan Walsh
 BOS,Ron Harper Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Ron Harper Jr.
 BOS,Derrick White,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Derrick White
 BOS,Hugo Gonzalez,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Hugo Gonzalez
-BOS,Mitchell Robinson,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Mitchell Robinson
+BOS,Mitchell Robinson,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Mitchell Robinson
 BOS,Sam Hauser,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Sam Hauser
 BOS,Baylor Scheierman,2,1,team_option,2027-28,2026:G|2027:T,Baylor Scheierman
 BOS,Paul George,2,1,player_option,2027-28,2026:G|2027:P,Paul George
@@ -526,7 +526,7 @@ UTA,Jaxson Hayes,2,1,team_option,2027-28,2026:G|2027:T,Jaxson Hayes
 UTA,Josh Okogie,2,1,team_option,2027-28,2026:G|2027:T,Josh Okogie
 UTA,Jusuf Nurkic,2,2,guaranteed,2027-28,2026:G|2027:G,Jusuf Nurkic
 UTA,Kyle Filipowski,2,0,team_option,2027-28,2026:N|2027:T,Kyle Filipowski
-UTA,Mo Bamba,2,0,guaranteed,2027-28,2026:N|2027:G,Mohamed Bamba
+UTA,Mo Bamba,2,0,team_option,2027-28,2026:N|2027:T,Mohamed Bamba
 UTA,Svi Mykhailiuk,2,0,team_option,2027-28,2026:N|2027:T,Sviatoslav Mykhailiuk
 UTA,Tamar Bates,2,0,two_way,2027-28,2026:W|2027:W,Tamar Bates
 UTA,Blake Hinson,1,0,two_way,2026-27,2026:W,Blake Hinson
