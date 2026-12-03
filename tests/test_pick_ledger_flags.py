@@ -1191,12 +1191,90 @@ def test_every_else_consequence_is_held_or_claimed():
 
 
 def test_claim_card_title():
+    """A claim is titled like any pick, by the kind claim_cards gives it.
+    Barrett, 2026-12-02: "isn't protected more accurate than claim?" There
+    is no "(Claim)" tag."""
     for pk, src, zone, expected in [
-            (dict(year=2027, origin="SAS", claim=True, kind="claim"), "OKC", False,
-             "2027 SAS 1st (Claim)"),
-            (dict(year=2030, origin="DET", round=2, claim=True, kind="claim"), "LAC", True,
-             "2030 DET 2nd (Claim)")]:
+            (dict(year=2027, origin="SAS", claim=True, kind="protected"), "OKC", False,
+             "2027 SAS 1st (Protected)"),
+            (dict(year=2030, origin="DET", round=2, claim=True, kind="protected"), "LAC", True,
+             "2030 DET 2nd (Protected)"),
+            (dict(year=2029, origin="MIA", claim=True, kind="conditional"), "CHA", False,
+             "2029 MIA 1st (Conditional)")]:
         assert _js_title(pk, src, zone) == expected
+
+
+def test_every_tradeable_claim_reads_like_any_pick():
+    """The real cards, titled by the page's own pickTitle: a protected or
+    conditional tag, never "(Claim)", and a second line in the one vocabulary."""
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    cards = [(t, c) for t, cs in claim_cards(teams).items() for c in cs]
+    assert cards, "positive control: the ledger has standalone claims"
+    for t, c in cards:
+        title = _js_title(dict(c), t)
+        assert "Claim" not in title, title
+        assert title.endswith((" (Protected)", " (Conditional)")), title
+        assert _desc_problem(c["card"]) == "", (t, c["card"], _desc_problem(c["card"]))
+
+
+def test_a_claim_on_its_own_slot_reads_as_protected():
+    """"to OKC at 17-30" on San Antonio's first IS that pick protected 1-16,
+    seen from OKC. Only a range at one END of the round converts. A condition
+    on another pick, or the round's middle or whole, stays conditional and
+    names the holder."""
+    from utils import claim_cards
+
+    def pick(year, origin, ctrl, card, rnd=1):
+        return {"year": year, "origin": origin, "controlled_by": ctrl, "round": rnd,
+                "card": card}
+    teams = {"ANY": {"controls": [
+        pick(2027, "SAS", "SAC", "to OKC at 17-30"),
+        pick(2030, "DET", "DET", "to LAC at 56-60", 2),
+        pick(2028, "NYK", "NYK", "to BOS at 1-10"),         # only if top 10
+        pick(2031, "ATL", "ATL", "to SAS at 2-30"),         # keeps only No. 1
+        pick(2029, "MIA", "MIA", "to CHA at 5-10"),         # middle: two kept ranges
+        pick(2031, "PHX", "PHX", "to UTA at 1-30"),         # whole round: no protection
+        pick(2032, "ORL", "ORL", "to MEM if ORL 2032 1st lands 1-2", 2),
+    ]}}
+    got = {(t, c["origin"]): (c["kind"], c["card"])
+           for t, cs in claim_cards(teams).items() for c in cs}
+    assert got == {
+        ("OKC", "SAS"): ("protected", "protected 1-16"),
+        ("LAC", "DET"): ("protected", "protected 31-55"),
+        ("BOS", "NYK"): ("protected", "protected 11-30"),
+        ("SAS", "ATL"): ("protected", "protected No. 1"),
+        ("CHA", "MIA"): ("conditional", "from MIA at 5-10"),
+        ("UTA", "PHX"): ("conditional", "from PHX at 1-30"),
+        ("MEM", "ORL"): ("conditional", "from ORL if ORL 2032 1st lands 1-2"),
+    }, got
+
+
+def test_claim_protection_and_holder_range_split_the_round():
+    """Two cards, one pick: OKC's says "protected 1-16", Sacramento's says
+    "to OKC at 17-30". Together they must cover the round exactly once, or
+    the two teams' cards disagree about who gets the pick."""
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    held = {(int(p["year"]), p["origin"], int(p.get("round", 1))): p
+            for led in teams.values() for p in led["controls"]}
+    checked = 0
+    for t, cs in claim_cards(teams).items():
+        for c in cs:
+            if c["kind"] != "protected":
+                continue
+            rng = set(range(1, 31)) if int(c["round"]) == 1 else set(range(31, 61))
+            m = re.match(r"^protected (?:(\d+)-(\d+)|No\. (\d+))(?:;|$)", c["card"])
+            assert m, (t, c["card"])
+            a, b = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(3))
+            kept = set(range(int(a), int(b) + 1))
+            p = held[(int(c["year"]), c["origin"], int(c["round"]))]
+            h = re.search(rf"(?:^|; )to {t} at (\d+)-(\d+)(?:;|$)", p.get("card") or "")
+            assert h, (t, c["card"], p.get("card"))
+            given = set(range(int(h.group(1)), int(h.group(2)) + 1))
+            assert kept | given == rng and not kept & given, (t, c["card"], p["card"])
+            checked += 1
+    assert checked >= 2, "positive control: OKC's SAS 1st and LAC's DET 2nd"
 
 
 def test_only_standalone_claims_are_tradeable():
@@ -1209,7 +1287,10 @@ def test_only_standalone_claims_are_tradeable():
     got = {(t, int(c["year"]), c["origin"], int(c["round"])): c for t, cs in cc.items() for c in cs}
     assert set(got) == {("OKC", 2027, "SAS", 1), ("LAC", 2030, "DET", 2)}, sorted(got)
     assert got[("OKC", 2027, "SAS", 1)]["card"] == \
-        "from SAC at 17-30; else CHA 2027 2nd and SAC 2027 2nd"
+        "protected 1-16; else CHA 2027 2nd and SAC 2027 2nd"
+    # the source's own words for this one: "top-55 protected"
+    assert got[("LAC", 2030, "DET", 2)]["card"] == "protected 31-55"
+    assert all(c["kind"] == "protected" for c in got.values())
     assert all(c["guaranteed"] is False and c["claim"] and c["protection"] for c in got.values()), \
         "a claim may never convey: it must never count for the Stepien rule"
 
@@ -1233,7 +1314,7 @@ def test_backup_claims_fold_on_a_synthetic_ledger():
     cc = claim_cards(teams)
     assert "MEM" not in cc, "a backup promised by MEM's own card must not trade on its own"
     assert [(c["origin"], c["card"]) for c in cc["OKC"]] == \
-        [("SAS", "from SAC at 17-30; else CHA 2027 2nd and SAC 2027 2nd")]
+        [("SAS", "protected 1-16; else CHA 2027 2nd and SAC 2027 2nd")]
 
 
 

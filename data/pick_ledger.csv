@@ -115,8 +115,11 @@
 # LAL 2027 1st lands 1-4" is a claim of that team on the pick (utils.all_claims).
 # Most are the BACKUP half of a protected pick the claimant already holds (its card
 # says "else LAL 2027 2nd") and move with that card. A claim that backs nothing up
-# is its own asset and becomes a TRADEABLE "(Claim)" card (utils.claim_cards). Name
-# the team in the clause and the backup in the parent's "else", or they get lost.
+# is its own asset and becomes a TRADEABLE card (utils.claim_cards), worded like
+# any pick: a range at one end of its own round IS a protection, so "to OKC at
+# 17-30" shows OKC "2027 SAS 1st (Protected) / protected 1-16"; any other claim is
+# "(Conditional)". Never a "(Claim)" tag. Name the team in the clause and the
+# backup in the parent's "else", or they get lost.
 asof,year,origin,controlled_by,protection,swap_with,notes,source,round,swap_holder,forfeited,frozen,guaranteed_first,card,kind,end,cpty,keeper,owed,debt,span
 2026-07-27,2027,ATL,SAS,,,"Traded outright, unprotected. RealGM: 'To SAN' (SAN is RealGM's notation for San Antonio; ledger standard is SAS). Spotrac shows SAS as recipient; Tankathon ATL page lists outgoing '14 SA Unprotected'.",RealGM https://basketball.realgm.com/nba/draft/future_drafts/team (re-verified live 2026-07-27); Spotrac https://www.spotrac.com/nba/draft/future; Tankathon /hawks,1,,,,,draft pick,clean,,,,,,
 ,2027,BKN,BKN,,HOU,"BKN retains unless HOU exercises its unprotected right to swap its own 2027 first for BKN's (favorable to HOU; from the 2021 James Harden trade). RealGM: 'Own or HOU (via HOU swap for BRK)'. HOU separately controls PHX's 2027 first via BKN, but that is no longer BKN capital.",RealGM https://basketball.realgm.com/nba/draft/future_drafts/team (re-verified live 2026-07-27); Spotrac https://www.spotrac.com/nba/draft/future (both show the swap),1,,,,,worst of BKN/HOU,swap,worst,,,,,

@@ -314,12 +314,14 @@ def _payload() -> str:
                 entry["swap_only"] = True
                 entry["swap_with"] = pk.get("swap_with", "").strip()
             picks.append(entry)
-        # standalone claims trade like any pick; `guaranteed` is False because
-        # a claim may never convey, so it never counts for the Stepien rule
+        # standalone claims trade like any pick and read like one: `kind` is
+        # protected or conditional from utils.claim_cards, never a "(Claim)"
+        # tag; `guaranteed` is False because a claim may never convey, so it
+        # never counts for the Stepien rule
         for c in claims.get(abbr, []):
             picks.append({"year": c["year"], "origin": c["origin"], "round": c["round"],
                           "protection": c["protection"], "guaranteed": False,
-                          "card": c["card"], "kind": "claim", "claim": True,
+                          "card": c["card"], "kind": c["kind"], "claim": True,
                           "end": "", "cpty": "", "span": ""})
         hc = hard_caps.get(abbr)
         teams[abbr] = {"name": t["name"], "payroll": t["payroll"], "size": t["size"],

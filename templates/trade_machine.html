@@ -1386,6 +1386,11 @@ function isSwapMove(pk,mv){
 //  - anything else takes its checked `kind` as the tag, never "is the
 //    protection column non-empty": pool and swap terms live there too, so
 //    every one of them used to read "(protected)".
+//  - so does a claim (a pick another team holds today that this team gets
+//    only in some branch): utils.claim_cards gives it kind protected when the
+//    branch is a range of its own slot, "2027 SAS 1st (Protected) / protected
+//    1-16", else conditional. No "(Claim)" tag (Barrett, 2026-12-02: "isn't
+//    protected more accurate than claim?").
 // A pure function, no DOM, so tests run it under JavaScriptCore.
 const PICK_TAG={protected:" (Protected)",swap:" (Swap)",pool:" (Pool)",
                 conditional:" (Conditional)",frozen:" (Frozen)"};
@@ -1393,9 +1398,6 @@ function pickTitle(pk,src,inZone,asSwap){
   const R=(pk.round||1)===1?"1st":"2nd";
   const Y=pk.span||pk.year;          // a rolling debt shows its years: "2027-29"
   const who=pk.origin===src&&!inZone?"own":pk.origin;
-  // a claim: a pick another team holds today that this team gets only in
-  // some branch ("2027 SAS 1st (Claim) / from SAC at 17-30")
-  if(pk.claim) return `${Y} ${pk.origin} ${R} (Claim)`;
   if(pk.swap_right||asSwap)
     return `${Y} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
   if(pk.end==="best"&&pk.cpty) return `${Y} ${pk.cpty} ${R} Swap (Best)`;

@@ -9124,10 +9124,34 @@ def owed_cards(ledger_teams: dict) -> dict:
 _CLAIM_CLAUSE = re.compile(r"^to ([A-Z]{3}) ((?:if|at) .+)$")
 _ELSE_PICK = re.compile(r"\belse ([A-Z]{3}) (\d{4}) (1st|2nd)\b")
 _LANDS_PICK = re.compile(r"\b([A-Z]{3}) (\d{4}) (1st|2nd) lands\b")
+_AT_RANGE = re.compile(r"^at (\d+)-(\d+)$")
 
 
 def _rnd(word: str) -> int:
     return 1 if word == "1st" else 2
+
+
+def _kept_range(cond: str, rnd: int) -> str:
+    """The slots a claim's HOLDER keeps, when the claim is a range at one end
+    of the round: "at 17-30" on a first gives "1-16", "at 56-60" on a second
+    gives "31-55". That kept range IS the pick's protection, seen from the team
+    that gets the pick everywhere else. "" when the condition is about another
+    pick ("if SAS 2027 1st lands 1-16"), or the claim is the whole round or its
+    middle (what the holder keeps would then be nothing, or two ranges)."""
+    m = _AT_RANGE.match(cond.strip())
+    if not m:
+        return ""
+    lo, hi = int(m.group(1)), int(m.group(2))
+    first, last = (1, 30) if rnd == 1 else (31, 60)
+    if not first <= lo <= hi <= last or (lo, hi) == (first, last):
+        return ""
+    if hi == last:
+        a, b = first, lo - 1
+    elif lo == first:
+        a, b = hi + 1, last
+    else:
+        return ""
+    return f"No. {a}" if a == b else f"{a}-{b}"
 
 
 def all_claims(ledger_teams: dict) -> dict:
@@ -9172,8 +9196,16 @@ def claim_cards(ledger_teams: dict) -> dict:
     its own. Backups of another claim (OKC's two 2027 2nds if San Antonio's
     first lands 1-16) are folded into that claim's line. What is left stands
     alone and is tradeable like any pick, never Stepien credit (it may never
-    convey): "2027 SAS 1st (Claim) / from SAC at 17-30; else CHA 2027 2nd and
-    SAC 2027 2nd".
+    convey).
+
+    It is also WORDED like any pick (Barrett, 2026-12-02: "isn't protected more
+    accurate than claim?"). A claim on a range at one end of the pick's own
+    round is a protected pick seen from the claimant, so it reads the way every
+    protected card reads: OKC's "2027 SAS 1st (Protected) / protected 1-16;
+    else CHA 2027 2nd and SAC 2027 2nd" (Sacramento holds it and keeps 1-16);
+    LAC's "2030 DET 2nd (Protected) / protected 31-55" (the source's own words:
+    "top-55 protected"). Anything else is kind conditional and names the
+    holder ("from MIA at 5-10"). There is no "(Claim)" tag.
     """
     raw = all_claims(ledger_teams)
     out: dict = {}
@@ -9195,7 +9227,8 @@ def claim_cards(ledger_teams: dict) -> dict:
             mains.append(c)
         for c in mains:
             key = (c["origin"], int(c["year"]), c["round"])
-            line = c["card"]
+            kept = _kept_range(c["cond"], c["round"])
+            line = f"protected {kept}" if kept else c["card"]
             extra = sorted(backups.get(key, []), key=lambda b: (b["origin"], int(b["year"])))
             if extra:
                 line += "; else " + " and ".join(
@@ -9203,5 +9236,6 @@ def claim_cards(ledger_teams: dict) -> dict:
             out.setdefault(team, []).append({
                 "year": c["year"], "origin": c["origin"], "round": c["round"],
                 "from": c["from"], "card": line, "protection": line,
-                "kind": "claim", "claim": True, "guaranteed": False})
+                "kind": "protected" if kept else "conditional",
+                "claim": True, "guaranteed": False})
     return out
