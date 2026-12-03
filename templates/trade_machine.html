@@ -1442,12 +1442,20 @@ function pickTitle(pk,src,inZone,asSwap,dest){
 // with the better of its own pick and this one. When this pick has terms of
 // its own the line spells them out after a bullet, or "MIA" would read as
 // Miami's plain pick when it is really the worst of MIA/MIL/POR (Barrett,
-// 2026-12-03): "best of CHI/MIA • MIA = worst of MIA/MIL/POR". Plain text;
-// the caller escapes it. Pure, no DOM, so tests run it under JavaScriptCore.
-function stagedSwapLine(pk,dest){
-  const terms=pk.card&&pk.card!=="draft pick"?pk.card:"";
-  return `best of ${[...new Set([dest,pk.origin])].sort().join("/")}`
-    +(terms?` • ${pk.origin} = ${terms}`:"");
+// 2026-12-03): "best of CHI/MIA • MIA = worst of MIA/MIL/POR". The
+// receiver's OWN pick that year (destOwn, when it holds one) is the other
+// side of the comparison, so it is spelled out the same way when it has
+// terms: Portland receiving that swap reads "best of MIA/POR • MIA = worst
+// of MIA/MIL/POR • POR = best of MIL/POR" ("make that formula happen for
+// every swap that can be traded"). Bullets follow the team order of the
+// head. Plain text; the caller escapes it. Pure, no DOM, tested under JSC.
+function stagedSwapLine(pk,dest,destOwn){
+  const terms=p=>p&&p.card&&p.card!=="draft pick"?p.card:"";
+  const sides={[pk.origin]:terms(pk)};
+  if(dest!==pk.origin) sides[dest]=terms(destOwn);
+  const teams=Object.keys(sides).sort();
+  return `best of ${teams.join("/")}`
+    +teams.filter(t=>sides[t]).map(t=>` • ${t} = ${sides[t]}`).join("");
 }
 // A LOCKED card: a pick this team keeps only inside a protected range. The
 // ledger lists it under the team it is owed to, so the keeper's panel used to
@@ -1499,7 +1507,10 @@ function pickHTML(pk,src,key,inZone,asSwap,dest){
   // (BOS No. 1 protected)", "protected 1-4; else LAL 2027 2nd"). Escaped: an
   // older fallback interpolated swap_with raw, which is how a row naming
   // itself printed "worst pick between SAS and SAS".
-  const sub=(asSwap&&dest)?esc(stagedSwapLine(pk,dest))
+  // the receiver's own pick that year, the other side of a staged swap
+  const destOwn=(asSwap&&dest)?((DATA.teams[dest]||{}).picks||[]).find(p=>p.origin===dest
+    &&String(p.year)===String(pk.year)&&(p.round||1)===(pk.round||1)):null;
+  const sub=(asSwap&&dest)?esc(stagedSwapLine(pk,dest,destOwn))
     :pk.card?esc(pk.card)
     :isRight?"swap right":swapOnly?"subject to a swap":"draft pick";
   // A slash gives the browser no place to wrap, so a seven-team pool title

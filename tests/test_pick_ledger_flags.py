@@ -1035,7 +1035,7 @@ def _js_staged_lines(pairs):
     m = re.search(r"(function stagedSwapLine\(.*?\n\})", html, re.S)
     assert m, "stagedSwapLine moved or was renamed; this test must follow it"
     js = (m.group(1) + f";JSON.stringify({json.dumps(pairs)}"
-          ".map(a=>stagedSwapLine(a[0],a[1])))")
+          ".map(a=>stagedSwapLine(a[0],a[1],a[2])))")
     out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
@@ -1051,31 +1051,52 @@ def test_a_staged_swap_spells_out_what_the_traded_pick_is():
         [dict(origin="ATL", card="draft pick"), "BOS"],      # a clean pick: no bullet
         [dict(origin="ATL"), "BOS"],
         [dict(origin="NYK", card="best of BKN/PHX, or NYK if worse; then BKN can swap"), "UTA"],
+        # the receiver's own pick is the other side: spelled out when it has terms
+        [dict(origin="MIA", card="worst of MIA/MIL/POR"), "POR",
+         dict(origin="POR", card="best of MIL/POR")],
+        [dict(origin="MIA", card="worst of MIA/MIL/POR"), "CHI",
+         dict(origin="CHI", card="draft pick")],
+        [dict(origin="ATL", card="draft pick"), "SAS",
+         dict(origin="SAS", card="best of BOS/SAS (no swap if BOS No. 1)")],
     ])
     assert got == ["best of CHI/MIA • MIA = worst of MIA/MIL/POR",
                    "best of ATL/BOS", "best of ATL/BOS",
-                   "best of NYK/UTA • NYK = best of BKN/PHX, or NYK if worse; then BKN can swap"]
+                   "best of NYK/UTA • NYK = best of BKN/PHX, or NYK if worse; then BKN can swap",
+                   "best of MIA/POR • MIA = worst of MIA/MIL/POR • POR = best of MIL/POR",
+                   "best of CHI/MIA • MIA = worst of MIA/MIL/POR",
+                   "best of ATL/SAS • SAS = best of BOS/SAS (no swap if BOS No. 1)"]
 
 
 def test_every_tradeable_first_staged_as_a_swap_says_what_it_is():
     """Every real first that can be sent as a swap (the page's swap buttons:
     round 1, not a standalone right, not a claim), to every other team: the
-    receiver's line names both teams, and carries the pick's full terms after a
-    bullet exactly when the pick has terms."""
+    receiver's line names both teams, and spells out after a bullet the terms
+    of BOTH sides, the traded pick and the receiver's own pick that year,
+    exactly when each has terms."""
     teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     picks = [p for led in teams.values() for p in led["controls"]
              if int(p.get("round", 1)) == 1 and p.get("kind") not in ("forfeited", "frozen")]
-    pairs = [[{"origin": p["origin"], "card": p.get("card") or ""}, dest]
+    own = {(t, int(p["year"])): p for t, led in teams.items() for p in led["controls"]
+           if p["origin"] == t and int(p.get("round", 1)) == 1}
+    pairs = [[{"origin": p["origin"], "card": p.get("card") or ""}, dest,
+              {"origin": dest, "card": (own.get((dest, int(p["year"]))) or {}).get("card") or ""}]
              for p in picks for dest in sorted(teams) if dest != p["controlled_by"]]
     lines = _js_staged_lines(pairs)
     assert len(lines) == len(pairs) > 5000, "positive control: every pick to every team"
-    bulleted = 0
-    for (pk, dest), line in zip(pairs, lines):
-        head = "best of " + "/".join(sorted({dest, pk["origin"]}))
-        terms = pk["card"] if pk["card"] not in ("", "draft pick") else ""
-        assert line == head + (f" • {pk['origin']} = {terms}" if terms else ""), (pk, dest, line)
-        bulleted += bool(terms)
-    assert bulleted > 1000, f"positive control: only {bulleted} staged swaps carry terms"
+    traded_side = receiver_side = 0
+    for (pk, dest, down), line in zip(pairs, lines):
+        terms = {pk["origin"]: pk["card"]}
+        if dest != pk["origin"]:
+            terms[dest] = down["card"]
+        terms = {t: c for t, c in terms.items() if c not in ("", "draft pick")} | \
+                {t: "" for t, c in terms.items() if c in ("", "draft pick")}
+        order = sorted(terms)
+        want = "best of " + "/".join(order) + "".join(f" • {t} = {terms[t]}" for t in order if terms[t])
+        assert line == want, (pk, dest, down, line)
+        traded_side += bool(terms[pk["origin"]])
+        receiver_side += bool(terms.get(dest))
+    assert traded_side > 1000, f"positive control: only {traded_side} traded picks carry terms"
+    assert receiver_side > 1000, f"positive control: only {receiver_side} receivers' own picks carry terms"
 
 
 def _js_titles(cards):
