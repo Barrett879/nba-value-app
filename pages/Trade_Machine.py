@@ -27,7 +27,7 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
                    swap_right_folds, fold_pick_debts, owed_cards,
-                   claim_cards, pick_card_order)
+                   claim_cards, pick_card_order, trade_signing)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -195,14 +195,14 @@ def _payload() -> str:
                         "snt": (r.get("snt") or "").strip() in ("1", "true", "yes")})
     for v in tpes.values():
         v.sort(key=lambda x: -x["amt"])
+    # When each offseason signing may be traded (utils.trade_signing): a
+    # free-agent deal waits for Dec 15, an extension does not wait at all.
     signings = {}
     with (_ROOT / "data" / "real_signings_2026.csv").open() as f:
         for r in csv.DictReader(x for x in f if not x.lstrip().startswith("#")):
             if r.get("player") and r.get("signed_date"):
-                d = r["signed_date"].strip()
-                signings[normalize(r["player"])] = {
-                    "date": d + "-01" if len(d) == 7 else d,
-                    "type": (r.get("type") or "").strip().lower()}
+                date, via = trade_signing(r)
+                signings[normalize(r["player"])] = {"date": date, "via": via}
     # Years left + option type per contract, joined per team with NameIndex --
     # the roster carries same-surname pairs and a bare name key is how players
     # quietly lose data. On a trade card this is core information: what you
@@ -269,8 +269,7 @@ def _payload() -> str:
                 "headshot": (f"https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png"
                              if pid else None),
                 "signed_date": (sig or {}).get("date"),
-                "signed_via": ("bird_resign" if (sig or {}).get("type") == "resign"
-                               else "standard"),
+                "signed_via": (sig or {}).get("via") or "standard",
             })
         players.sort(key=lambda x: -x["salary"])
         picks = []

@@ -9095,6 +9095,31 @@ def fold_pick_debts(picks: list) -> list:
     return out
 
 
+def trade_signing(row: dict) -> tuple:
+    """(signed_date, signed_via) for the Trade Machine's recently-signed rule,
+    from one data/real_signings_2026.csv row; (None, "standard") when the row
+    puts no free-agent wait on the player.
+
+    signed_date there is the MONTH a deal was reported (YYYY-MM); the engine
+    needs a day, so a month becomes its 1st. A free-agent signing (resign,
+    ufa, rfa, new, unknown) waits for the later of Dec 15 and three months
+    after signing, and a re-signing goes through Bird rights. An EXTENSION is
+    not a free-agent signing: it was signed while the old deal still ran, so
+    the Dec 15 rule never applies. Until 2026-12-03 four June extensions were
+    typed "resign" here (Zach Collins, Robert Williams III, Kristaps
+    Porzingis, Julian Champagnie) and the site refused to trade any of them
+    until Dec 15 (Barrett: "double check this", on Collins' card). An
+    extension that breaks the extend-and-trade limits waits six months
+    instead; this row type cannot say so, so such a player needs that date
+    from elsewhere and must not be typed here as a plain extension.
+    """
+    t = (row.get("type") or "").strip().lower()
+    d = (row.get("signed_date") or "").strip()
+    if not d or t == "extension":
+        return None, "standard"
+    return (d + "-01" if len(d) == 7 else d), ("bird_resign" if t == "resign" else "standard")
+
+
 def pick_card_order(p: dict) -> tuple:
     """Sort key for a team's tradeable pick cards on the Trade Machine: by
     year, firsts before seconds within a year, then team code. Barrett,

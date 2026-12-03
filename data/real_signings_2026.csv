@@ -57,18 +57,18 @@ Day'Ron Sharpe,BKN,2,20,9.8,resign,2026-06,ESPN,2yr/$20M re-sign (declined $6.25
 Josh Minott,BKN,2,9,4.4,resign,2026-06,ESPN,2yr/$9M re-sign (yr2 team option); yr1 est
 Ron Harper Jr.,BOS,4,13.7,3.15,resign,2026-07,SalarySwish (4yr/$13;704;229; 2026-27 base $3;150;752); Hoop,corrected via Spotrac verify: Record reflects the SUPERSEDED initial report (3yr/$9M). Boston declined his $2.
 Jaylen Clark,MIN,3,10,3.09,rfa,2026-07,Spotrac / Hoops Rumors: 3yr/$10M; avg $3.33M; 2026-27 base $,corrected via Spotrac verify: yr1; years; and total all wrong. Actual deal is 3yr/$10M (not 2yr/$5M); 2026-27 
-Julian Champagnie,SAS,3,45,15.35,resign,2026-07,SalarySwish (year-by-year; confirmed on two reads) / NBA.com,corrected via Spotrac verify: Deal is FRONT-LOADED/descending; not ascending: 2026-27 $15.35M; 2027-28 $15.0M;
-Kristaps Porziņģis,GSW,2,40,20,resign,2026-07,SalarySwish (year-by-year: $20.0M/$20.0M) / NBA.com / Washin,corrected via Spotrac verify: Marginal miss. Deal is FLAT $20M/$20M (yr2 player option; only $3M/yr guaranteed
+Julian Champagnie,SAS,3,45,15.35,extension,2026-07,SalarySwish (year-by-year; confirmed on two reads) / NBA.com,corrected via Spotrac verify: Deal is FRONT-LOADED/descending; not ascending: 2026-27 $15.35M; 2027-28 $15.0M;
+Kristaps Porziņģis,GSW,2,40,20,extension,2026-07,SalarySwish (year-by-year: $20.0M/$20.0M) / NBA.com / Washin,corrected via Spotrac verify: Marginal miss. Deal is FLAT $20M/$20M (yr2 player option; only $3M/yr guaranteed
 Kevin Huerter,DET,3,27,8.33,resign,2026-07,Spotrac (2026-27 base $8;333;333); ESPN / Detroit News (3yr/,corrected via Spotrac verify: Recorded $9.0M is the AAV ($27M/3); not the actual 2026-27 first-year salary. Sp
 Landry Shamet,NYK,4,24,5.6,resign,2026-06,ESPN,4yr/$24M re-sign with Knicks; yr1 est
 Jusuf Nurkić,UTA,2,22,10.7,ufa,2026-06,ESPN,2yr/$22M with Utah (Klutch/Rich Paul); yr1 est
 Harrison Barnes,SAS,1,8,8.0,resign,2026-06,ESPN,1yr/$8M re-sign with San Antonio
-Robert Williams III,POR,3,44,14.0,resign,2026-06,ESPN,3yr/$44M re-sign with Portland; yr1 est
+Robert Williams III,POR,3,44,14.0,extension,2026-06,ESPN,3yr/$44M re-sign with Portland; yr1 est
 Jock Landale,ATL,1,14.1,14.1,ufa,2026-07,AP (via Las Vegas Sun) / NBA.com / SalarySwish: 1yr/$14;100;,corrected via Spotrac verify: yr1 and total are drastically understated. Actual deal is 1yr/$14.1M (AP reporte
 Simone Fontecchio,MIA,1,2.63,2.63,resign,2026-07,Sportando / Yahoo / Hoops Rumors / Spotrac: Heat re-signed F,corrected via Spotrac verify: Recorded 2yr/$16M with yr1 $7.81M is badly off. Fontecchio re-signed with Miami 
 Keon Ellis,BKN,2,18,8.8,ufa,2026-06,ESPN,2yr/$18M with Brooklyn (mutual option fully guarantees); yr1 est
 Ousmane Dieng,MIL,3,17.5,5.6,resign,2026-06,ESPN,3yr/$17.5M re-sign with Milwaukee (yr3 team option; declined QO); yr1 est
-Zach Collins,CHI,2,17,8.3,resign,2026-06,ESPN,2yr/$17M to stay in Chicago; yr1 est
+Zach Collins,CHI,2,17,8.3,extension,2026-06,ESPN,2yr/$17M to stay in Chicago; yr1 est
 Luke Kennard,PHX,2,13,6.06,ufa,2026-06,ESPN,"2yr/$13M with a 2027-28 player option (ESPN/Shams 2026-06-30, AP). total_M STANDS at the reported 13.0 and must not be moved to BBRef's $12M. yr1_M corrected from an 'est' 6.3 to the actual $6,064,000, the full taxpayer MLE. re-verified 2026-11-19"
 Precious Achiuwa,SAC,2,11.23,5.48,resign,2026-07,SalarySwish ($5;477;000 for 2026-27) / NBA.com (2yr deal),corrected via Spotrac verify: Marginal overage: actual 2026-27 first-year salary is $5;477;000 ($5.48M) on a 2
 Tim Hardaway Jr.,MIA,1,6.065,6.065,ufa,2026-06,hoopsrumors.com MLE usage tracker + our own contract_types_2012_2026.csv (Official),"CORRECTED 2026-11-20 from the $6.5M ESPN agreement figure: the official deal is $6,065,000, the same pattern as the Klay Thompson row below where terms came in under the report. Out of the non-taxpayer midlevel, $1,000 above the taxpayer portion."

@@ -1029,6 +1029,55 @@ def test_a_pick_staged_as_a_new_swap_names_both_teams():
     assert _js_title(pk, "BOS", True, True) == "2028 BOS 1st Swap (Best)"
 
 
+def _js_staged_lines(pairs):
+    """stagedSwapLine for many (pick, receiving team) pairs, one JSC run."""
+    html = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"(function stagedSwapLine\(.*?\n\})", html, re.S)
+    assert m, "stagedSwapLine moved or was renamed; this test must follow it"
+    js = (m.group(1) + f";JSON.stringify({json.dumps(pairs)}"
+          ".map(a=>stagedSwapLine(a[0],a[1])))")
+    out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip())
+
+
+def test_a_staged_swap_spells_out_what_the_traded_pick_is():
+    """Barrett, 2026-12-03, on Miami's "2030 MIA/MIL/POR 1st Swap (Worst)"
+    sent to Chicago as a swap, which read only "best of CHI/MIA": the line must
+    say that "MIA" there is the worst of MIA/MIL/POR."""
+    got = _js_staged_lines([
+        [dict(origin="MIA", card="worst of MIA/MIL/POR"), "CHI"],
+        [dict(origin="ATL", card="draft pick"), "BOS"],      # a clean pick: no bullet
+        [dict(origin="ATL"), "BOS"],
+        [dict(origin="NYK", card="best of BKN/PHX, or NYK if worse; then BKN can swap"), "UTA"],
+    ])
+    assert got == ["best of CHI/MIA • MIA = worst of MIA/MIL/POR",
+                   "best of ATL/BOS", "best of ATL/BOS",
+                   "best of NYK/UTA • NYK = best of BKN/PHX, or NYK if worse; then BKN can swap"]
+
+
+def test_every_tradeable_first_staged_as_a_swap_says_what_it_is():
+    """Every real first that can be sent as a swap (the page's swap buttons:
+    round 1, not a standalone right, not a claim), to every other team: the
+    receiver's line names both teams, and carries the pick's full terms after a
+    bullet exactly when the pick has terms."""
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    picks = [p for led in teams.values() for p in led["controls"]
+             if int(p.get("round", 1)) == 1 and p.get("kind") not in ("forfeited", "frozen")]
+    pairs = [[{"origin": p["origin"], "card": p.get("card") or ""}, dest]
+             for p in picks for dest in sorted(teams) if dest != p["controlled_by"]]
+    lines = _js_staged_lines(pairs)
+    assert len(lines) == len(pairs) > 5000, "positive control: every pick to every team"
+    bulleted = 0
+    for (pk, dest), line in zip(pairs, lines):
+        head = "best of " + "/".join(sorted({dest, pk["origin"]}))
+        terms = pk["card"] if pk["card"] not in ("", "draft pick") else ""
+        assert line == head + (f" • {pk['origin']} = {terms}" if terms else ""), (pk, dest, line)
+        bulleted += bool(terms)
+    assert bulleted > 1000, f"positive control: only {bulleted} staged swaps carry terms"
+
+
 def _js_titles(cards):
     """pickTitle for many (pk, src) pairs in ONE JavaScriptCore run."""
     html = TEMPLATE.read_text(encoding="utf-8")

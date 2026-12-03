@@ -32,6 +32,13 @@ from utils import (
 )
 import threading
 
+
+def _count(n: int, noun: str) -> str:
+    """'1 player', '20 players': a filtered board often shows exactly one, and
+    read "1 players" (Barrett's screenshot, 2026-12-03)."""
+    return f"{n} {noun}" + ("" if n == 1 else "s")
+
+
 st.set_page_config(page_title="Rankings", page_icon="static/favicon.svg", layout="wide")
 
 render_page_chrome()
@@ -186,7 +193,7 @@ _n_under = int((df['value_diff'] < -5_000_000).sum())
 _n_over  = int((df['value_diff'] >  5_000_000).sum())
 render_rail(
     "The headlines", "Season Standouts",
-    count=f"{len(df)} players",
+    count=_count(len(df), "player"),
     meta=f"{_n_under} underpaid · {_n_over} overpaid by $5M+ vs projection",
 )
 
@@ -1126,8 +1133,9 @@ if show_graph_mode:
                  "Salary $M", "Δ Market $M"},
         height=500,
     )
+    # the definition and the how-to on separate lines (markdown hard break)
     st.caption(
-        "**Δ Market** = Actual − Projected. Positive (red) = overpaid. Negative (green) = underpaid. "
+        "**Δ Market** = Actual − Projected. Positive (red) = overpaid. Negative (green) = underpaid.  \n"
         "Switch the X/Y dropdowns above to plot any two metrics: e.g. MPG vs Barrett Score, "
         "TS% vs Δ Market, or D-LEBRON vs Salary."
     )
@@ -1261,7 +1269,7 @@ if show_splits and splits_df is not None:
     _nc_lookup = df.set_index("Player")["next_contract"]
     sdisplay["Next $"] = sdisplay["Player"].map(_nc_lookup).fillna("—")
 
-    render_rail("The board", f"{season} Splits", count=f"{len(sdisplay)} rows")
+    render_rail("The board", f"{season} Splits", count=_count(len(sdisplay), "row"))
     # The honest caption for a season nobody has been traded in yet. Ten games
     # into 2026-27 there were ZERO players with stats for two teams, so this
     # table was identical to the main board, and looked broken for it. Say why
@@ -1344,12 +1352,13 @@ if show_splits and splits_df is not None:
     # Export CSV removed at Barrett's request (2026-11-01). The caption had a
     # column of its own only to sit beside that button, so it goes back to full
     # width rather than leaving an empty tenth on its left.
+    # one term per line, as on the main table (markdown hard breaks)
     st.caption(
-        f"{len(sdisplay)} rows shown. **TOT** = full season combined. "
-        "Players who switched teams mid-season appear as separate stints. "
-        "**Δ Market** = Actual − Projected. "
-        "Purple salary with the small RS mark = rookie scale. "
-        "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA."
+        f"{_count(len(sdisplay), 'row')} shown.  \n"
+        "**TOT** = full season combined. Players who switched teams mid-season appear as separate stints.  \n"
+        "**Δ Market** = Actual − Projected.  \n"
+        "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA. "
+        "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4)."
     )
 else:
     # ── Rankings table ────────────────────────────────────────────────────
@@ -1387,7 +1396,7 @@ else:
 
     render_rail("The board",
                 f"{season} {'Playoff ' if playoff_mode else ''}Rankings",
-                count=f"{len(display_fmt)} players")
+                count=_count(len(display_fmt), "player"))
 
     # Superset of formatters/styles — html_table only applies those whose column
     # is actually present, so basic + advanced modes both work from one spec.
@@ -1454,9 +1463,14 @@ else:
     )
     # Export CSV removed at Barrett's request (2026-11-01); see the note above.
     if advanced:
-        st.caption("**Rank Diff** = Salary Rank − Score Rank. **Δ Market** = Actual − Projected (red = overpaid, green = underpaid). "
-                   "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4). "
-                   "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA.")
+        # Same layout as the plain view below, one term per line in column
+        # order (Barrett, 2026-12-03: "fix the formatting for the bottom text
+        # on the advanced view"; it was one run-on paragraph).
+        st.caption("**Proj. Salary** = what this player would earn paid by Barrett Score rank.  \n"
+                   "**Δ Market** = Actual − Projected (red = overpaid, green = underpaid).  \n"
+                   "**Rank Diff** = Salary Rank − Score Rank (red = overpaid, green = underpaid).  \n"
+                   "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA. "
+                   "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4).")
     else:
         # One legend term per line. The breaks are markdown HARD breaks (two
         # trailing spaces before the newline), not blank lines: a blank line
