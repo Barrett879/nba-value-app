@@ -27,7 +27,7 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
                    swap_right_folds, fold_pick_debts, owed_cards,
-                   claim_cards)
+                   claim_cards, pick_card_order)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -389,8 +389,9 @@ def _payload() -> str:
             "year": pk["year"], "origin": pk["origin"], "round": 1,
             "protection": pk.get("protection", ""), "swap_right": True,
             "card": "", "kind": "swap", "end": "best", "cpty": pk["origin"]})
+    # year, then firsts before seconds, then team (utils.pick_card_order)
     for t in teams.values():
-        t["picks"].sort(key=lambda p: (p["year"], p["origin"], p.get("round", 1)))
+        t["picks"].sort(key=pick_card_order)
     # free agents each team can sign-and-trade (its OWN FAs; est value seeds
     # the editable starting salary, minimum-level guys default to the vet min)
     fas = {}

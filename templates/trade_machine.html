@@ -1398,6 +1398,13 @@ function isSwapMove(pk,mv){
 //    what pool means"), and never one team's pick: the row's origin is
 //    bookkeeping, and OKC can end up with either team's second. Member
 //    conditions in parentheses and terms after ";" are not in the group.
+//    This holds for a pool share that is also a swap end, so a team holding
+//    two shares sees one group twice: Detroit's "2029 DET/MIL/NYK 2nd
+//    (Best)" and "(2nd-best)", not "MIL/NYK 2nd Swap (Best)" beside them
+//    (Barrett, 2026-12-02: "does this mean the pistons are guaranteed the 2
+//    best of these 3"). A compound share ("worst of CHA/LAC, or NYK if
+//    better", "worst of these 3: ...") names its group with no rank: it is
+//    not simply the best or worst of everyone named, so no tag claims it.
 // A pure function, no DOM, so tests run it under JavaScriptCore.
 const PICK_TAG={protected:" (Protected)",swap:" (Swap)",
                 conditional:" (Conditional)",frozen:" (Frozen)"};
@@ -1407,16 +1414,16 @@ function pickTitle(pk,src,inZone,asSwap){
   const who=pk.origin===src&&!inZone?"own":pk.origin;
   if(pk.swap_right||asSwap)
     return `${Y} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
+  if(pk.kind==="pool"){
+    const terms=String(pk.card||"").split(";")[0].replace(/\([^)]*\)/g,"").trim();
+    const set=[...new Set(terms.match(/\b[A-Z]{3}\b/g)||[])].sort();
+    const simple=terms.match(/^(best|worst|\d+(?:st|nd|rd|th)-best) of [A-Z]{3}(?:\/[A-Z]{3})+$/);
+    if(set.length>1)
+      return `${Y} ${set.join("/")} ${R}`
+        +(simple?` (${simple[1][0].toUpperCase()+simple[1].slice(1)})`:"");
+  }
   if(pk.end==="best"&&pk.cpty) return `${Y} ${pk.cpty} ${R} Swap (Best)`;
   if(pk.end==="worst") return `${Y} ${who} ${R} Swap (Worst)`;
-  if(pk.kind==="pool"){
-    const terms=String(pk.card||"").split(";")[0].replace(/\([^)]*\)/g,"");
-    const rank=(terms.match(/^(best|worst|\d+(?:st|nd|rd|th)-best) of /)||[])[1];
-    const set=[...new Set((terms.match(/\bof (?:[A-Z]{3}\/)*[A-Z]{3}\b/g)||[])
-      .flatMap(g=>g.slice(3).split("/")))].sort();
-    if(rank&&set.length>1)
-      return `${Y} ${set.join("/")} ${R} (${rank[0].toUpperCase()+rank.slice(1)})`;
-  }
   return `${Y} ${who} ${R}`
     +(PICK_TAG[pk.kind]||(!pk.kind&&pk.protection?" (Protected)":""));
 }
@@ -1451,8 +1458,12 @@ function pickHTML(pk,src,key,inZone,asSwap,dest){
     btn=(rnd===1&&!isRight&&!pk.claim)?others.map(o=>swp(o)).join(""):"";
   }
   const lbl=pickTitle(pk,src,inZone,asSwap);
-  const best=!isRight&&!asSwap&&pk.end==="best"&&!!pk.cpty;
-  const worst=!isRight&&!asSwap&&pk.end==="worst";
+  // a pool share is titled by its group, so it wears the round badge and its
+  // own logo like any pick; only one that can move ONLY as a swap keeps the
+  // swap badge, which is the one cue that it trades as a swap
+  const poolShare=pk.kind==="pool"&&!swapOnly;
+  const best=!poolShare&&!isRight&&!asSwap&&pk.end==="best"&&!!pk.cpty;
+  const worst=!poolShare&&!isRight&&!asSwap&&pk.end==="worst";
   const badge=(isRight||asSwap||best||worst)
     ?`<div class="pkrnd sw" title="${worst?"Another team can swap this pick for a better one":"Ends with the better pick of a swap"}">&#8644;</div>`
     :`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;

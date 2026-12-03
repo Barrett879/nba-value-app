@@ -9094,6 +9094,16 @@ def fold_pick_debts(picks: list) -> list:
     return out
 
 
+def pick_card_order(p: dict) -> tuple:
+    """Sort key for a team's tradeable pick cards on the Trade Machine: by
+    year, firsts before seconds within a year, then team code. Barrett,
+    2026-12-02: "a 2027 1st round pick should always be first, then 27 2nds,
+    then 28 1sts, then 28 2nds". The key used to be (year, team, round), so
+    the Knicks showed "2028 BOS 2nd" above their own 2028 first. A rolling
+    debt sorts by its first year; a missing round is a first."""
+    return (int(p["year"]), int(p.get("round") or 1), p["origin"])
+
+
 def owed_cards(ledger_teams: dict) -> dict:
     """{team: [locked card, ...]} for picks a team keeps only if protected.
 

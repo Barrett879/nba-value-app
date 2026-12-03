@@ -716,6 +716,16 @@ def _desc_problem(t):
     for m in re.finditer(r"\bof ((?:[A-Z]{3}/)+[A-Z]{3})\b", t):
         if m.group(1).split("/") != sorted(m.group(1).split("/")):
             return f"set not alphabetical: {m.group(1)}"
+    # A share that combines picks is written in steps ("worst of MIL/POR, or
+    # MIA if better") or as a list ("worst of these 3: ..."), never joined with
+    # "and" or bare commas: "best of MIA and worst of MIL/POR" read as two
+    # picks (Barrett, 2026-12-02: "i dont understand what the bottom text ...
+    # is conveying").
+    if re.search(r" and (?:\d+(?:st|nd|rd|th)-)?(?:best|worst) of ", t):
+        return "picks joined with 'and': write steps or a list"
+    if (re.search(r"\bof [A-Z]{3}(?:/[A-Z]{3})*(?: \([^)]*\))?, (?:\d+(?:st|nd|rd|th)-)?(?:best|worst) of ", t)
+            and not re.search(r"\bof these \d: ", t)):
+        return "picks joined with commas: write steps or a list"
     return ""
 
 
@@ -730,11 +740,21 @@ def test_descriptor_style_check_catches_what_it_claims():
     assert _desc_problem("worst of LAL and the Clippers").startswith("team name")
     assert _desc_problem("best of BOS/XYZ") == "unknown code XYZ"
     assert _desc_problem("best of SAS/BOS") == "set not alphabetical: SAS/BOS"
+    # the old compound wordings, which read as two picks
+    assert _desc_problem("best of MIA and worst of MIL/POR").startswith("picks joined with 'and'")
+    assert _desc_problem("worst of PHI, best of GSW/PHX and best of HOU/IND/MIA/OKC").startswith(
+        "picks joined with")
+    assert _desc_problem("best of WAS, worst of BKN/PHI/PHX and worst of MIL/POR").startswith(
+        "picks joined with")
     # and must pass the forms the vocabulary allows
     for ok in ("draft pick", "best of BOS/SAS (no swap if BOS No. 1)",
                "worst of DEN/LAC/OKC/TOR (DEN 1-5 protected)",
                "protected 1-4; else LAL 2027 2nd", "protected 31-55",
-               "worst of LAL and best of CLE/UTA",
+               "best of CLE/UTA, or LAL if worse",
+               "best of DAL/SAS, or MIN if worse, then CHA if better (no swap if MIN No. 1)",
+               "worst of these 3: PHI, best of GSW/PHX, best of HOU/IND/MIA/OKC",
+               "best of these 3: WAS, worst of BKN/PHI/PHX (PHI 9-30 only), worst of MIL/POR",
+               "protected 1-5; rolls to 2028-29; else DEN 2029 2nd; in 2027, 2nd-best of DEN/LAC/OKC",
                "to CHA if MIA 2027 1st lands 1-14"):
         assert _desc_problem(ok) == "", ok
 
@@ -877,7 +897,7 @@ def test_two_team_swaps_mirror():
         if other.get("end") == "worst":
             continue
         # A two-layer pick can sit on the worst end of this swap and the best
-        # end of another: MIL 2030 is "best of MIA and worst of MIL/POR",
+        # end of another: MIL 2030 is "worst of MIL/POR, or MIA if better",
         # titled by its outer step. Its descriptor must then state the worst-of.
         worst_sets = [set(m.group(1).split("/")) for m in re.finditer(
             r"\bworst of ((?:[A-Z]{3}/)*[A-Z]{3})\b", other.get("card") or "")]
@@ -923,9 +943,20 @@ TITLES = [
      "OKC", False, False, "2029 ATL/MIA 2nd (Worst)"),
     (dict(year=2027, origin="UTA", kind="pool", card="2nd-best of CLE/MIN/UTA"),
      "UTA", False, False, "2027 CLE/MIN/UTA 1st (2nd-best)"),
-    # compound terms: the outer rank, every team in the terms
-    (dict(year=2028, origin="NYK", round=2, kind="pool", card="best of NYK and worst of CHA/LAC"),
-     "DET", False, False, "2028 CHA/LAC/NYK 2nd (Best)"),
+    # combined terms (steps or a list): every team named, and NO rank, since
+    # the share is not simply the best or worst of everyone in the title
+    (dict(year=2028, origin="NYK", round=2, kind="pool", card="worst of CHA/LAC, or NYK if better"),
+     "DET", False, False, "2028 CHA/LAC/NYK 2nd"),
+    (dict(year=2027, origin="PHX", round=2, kind="pool",
+          card="worst of these 3: PHI, best of GSW/PHX, best of HOU/IND/MIA/OKC"),
+     "PHI", False, False, "2027 GSW/HOU/IND/MIA/OKC/PHI/PHX 2nd"),
+    (dict(year=2027, origin="LAC", kind="pool", end="best", cpty="DEN/OKC/TOR",
+          card="worst of DEN/LAC/OKC (DEN 1-5 protected), or TOR if better"),
+     "LAC", False, False, "2027 DEN/LAC/OKC/TOR 1st"),
+    # a SWAP's combined terms keep the swap title (Barrett's own convention)
+    (dict(year=2030, origin="MIL", end="best", cpty="MIA/POR", kind="swap",
+          card="worst of MIL/POR, or MIA if better"), "MIL", False, False,
+     "2030 MIA/POR 1st Swap (Best)"),
     # member conditions in parentheses name no group member: the real card,
     # and one whose condition itself says "of" (DAL/SAS must stay out)
     (dict(year=2028, origin="LAC", round=2, kind="pool",
@@ -934,20 +965,26 @@ TITLES = [
     (dict(year=2031, origin="ATL", round=2, kind="pool",
           card="best of ATL/HOU (HOU only if worst of DAL/SAS lands 31-55)"),
      "OKC", False, False, "2031 ATL/HOU 2nd (Best)"),
-    # a pool row that is a swap END keeps its swap title
+    # a pool share that is also a swap END is titled by its group too, so a
+    # team's two shares of one group read as a pair (Barrett, on Detroit's
+    # 2029 seconds: "does this mean the pistons are guaranteed the 2 best")
     (dict(year=2029, origin="HOU", kind="pool", end="best", cpty="DAL/PHX",
-          card="best of DAL/HOU/PHX"), "HOU", False, False, "2029 DAL/PHX 1st Swap (Best)"),
+          card="best of DAL/HOU/PHX"), "HOU", False, False, "2029 DAL/HOU/PHX 1st (Best)"),
+    (dict(year=2029, origin="DET", round=2, kind="pool", end="best", cpty="MIL/NYK",
+          card="best of DET/MIL/NYK"), "DET", False, False, "2029 DET/MIL/NYK 2nd (Best)"),
+    (dict(year=2029, origin="MIL", round=2, kind="pool", card="2nd-best of DET/MIL/NYK"),
+     "DET", False, False, "2029 DET/MIL/NYK 2nd (2nd-best)"),
     # nor do terms after ";"
     (dict(year=2027, origin="MIL", kind="pool", card="worst of MIL/NOP; protected 1-4"),
      "ATL", True, False, "2027 MIL/NOP 1st (Worst)"),
     (dict(year=2027, origin="MIL", kind="pool", card="best of MIL/NOP; else worst of BOS/CHA"),
      "ATL", False, False, "2027 MIL/NOP 1st (Best)"),
-    # terms the rule cannot read fall back to the plain title, still no "(Pool)":
-    # no terms at all, or a group with no rank word in front of it
+    # never "(Pool)": a group with no rank word in front of it names the group
+    # with no rank, and no terms at all fall back to the plain title
     (dict(year=2028, origin="GSW", round=2, kind="pool", card=""), "BOS", False, False,
      "2028 GSW 2nd"),
     (dict(year=2029, origin="MIA", round=2, kind="pool", card="either of ATL/MIA"), "OKC",
-     False, False, "2029 MIA 2nd"),
+     False, False, "2029 ATL/MIA 2nd"),
     (dict(year=2027, origin="LAL", kind="protected", protection="1-4 Own"), "MEM", False, False,
      "2027 LAL 1st (Protected)"),
     (dict(year=2030, origin="IND", round=2, end="worst", kind="swap"), "IND", False, False,
@@ -978,8 +1015,9 @@ def _js_titles(cards):
 
 def test_every_real_card_title_is_plain_english():
     """Every card on the page, titled by the page's own pickTitle: no "(Pool)"
-    and no "(Claim)" anywhere, and each pool share names exactly the teams in
-    its terms (read here independently of the JS) and the rank it gets."""
+    and no "(Claim)" anywhere, and each pool share (swap end or not) names
+    exactly the teams in its terms (read here independently of the JS), with
+    its rank only when the terms are a single rank of one group."""
     from utils import claim_cards
     teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     rows = [r for r in _committed() if r.get("kind") not in ("forfeited", "frozen")]
@@ -992,20 +1030,22 @@ def test_every_real_card_title_is_plain_english():
     assert len(titles) == len(cards) > 200, "positive control: every real card was titled"
     bad = [t for t in titles if "(Pool)" in t or "Claim" in t]
     assert not bad, bad
-    checked = 0
+    checked = combined = 0
     for (pk, src), title in zip(cards, titles):
-        if pk["kind"] != "pool" or pk["end"]:
-            continue                       # a swap end keeps its Swap title
-        terms = re.sub(r"\([^)]*\)", "", pk["card"].split(";")[0])
-        rank = re.match(r"(best|worst|\d+(?:st|nd|rd|th)-best) of ", terms)
-        group = sorted({c for g in re.findall(r"\bof ((?:[A-Z]{3}/)*[A-Z]{3})\b", terms)
-                        for c in g.split("/")})
-        assert rank and len(group) > 1, f"a pool share the title cannot read: {pk['card']!r}"
+        if pk["kind"] != "pool":
+            continue
+        terms = re.sub(r"\([^)]*\)", "", pk["card"].split(";")[0]).strip()
+        group = sorted(set(re.findall(r"\b[A-Z]{3}\b", terms)))
+        simple = re.fullmatch(r"(best|worst|\d+(?:st|nd|rd|th)-best) of [A-Z]{3}(?:/[A-Z]{3})+", terms)
+        assert len(group) > 1, f"a pool share the title cannot read: {pk['card']!r}"
         rnd = "1st" if pk["round"] == 1 else "2nd"
-        want = f"{pk['year']} {'/'.join(group)} {rnd} ({rank.group(1)[0].upper()}{rank.group(1)[1:]})"
+        want = f"{pk['year']} {'/'.join(group)} {rnd}" + (
+            f" ({simple.group(1)[0].upper()}{simple.group(1)[1:]})" if simple else "")
         assert title == want, (src, pk["card"], title, want)
         checked += 1
-    assert checked >= 40, f"positive control: only {checked} pool shares checked"
+        combined += not simple
+    assert checked >= 60, f"positive control: only {checked} pool shares checked"
+    assert combined >= 5, f"positive control: only {combined} combined pool shares"
 
 
 # ── Stepien credit must match what a first can actually do ───────────────────
@@ -1393,6 +1433,158 @@ def test_backup_claims_fold_on_a_synthetic_ledger():
     assert [(c["origin"], c["card"]) for c in cc["OKC"]] == \
         [("SAS", "protected 1-16; else CHA 2027 2nd and SAC 2027 2nd")]
 
+
+
+# ── the terms on linked cards hand out every pick exactly once ───────────────
+import itertools  # noqa: E402
+
+_RANK = r"(best|worst|(\d)(?:st|nd|rd|th)-best)"
+_GROUP = r"[A-Z]{3}(?:/[A-Z]{3})+"
+
+
+def _rank_node(word, nth, legs):
+    return (("best", legs) if word == "best" else ("worst", legs) if word == "worst"
+            else ("nth", int(nth), legs))
+
+
+def _formula(card, origin):
+    """The pick a card's terms hand its holder, as a tree of best/worst/nth
+    over team codes; None when the terms are not a pick formula (protected,
+    conditional and the like). Reads the plain forms, the steps ("worst of
+    MIL/POR, or MIA if better", later ", then X if ...") and the lists
+    ("worst of these 3: PHI, best of GSW/PHX, best of HOU/IND/MIA/OKC").
+    Parenthesised member conditions and clauses after ";" are not read."""
+    s = re.sub(r" \([^)]*\)", "", (card or "").split("; ")[0]).strip()
+    if s == "draft pick":
+        return origin
+    m = re.fullmatch(_RANK + r" of these (\d): (.+)", s)
+    if m:
+        legs = []
+        for leg in m.group(4).split(", "):
+            lm = re.fullmatch(_RANK + r" of (" + _GROUP + r")", leg)
+            legs.append(leg if re.fullmatch(r"[A-Z]{3}", leg)
+                        else _rank_node(lm.group(1), lm.group(2), lm.group(3).split("/")) if lm
+                        else None)
+        if None in legs or len(legs) != int(m.group(3)):
+            return None
+        return _rank_node(m.group(1), m.group(2), legs)
+    m = re.fullmatch(_RANK + r" of (" + _GROUP + r")((?:, (?:or|then) [A-Z]{3} if (?:better|worse))*)", s)
+    if not m:
+        return None
+    cur = _rank_node(m.group(1), m.group(2), m.group(3).split("/"))
+    for i, (joiner, team, how) in enumerate(
+            re.findall(r", (or|then) ([A-Z]{3}) if (better|worse)", m.group(4))):
+        if joiner != ("or" if i == 0 else "then"):
+            return None
+        cur = ("best" if how == "better" else "worst", [cur, team])
+    return cur
+
+
+def _ev(t, order):
+    if isinstance(t, str):
+        return t
+    vals = sorted((_ev(leg, order) for leg in t[-1]), key=lambda c: order[c])
+    return vals[0] if t[0] == "best" else vals[-1] if t[0] == "worst" else vals[t[1] - 1]
+
+
+def _codes(t):
+    return {t} if isinstance(t, str) else set().union(*(_codes(leg) for leg in t[-1]))
+
+
+def _conservation(rows):
+    """(groups checked, problems). Picks named on one another's cards form a
+    linked group; when none of its cards carries an extra condition, every
+    draft order must hand each of its picks to exactly one card."""
+    checked, problems, by_yr = 0, [], {}
+    for r in rows:
+        if r.get("kind") not in ("forfeited", "frozen"):
+            by_yr.setdefault((str(r["year"]), str(r.get("round") or 1)), []).append(r)
+    for (y, rd), rs in sorted(by_yr.items()):
+        trees = {r["origin"]: _formula(r.get("card"), r["origin"]) for r in rs}
+        comps = []
+        for t in trees.values():
+            if t is None or isinstance(t, str):
+                continue
+            cs = set(_codes(t))
+            for c in [c for c in comps if c & cs]:
+                comps.remove(c)
+                cs |= c
+            comps.append(cs)
+        for comp in comps:
+            members = [r for r in rs if r["origin"] in comp]
+            if (len(members) != len(comp) or any(trees[r["origin"]] is None for r in members)
+                    or any("(" in (r.get("card") or "") or "; " in (r.get("card") or "")
+                           for r in members)):
+                continue
+            checked += 1
+            cs = sorted(comp)
+            for perm in itertools.permutations(range(len(cs))):
+                order = dict(zip(cs, perm))
+                if sorted(_ev(trees[r["origin"]], order) for r in members) != cs:
+                    problems.append(f"{y} r{rd} {'/'.join(cs)}: in draft order {order} the cards give "
+                                    + ", ".join(f"{r['controlled_by']} <- {_ev(trees[r['origin']], order)}"
+                                                for r in members))
+                    break
+    return checked, problems
+
+
+def test_linked_pick_cards_hand_out_every_pick_exactly_once():
+    """Read every card's terms as a formula and play every draft order: in
+    each linked group, each physical pick lands on exactly one card. This is
+    how the 20 combined lines rewritten on 2026-12-02 were proved to say the
+    same as before; groups whose cards add protections or further swaps are
+    skipped (31 groups checked when this was written, one of 8 picks)."""
+    checked, problems = _conservation(_committed())
+    assert checked >= 25, f"positive control: only {checked} linked groups checked"
+    assert not problems, chr(10).join(problems)
+
+
+def test_conservation_check_catches_a_wrong_card():
+    """Positive control on Milwaukee's 2030 web: flip one comparison and
+    Portland's pick lands on two cards."""
+    good = [dict(year=2030, round=1, origin="MIA", controlled_by="MIA", card="worst of MIA/MIL/POR"),
+            dict(year=2030, round=1, origin="MIL", controlled_by="MIL",
+                 card="worst of MIL/POR, or MIA if better"),
+            dict(year=2030, round=1, origin="POR", controlled_by="POR", card="best of MIL/POR")]
+    assert _conservation(good) == (1, [])
+    bad = [dict(r) for r in good]
+    bad[1]["card"] = "worst of MIL/POR, or MIA if worse"
+    checked, problems = _conservation(bad)
+    assert checked == 1 and len(problems) == 1, problems
+
+
+def test_every_combined_share_reads_as_a_formula():
+    """A card whose terms combine picks must parse in the step or list form,
+    or the conservation check above silently skips it."""
+    unread = [f"{r['year']} {r['origin']} r{r.get('round') or 1}: {r['card']!r}"
+              for r in _committed()
+              if r.get("kind") not in ("forfeited", "frozen")
+              and re.search(r"(, (?:or|then) [A-Z]{3} if|of these \d: )", r.get("card") or "")
+              and _formula(r.get("card"), r["origin"]) is None]
+    assert not unread, chr(10).join(unread)
+
+
+# ── the order of a team's pick cards ─────────────────────────────────────────
+def test_pick_cards_sort_by_year_then_round_then_team():
+    """Barrett, 2026-12-02, on the Knicks panel: 2027 firsts, then 2027
+    seconds, then 2028 firsts, then 2028 seconds ("the Knicks 1st should be
+    before the BOS 2nd"). Within a year and round, team code order as before."""
+    from utils import pick_card_order
+    knicks = [  # the panel as the old key (year, team, round) ordered it
+        (2027, "IND", 2), (2027, "NYK", 2), (2027, "WAS", 2), (2028, "BOS", 2),
+        (2028, "NYK", 1), (2028, "PHX", 2), (2029, "PHX", 2), (2029, "SAC", 2),
+        (2030, "NYK", 1)]
+    got = [(p["year"], p["origin"], p["round"]) for p in sorted(
+        ({"year": y, "origin": o, "round": r} for y, o, r in knicks), key=pick_card_order)]
+    assert got == [(2027, "IND", 2), (2027, "NYK", 2), (2027, "WAS", 2),
+                   (2028, "NYK", 1), (2028, "BOS", 2), (2028, "PHX", 2),
+                   (2029, "PHX", 2), (2029, "SAC", 2), (2030, "NYK", 1)]
+    # a missing round is a first, and a year written as text sorts as a number
+    mixed = sorted([{"year": "2028", "origin": "ATL", "round": 2},
+                    {"year": 2028, "origin": "WAS"},
+                    {"year": "2027", "origin": "WAS", "round": 2}], key=pick_card_order)
+    assert [(p["origin"], int(p["year"])) for p in mixed] == \
+        [("WAS", 2027), ("WAS", 2028), ("ATL", 2028)]
 
 
 # ── Stepien coverage is a count per year (sender side) ───────────────────────
