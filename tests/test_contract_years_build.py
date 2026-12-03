@@ -242,43 +242,146 @@ def test_a_live_contract_on_another_team_survives_the_same_sweep(bcy):
     assert len(dead) == 1 and dead[0][0]["team"] == "PHX"
 
 
-def test_a_traded_player_follows_his_employer_before_the_source_posts_it(bcy):
+def _emp(bcy, **teams):
+    """A synthetic employer map (name key -> team), keyed as bnc.employers()."""
+    out = {}
+    for name, team in teams.items():
+        out.update({k: team for k in bcy.utils.name_keys(bcy.normalize(name.replace("_", " ")))})
+    return out
+
+
+def _sal(bcy, **money):
+    """A synthetic salary map (name key -> dollars), keyed as employer_salaries()."""
+    out = {}
+    for name, dollars in money.items():
+        out.update({k: float(dollars) for k in bcy.utils.name_keys(bcy.normalize(name.replace("_", " ")))})
+    return out
+
+
+@pytest.fixture
+def no_overrides(bcy, tmp_path, monkeypatch):
+    """merge() reads data/contract_years_overrides.csv, whose rows set a team.
+    Pointed at an empty file so a test about MOVING a player cannot start
+    failing the day someone writes an override row for him."""
+    ov = tmp_path / "no_overrides.csv"
+    ov.write_text("team,player,years_left,guaranteed_years,last_year_type,"
+                  "end_season,seasons,source\n", encoding="utf-8")
+    monkeypatch.setattr(bcy, "OVERRIDES", ov)
+    return ov
+
+
+def test_a_traded_player_follows_his_employer_before_the_source_posts_it(bcy, no_overrides):
     """Dejounte Murray and Jalen Green were traded for each other on 2026-12-02,
     and the next night's pages still had each man on his OLD team. The Trade
     Machine and /Rosters join this file on (team, player) against a roster
     built from master_roster, so a row left on the old team is a contract chip
-    that silently vanishes from both cards. A synthetic roster, not the real
-    one, so the test does not expire the next time either man moves."""
-    def emp(name, team):
-        return {k: team for k in bcy.utils.name_keys(bcy.normalize(name))}
-    roster = {**emp("Dejounte Murray", "PHX"), **emp("Jalen Green", "NOP"),
-              **emp("Zion Williamson", "NOP")}
+    that silently vanishes from both cards. Synthetic roster, synthetic
+    overrides, pages dated from bcy.START: nothing here expires when either man
+    moves again or when the season flips."""
+    y0, y1 = bcy.START, bcy.START + 1
+    roster = _emp(bcy, Dejounte_Murray="PHX", Jalen_Green="NOP", Zion_Williamson="NOP")
+    salaries = _sal(bcy, Dejounte_Murray=32_790_000, Jalen_Green=36_250_000,
+                    Zion_Williamson=42_170_000)
     rows = (bcy.parse_page("NOP", _page([
-                ("Dejounte Murray", [("", "$32,786,034"), ("pl", "$30,801,103")]),
-                ("Zion Williamson", [("", "$42,166,000"), ("", "$44,900,000")])]))
+                ("Dejounte Murray", [("", "$32,785,071"), ("pl", "$30,751,504")]),
+                ("Zion Williamson", [("", "$42,166,000"), ("", "$44,900,000")])],
+                start=y0))
             + bcy.parse_page("PHO", _page([
-                ("Jalen Green", [("", "$36,250,000"), ("pl", "$36,000,000")])])))
-    live, dead, dup = bcy.live_rows(rows, {}, roster)
+                ("Jalen Green", [("", "$36,251,166"), ("pl", "$36,000,000")])],
+                start=y0)))
+    live, dead, dup = bcy.live_rows(rows, {}, roster, salaries)
     assert live["dejounte murray"]["team"] == "PHX", live["dejounte murray"]
     assert live["dejounte murray"]["bref_team"] == "NOP", "the move is not reported"
     assert live["jalen green"]["team"] == "NOP", live["jalen green"]
     # the contract itself is still the page's: only the team follows the roster
-    assert live["dejounte murray"]["seasons"] == "2026:G|2027:P", live["dejounte murray"]
+    assert live["dejounte murray"]["seasons"] == f"{y0}:G|{y1}:P", live["dejounte murray"]
     # control: a man whose page IS his employer is untouched and unflagged
     assert live["zion williamson"]["team"] == "NOP"
     assert "bref_team" not in live["zion williamson"]
+    assert "unfollowed" not in live["zion williamson"]
     # control: nobody employs him (a free agent's row, or no row), so the page stands
     solo, _, _ = bcy.live_rows(
-        bcy.parse_page("NOP", _page([("Jaden Springer", [("", "$2,000,000")])])), {}, {})
+        bcy.parse_page("NOP", _page([("Jaden Springer", [("", "$2,000,000")])],
+                                    start=y0)), {}, {}, {})
     assert solo["jaden springer"]["team"] == "NOP"
     assert "bref_team" not in solo["jaden springer"]
+    # without salaries nothing moves: the guard is not optional
+    bare, _, _ = bcy.live_rows(rows, {}, roster)
+    assert bare["dejounte murray"]["team"] == "NOP", bare["dejounte murray"]
     # and the WRITTEN row carries the employer's team, through the merge
     existing = [{"team": "NOP", "player": "Dejounte Murray", "years_left": "2",
                  "guaranteed_years": "1", "last_year_type": "player_option",
-                 "end_season": "2027-28", "seasons": "2026:G|2027:P",
-                 "spotrac_player": ""}]
+                 "end_season": f"{y1}-{str(y1 + 1)[-2:]}",
+                 "seasons": f"{y0}:G|{y1}:P", "spotrac_player": ""}]
     out, rep = bcy.merge({"dejounte murray": live["dejounte murray"]}, existing, {})
     assert [r["team"] for r in out] == ["PHX"], out
+    lines = "\n".join(bcy.follow_report({"dejounte murray": live["dejounte murray"]}, out))
+    assert "FOLLOWED" in lines and "Dejounte Murray" in lines, lines
+    assert "OVERRIDE PINS" not in lines and "NOT FOLLOWED" not in lines, lines
+
+
+def test_a_waived_players_old_deal_never_follows_him(bcy, no_overrides):
+    """The case the pre-push review found. The pages keep a WAIVED player's old
+    deal on the waiving team with no dead-money charge when nothing was owed:
+    Pat Connaughton sat on Charlotte's page at $3,815,861, "Waived October 16,
+    2026", with no row in data/dead_money_2026_27.csv because the deal was
+    non-guaranteed. Once he signs elsewhere, a lone row off his employer's team
+    is the deal he was CUT from. Moving it would put that deal's shape on his
+    new team's card, where the old code showed nothing at all."""
+    y0 = bcy.START
+    roster = _emp(bcy, Pat_Connaughton="MIA")
+    salaries = _sal(bcy, Pat_Connaughton=2_300_000)          # his new deal
+    rows = bcy.parse_page("CHO", _page([("Pat Connaughton", [("em", "$3,815,861")])],
+                                       start=y0))
+    live, dead, dup = bcy.live_rows(rows, {}, roster, salaries)
+    r = live["pat connaughton"]
+    assert r["team"] == "CHA", f"an old deal was moved onto the new team's card: {r}"
+    assert "bref_team" not in r
+    assert r["unfollowed"][0] == "MIA", r
+    out, _ = bcy.merge(live, [], {})
+    lines = "\n".join(bcy.follow_report(live, out))
+    assert "NOT FOLLOWED" in lines and "Pat Connaughton" in lines, lines
+    # and a TRADED contract whose money moved (a trade bonus booked before the
+    # page shows it) is held back too: no chip is better than a wrong one
+    live2, _, _ = bcy.live_rows(
+        bcy.parse_page("NOP", _page([("Dejounte Murray", [("", "$32,785,071")])],
+                                    start=y0)),
+        {}, _emp(bcy, Dejounte_Murray="PHX"), _sal(bcy, Dejounte_Murray=37_700_000))
+    assert live2["dejounte murray"]["team"] == "NOP", live2["dejounte murray"]
+
+
+def test_same_contract_allows_cap_hit_noise_and_nothing_more(bcy):
+    assert bcy.same_contract(32_785_071, 32_790_000)          # Murray
+    assert bcy.same_contract(36_251_166, 36_250_000)          # Green
+    assert bcy.same_contract(6_440_000, 6_560_000)            # likely incentives
+    assert not bcy.same_contract(3_815_861, 2_300_000)        # a leftover vs a new min
+    assert not bcy.same_contract(None, 2_300_000)
+    assert not bcy.same_contract(2_300_000, None)
+
+
+def test_an_override_that_pins_an_old_team_is_reported_not_called_a_move(
+        bcy, tmp_path, monkeypatch):
+    """merge's override pass copies an override row's TEAM, so a hand-verified
+    row can put a traded player back on his old team. The report is read off
+    the final rows, so it says so instead of claiming the move."""
+    y0, y1 = bcy.START, bcy.START + 1
+    ov = tmp_path / "ov.csv"
+    ov.write_text("team,player,years_left,guaranteed_years,last_year_type,"
+                  "end_season,seasons,source\n"
+                  f"CHI,Zach Collins,2,1,team_option,{y1}-{str(y1 + 1)[-2:]},"
+                  f"{y0}:G|{y1}:T,test\n", encoding="utf-8")
+    monkeypatch.setattr(bcy, "OVERRIDES", ov)
+    rows = bcy.parse_page("CHI", _page([("Zach Collins", [("", "$8,500,000"),
+                                                          ("", "$8,707,317")])],
+                                       start=y0))
+    live, _, _ = bcy.live_rows(rows, {}, _emp(bcy, Zach_Collins="BOS"),
+                               _sal(bcy, Zach_Collins=8_500_000))
+    assert live["zach collins"]["team"] == "BOS"
+    out, _ = bcy.merge(live, [], {})
+    assert [r["team"] for r in out] == ["CHI"], out        # the override wins the row
+    lines = "\n".join(bcy.follow_report(live, out))
+    assert "OVERRIDE PINS" in lines and "Zach Collins" in lines, lines
+    assert "FOLLOWED master_roster" not in lines, lines
 
 
 def test_master_roster_decides_who_is_on_a_two_way(bcy):

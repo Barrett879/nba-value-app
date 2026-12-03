@@ -52,6 +52,7 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import re
 import sys
 import time
 from pathlib import Path
@@ -170,7 +171,7 @@ def parse_page(team_bref: str, html: str) -> list:
         name = a.get_text(strip=True)
         if not name:
             continue
-        seasons = []
+        seasons, now = [], None
         for i in range(1, 7):
             c = tr.find("td", attrs={"data-stat": f"y{i}"})
             if c is None:
@@ -202,6 +203,11 @@ def parse_page(team_bref: str, html: str) -> list:
             mark = opt or ("N" if em else "G")
             yr = int(ymap.get(f"y{i}", "0-0").split("-")[0])
             seasons.append((yr, mark))
+            if yr == START:
+                # This season's figure, for live_rows only (never written): it
+                # is how a TRADED contract is told from an older deal's leftover.
+                _m = re.search(r"\$([\d,]+)", c.get_text(strip=True))
+                now = float(_m.group(1).replace(",", "")) if _m else None
         if not seasons:
             continue
         gtd = 0
@@ -217,6 +223,7 @@ def parse_page(team_bref: str, html: str) -> list:
             "end_season": f"{end_yr}-{str(end_yr + 1)[-2:]}",
             "seasons": "|".join(f"{y}:{m}" for y, m in seasons),
             "spotrac_player": "",
+            "_now": now,
         })
     if both:
         print(f"  note: {team} had {both} cell(s) both optioned and "
@@ -243,7 +250,77 @@ def two_way_players() -> dict:
     return out
 
 
-def live_rows(bref_rows: list, charges: dict, roster: dict) -> tuple:
+def employer_salaries() -> dict:
+    """{name key: this season's salary in dollars} for every STANDARD contract
+    in master_roster, keyed exactly as bnc.employers() keys the team."""
+    out: dict = {}
+    for r in _commented_csv(ROSTER):
+        player = (r.get("player") or "").strip()
+        if not player or (r.get("kind") or "").strip() != "standard":
+            continue
+        try:
+            sal = float(r.get("salary_M") or 0) * 1_000_000
+        except ValueError:
+            continue
+        if sal > 0:
+            for k in utils.name_keys(normalize(player)):
+                out.setdefault(k, sal)
+    return out
+
+
+def same_contract(page_now, roster_sal) -> bool:
+    """Is this season's figure on the page the deal master_roster records? A
+    trade moves a contract unchanged, so its money matches to within cap-hit
+    noise (likely incentives, a prorated trade bonus): Murray's page reads
+    $32,785,071 against 32.79, Green's $36,251,166 against 36.25."""
+    if page_now is None or roster_sal is None:
+        return False
+    return abs(page_now - roster_sal) <= max(250_000, 0.02 * roster_sal)
+
+
+def follow_report(live: dict, rows: list) -> list:
+    """Report lines for every row live_rows moved, or declined to move, read
+    off the FINAL rows. Built after merge on purpose: its override pass copies
+    an override row's team, so a hand-verified row can put a traded player back
+    on his old team, and a list printed before it would claim a move the file
+    does not contain (merge's own report is rebuilt after the overrides for the
+    same reason)."""
+    # NameIndex, as merge matches: merge writes THIS repo's spelling ("Herb
+    # Jones") over the page's ("Herbert Jones"), so a bare key would miss.
+    final = NameIndex({r["player"]: r["team"] for r in rows})
+    out = []
+    moved = sorted((r for r in live.values() if r.get("bref_team")),
+                   key=lambda r: r["player"])
+    held = [r for r in moved if final.get(r["player"]) != r["team"]]
+    went = [r for r in moved if final.get(r["player"]) == r["team"]]
+    if went:
+        out.append("  FOLLOWED master_roster: the same contract, still on the old "
+                   "team's page (a trade Basketball Reference has not posted):")
+        out += [f"     {r['player']:24s} page {r['bref_team']} -> {r['team']}"
+                for r in went]
+    if held:
+        out.append("  OVERRIDE PINS AN OLD TEAM: data/contract_years_overrides.csv "
+                   "sets a team master_roster no longer employs him at. Fix the "
+                   "override row's team:")
+        out += [f"     {r['player']:24s} written "
+                f"{final.get(r['player'])}, employed at {r['team']}"
+                for r in held]
+    kept = sorted((r for r in live.values() if r.get("unfollowed")),
+                  key=lambda r: r["player"])
+    if kept:
+        out.append("  NOT FOLLOWED, a different deal from the one master_roster "
+                   "records (a waived player's old contract, or a new one the "
+                   "page has not posted); the page's team stands:")
+        for r in kept:
+            emp, now, sal = r["unfollowed"]
+            fmt = lambda v: f"${v / 1e6:.2f}M" if v is not None else "none"
+            out.append(f"     {r['player']:24s} page {r['team']} {fmt(now)}, "
+                       f"master_roster {emp} {fmt(sal)}")
+    return out
+
+
+def live_rows(bref_rows: list, charges: dict, roster: dict,
+              salaries: dict | None = None) -> tuple:
     """(one live row per player, dead rows, unresolved duplicates).
 
     A player can legitimately appear on two team pages -- Bradley Beal is a LIVE
@@ -252,16 +329,26 @@ def live_rows(bref_rows: list, charges: dict, roster: dict) -> tuple:
     employer breaks the tie. Anything still ambiguous is reported, never guessed.
 
     A single live row on a team that is NOT his employer takes the EMPLOYER's
-    team, and keeps the page it came from as `bref_team` for the report. That
-    is a trade Basketball Reference has not posted yet (Dejounte Murray and
-    Jalen Green, agreed 2026-12-02, were still on their old pages the night
-    after), or a stale master_roster row. Either way the row's only readers,
-    the Trade Machine and /Rosters, join this file on (team, player) against a
-    roster BUILT FROM master_roster, so a row on any other team is a contract
+    team when it is the SAME CONTRACT, and keeps the page it came from as
+    `bref_team` for the report. That is a trade Basketball Reference has not
+    posted yet (Dejounte Murray and Jalen Green, agreed 2026-12-02, were still
+    on their old pages the night after). The row's only readers, the Trade
+    Machine and /Rosters, join this file on (team, player) against a roster
+    BUILT FROM master_roster, so a traded contract left on the old team is a
     chip that silently disappears. Kawhi Leonard sat on the Clippers here for
-    four months after his trade. Following the employer cannot make a card
-    wrong that was right; the report names every case so a stale roster row
-    still gets seen.
+    four months after his trade.
+
+    "Same contract" is the guard, and it is not optional. The pages also keep a
+    WAIVED player's old deal on the waiving team with no dead-money charge
+    when nothing was owed (Pat Connaughton on Charlotte, $3,815,861, "Waived
+    October 16, 2026"), so once he signs elsewhere a lone row off the employer's
+    team can be the OLD deal; moving it would put the deal he was cut from on
+    his new team's card. A traded contract arrives with its figure unchanged,
+    and a leftover does not match the new deal, so the row moves only when this
+    season's figure matches master_roster's salary (same_contract). Anything
+    else keeps the page's team, which is the old behaviour (no chip, never a
+    wrong one), and is tagged `unfollowed` for the report. Without `salaries`
+    nothing moves.
     """
     by_name: dict = {}
     for r in bref_rows:
@@ -287,7 +374,12 @@ def live_rows(bref_rows: list, charges: dict, roster: dict) -> tuple:
             continue
         row = kept[0]
         if emp and row["team"] != emp:
-            row = {**row, "team": emp, "bref_team": row["team"]}
+            sal = next((salaries[k] for k in utils.name_keys(n)
+                        if k in salaries), None) if salaries else None
+            if same_contract(row.get("_now"), sal):
+                row = {**row, "team": emp, "bref_team": row["team"]}
+            else:
+                row = {**row, "unfollowed": (emp, row.get("_now"), sal)}
         live[n] = row
     return live, dead, dup
 
@@ -545,7 +637,7 @@ def main(write: bool, from_dir: Path | None) -> int:
         bref_rows.extend(parse_page(t, html))
     print(f"parsed {len(bref_rows)} contract rows from {len(pages)} pages")
 
-    live, dead, dup = live_rows(bref_rows, charges, roster)
+    live, dead, dup = live_rows(bref_rows, charges, roster, employer_salaries())
     print(f"  live {len(live)}   dead money excluded {len(dead)}   ambiguous {len(dup)}")
     if dead:
         print("  EXCLUDED as dead money, a waiving team's annuity not a contract:")
@@ -556,15 +648,9 @@ def main(write: bool, from_dir: Path | None) -> int:
         print("  AMBIGUOUS, on two team pages with no employer to break the tie:")
         for n, teams in dup:
             print(f"     {n}  {'/'.join(teams)}")
-    moved = sorted((r for r in live.values() if r.get("bref_team")),
-                   key=lambda r: r["player"])
-    if moved:
-        print("  FOLLOWED master_roster, which employs him elsewhere (a trade "
-              "Basketball Reference has not posted, or a stale roster row):")
-        for r in moved:
-            print(f"     {r['player']:24s} page {r['bref_team']} -> {r['team']}")
-
     rows, rep = merge(live, existing, two_way)
+    for line in follow_report(live, rows):
+        print(line)
 
     # ---- sanity, before anything is written -------------------------------
     teams = {r["team"] for r in rows}
