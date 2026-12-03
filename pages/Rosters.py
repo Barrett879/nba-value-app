@@ -368,7 +368,7 @@ def _payload() -> str:
     gp_cur = {}
     try:
         import json as _j
-        _pg = _ROOT / "cache" / f"per_game_{_CUR.replace('-', '_')}_v49.json"
+        _pg = _ROOT / "cache" / f"per_game_{_CUR.replace('-', '_')}_v50.json"
         for _nm, _d in (_j.loads(_pg.read_text()).get("values") or {}).items():
             # KEYED BY THE DISPLAY NAME, because NameIndex normalises on add()
             # and on get(). The first version called normalize() here, which is

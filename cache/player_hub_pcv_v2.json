@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-01",
+"built_at": "2026-12-03",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -3881,6 +3881,30 @@
 "pcv_M": 6.1,
 "low_M": 1.2,
 "high_M": 11.1,
+"is_max": false,
+"max_pct": 0.25
+},
+"kevin porter jr.": {
+"player": "Kevin Porter Jr.",
+"pcv_M": 10.2,
+"low_M": 3.2,
+"high_M": 17.2,
+"is_max": false,
+"max_pct": 0.3
+},
+"maxime raynaud": {
+"player": "Maxime Raynaud",
+"pcv_M": 8.7,
+"low_M": 2.4,
+"high_M": 15.0,
+"is_max": false,
+"max_pct": 0.25
+},
+"nate bittle": {
+"player": "Nate Bittle",
+"pcv_M": 3.0,
+"low_M": 0.5,
+"high_M": 5.5,
 "is_max": false,
 "max_pct": 0.25
 }

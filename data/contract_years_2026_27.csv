@@ -296,6 +296,7 @@ MEM,Kris Murray,1,1,guaranteed,2026-27,2026:G,Kris Murray
 MEM,Olivier-Maxence Prosper,1,1,guaranteed,2026-27,2026:G,Olivier-Maxence Prosper
 MEM,Taj Gibson,1,0,non_guaranteed,2026-27,2026:N,Taj Gibson
 MEM,Taylor Hendricks,1,1,guaranteed,2026-27,2026:G,Taylor Hendricks
+MEM,Lawson Lovering,1,1,guaranteed,2026-27,2026:G,
 MIA,Nikola Jovic,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Nikola Jovic
 MIA,Andrew Wiggins,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Andrew Wiggins
 MIA,Bam Adebayo,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Bam Adebayo
@@ -534,6 +535,8 @@ UTA,Brice Sensabaugh,1,1,guaranteed,2026-27,2026:G,Brice Sensabaugh
 UTA,John Konchar,1,1,guaranteed,2026-27,2026:G,John Konchar
 UTA,Keyonte George,6,6,guaranteed,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:G,Keyonte George
 UTA,Trey Alexander,1,0,two_way,2026-27,2026:W,Trey Alexander
+UTA,Cam Thomas,2,0,team_option,2027-28,2026:N|2027:T,
+UTA,Tony Bradley,1,1,guaranteed,2026-27,2026:G,
 WAS,AJ Dybantsa,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,AJ Dybantsa
 WAS,Trae Young,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Trae Young
 WAS,Khris Middleton,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,Khris Middleton
