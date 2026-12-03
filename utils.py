@@ -6707,12 +6707,112 @@ def fetch_spotrac_salaries(season: str, cache_v: int = 1) -> dict:
     return out
 
 
+# ── Hand-verified contract rows, laid over Next $ ───────────────────────────
+# The per-season markers of data/contract_years_<season>.csv in the four-type
+# vocabulary Next $ speaks. ONE copy: scripts/build_next_contracts.py reads it
+# as its TYPE_OF, so a marker cannot mean one thing to the builder and another
+# to the request path. N is non-guaranteed money, M a MUTUAL option, and Q is
+# undocumented in the CSV's legend (checked against Spotrac: ordinary salaries,
+# McDaniels $28,006,898, Proctor $2,525,901). All three render as plain money,
+# because the TO and PO chips would assert a mechanism the contract does not have.
+CONTRACT_MARK_TYPE = {"G": "guaranteed", "N": "guaranteed", "M": "guaranteed",
+                      "Q": "guaranteed", "T": "team_option", "P": "player_option"}
+
+# Hand-verified contract rows that OUTRANK every scrape. A module global so a
+# test can point it at a planted file; every production caller reads this one.
+CONTRACT_OVERRIDES = Path(__file__).parent / "data" / "contract_years_overrides.csv"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _contract_override_types(mark: str, path: str) -> dict:
+    out: dict = {}
+    try:
+        with open(path, newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(l for l in fh if l.strip()
+                                       and not l.lstrip().startswith("#")))
+    except FileNotFoundError:
+        return out
+    for r in rows:
+        name = (r.get("player") or "").strip()
+        flags = dict(q.split(":", 1) for q in (r.get("seasons") or "").split("|")
+                     if ":" in q)
+        t = CONTRACT_MARK_TYPE.get((flags.get(mark) or "").strip())
+        if name and t:
+            out[name] = t
+    return out
+
+
+def contract_override_types(mark, path=None) -> dict:
+    """{player as data/contract_years_overrides.csv spells him: his type in the
+    season `mark` names ("2027" is 2027-28)}, for every hand-verified row that
+    states a flag for that season. A row with no flag for it (a team-only
+    correction, a deal that ends sooner) or a two-way W says nothing here.
+
+    WHY. That file OUTRANKS every scrape; its header says so and
+    scripts/build_contract_years.py applies it, so the Trade Machine's chip was
+    right. Next $ was not: its builder lets a source that carries an option type
+    beat the CSV (the CSV is a snapshot that cannot see an option decided after
+    it was compiled), and Basketball Reference DROPS option marks, right money
+    with no PO/TO class on the cell. On 2026-12-03 four hand-verified 2027-28
+    options read on Rankings as plain guaranteed money while the Trade Machine
+    showed the option: Al Horford PO, Collin Sexton PO, Mo Bamba TO, Zach
+    Collins TO.
+    """
+    return _contract_override_types(str(mark), str(path or CONTRACT_OVERRIDES))
+
+
+def apply_contract_override_types(contracts: dict, mark, path=None) -> dict:
+    """`contracts` (the Next $ dict) with every hand-verified type laid over it.
+
+    THE ONE PLACE THIS RULE LIVES. scripts/build_next_contracts.py applies it
+    when it builds, so the committed artifact is right; fetch_next_year_contracts
+    applies it on every read, so a row added today is served on the next deploy
+    rather than after the nightly has minted a new DATA_REV file (Render seeds a
+    cache file once per filename, so re-committing the same revision never
+    reaches the live site); scripts/check_contract_years.py compares what this
+    returns, which is what production serves.
+
+    Only a PRICED record moves (salary > 0, not an `rfa` cap hold): an override
+    names the option on money that exists and has no figure of its own to
+    invent one. Keys are matched with NameIndex against the override's spelling,
+    the same matching build_contract_years uses for the same file, so a
+    board-spelling alias ("bobby portis" and "bobby portis jr.") moves with its
+    record. The input is never mutated, because the request path hands out a
+    cached object; the SAME dict comes back when nothing changes.
+    """
+    ov = contract_override_types(mark, path)
+    if not ov or not contracts:
+        return contracts
+    idx = NameIndex(ov)
+    out = None
+    for k, rec in contracts.items():
+        t = idx.get(k)
+        if (t is None or not isinstance(rec, dict)
+                or rec.get("type") in ("rfa", t)
+                or not (rec.get("salary") or 0) > 0):
+            continue
+        if out is None:
+            out = dict(contracts)
+        out[k] = {**rec, "type": t}
+    return contracts if out is None else out
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_next_year_contracts(espn_year: int, cache_v: int = 7) -> dict:
     """
     Returns {normalized_name: {"salary": float, "type": str}} for next season.
     type is one of: "guaranteed", "team_option", "player_option", "rfa".
+
+    Every reader of Next $ comes through here (Rankings, Free Agent Class, the
+    hub panel, classify_fa_status), so this is where the hand-verified rows of
+    data/contract_years_overrides.csv are laid over the artifact.
     """
+    return apply_contract_override_types(
+        _load_next_year_contracts(espn_year, cache_v), espn_year)
+
+
+def _load_next_year_contracts(espn_year: int, cache_v: int = 7) -> dict:
+    """The artifact as committed, or as last re-derived, before overrides."""
     # _rev_path, not _dc_path. Render's /data seeds a cache file only when its
     # FILENAME is missing, so this artifact -- which scripts/build_next_contracts.py
     # now rebuilds every night as step 3b of the nightly -- would have been

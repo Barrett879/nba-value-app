@@ -92,16 +92,12 @@ SLUG = {
     "TOR": "toronto-raptors", "UTA": "utah-jazz", "WAS": "washington-wizards",
 }
 
-# The CSV's per-season markers. N is non-guaranteed: real money on the books that
-# is not locked in, and the four-type vocabulary fmt_next_contract speaks has no
-# word for it, so it renders as plain money. M is a MUTUAL option, which neither
-# the TO nor the PO chip describes honestly, so it also renders plain rather than
-# asserting a mechanism that is not the one in the contract. Q is undocumented in
-# the CSV's own legend; checked against Spotrac directly rather than guessed, and
-# all three carry ordinary salaries (McDaniels $28,006,898, Proctor $2,525,901),
-# so it is plain money too.
-TYPE_OF = {"G": "guaranteed", "N": "guaranteed", "M": "guaranteed",
-           "Q": "guaranteed", "T": "team_option", "P": "player_option"}
+# The CSV's per-season markers in the four-type vocabulary fmt_next_contract
+# speaks. ONE copy, utils.CONTRACT_MARK_TYPE, which the request path also uses
+# to read data/contract_years_overrides.csv, so a marker cannot mean one thing
+# here and another there. N (non-guaranteed), M (mutual option) and Q render as
+# plain money; the reasons are written beside it.
+TYPE_OF = utils.CONTRACT_MARK_TYPE
 SKIP_MARK = {"W"}                # two-way: no next-season salary to quote
 
 # Spotrac glues the cap percentage straight onto the money with no separator:
@@ -883,6 +879,27 @@ def main(write: bool) -> int:
             print(f"\n  note: {len(prev_rfa)} RFA holds in the previous artifact, "
                   f"none carried (all now have a figure or left the league)")
 
+    # ---- a hand-verified type outranks every scrape ------------------------
+    # data/contract_years_overrides.csv says so in its header and
+    # build_contract_years honours it, so the Trade Machine chip was right. The
+    # precedence above lets the SOURCE's type beat the CSV, which is correct for
+    # a snapshot -- but Basketball Reference DROPS option marks, and on
+    # 2026-12-03 four hand-verified 2027-28 options (Horford PO, Sexton PO,
+    # Bamba TO, Collins TO) published here as plain guaranteed money, reported
+    # every night under "the source overrode the CSV snapshot" and read by
+    # nobody. The same function runs on every read
+    # (utils.fetch_next_year_contracts), so a row added tomorrow is served
+    # before this file is rebuilt; applying it here as well keeps the artifact
+    # itself honest for anything that loads it raw. Before the alias pass, so
+    # an alias inherits the corrected record.
+    _before = {k: v.get("type") for k, v in contracts.items()}
+    contracts = utils.apply_contract_override_types(contracts, MARK)
+    ov_won = sorted(((by_name.get(k) or (None, k))[1],
+                     f"{_before.get(k)} -> {v.get('type')}")
+                    for k, v in contracts.items() if _before.get(k) != v.get("type"))
+    _won = {normalize(str(p)) for p, _ in ov_won}
+    type_conflict = [c for c in type_conflict if normalize(str(c[1])) not in _won]
+
     # ---- key the artifact by the spellings the READER will use -------------
     # utils.fmt_next_contract looks this dict up with a bare
     # normalize(board_name). The artifact is keyed by Spotrac's and the CSV's
@@ -952,7 +969,9 @@ def main(write: bool) -> int:
                         ("found but no parsable money", no_money),
                         ("THE TWO SOURCES DISAGREE", disagree),
                         ("OPTION TYPE: the source overrode the CSV snapshot",
-                         type_conflict)):
+                         type_conflict),
+                        ("HAND-VERIFIED OVERRIDE (data/contract_years_overrides.csv) "
+                         "outranked the source", ov_won)):
         if rows:
             print(f"\n  {label}: {len(rows)}")
             for r in rows[:12]:
@@ -1071,6 +1090,7 @@ def main(write: bool) -> int:
             # uishable from a contract that actually changed.
             "source": source,
             "rfa_carried": len(carried_rfa),
+            "overridden": len(ov_won),
         }
         stamp_path.write_text(json.dumps(stamp, indent=1, sort_keys=True) + "\n",
                               encoding="utf-8")

@@ -11,6 +11,15 @@
 # which is the correct post-decline state. So a scrape being SHORTER is not by
 # itself evidence of anything; each case is settled by hand or left alone.
 #
+# NEXT $ TOO (2026-12-03). A row's flag for NEXT season also decides the type
+# the Rankings Next $ column shows ("$8.7M TO", "$7.2M PO", or plain money),
+# through utils.apply_contract_override_types: scripts/build_next_contracts.py
+# applies it when building and utils.fetch_next_year_contracts on every read,
+# so a row added here is served on the next deploy. Until then Basketball
+# Reference's unmarked cell beat these rows on that column: Horford, Sexton,
+# Bamba and Collins read as guaranteed money there while the Trade Machine
+# showed the option.
+#
 # Columns match data/contract_years_<season>.csv, plus `source`.
 team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,source
 HOU,Isaiah Crawford,4,0,team_option,2029-30,2026:N|2027:N|2028:N|2029:T,hoopsrumors.com 2026-10-18 roster check: his salary is non-guaranteed and he signed a four-year contract with Houston this offseason. basketball-reference /contracts/HOU.html shows only 2026-27 and 2027-28, truncating the non-guaranteed tail. Adjudicated 2026-11-30 against two further contract trackers carrying identical season figures.
