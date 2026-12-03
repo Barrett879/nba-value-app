@@ -320,29 +320,72 @@ def test_a_traded_player_follows_his_employer_before_the_source_posts_it(bcy, no
     assert "OVERRIDE PINS" not in lines and "NOT FOLLOWED" not in lines, lines
 
 
+def _notes(entries, commented=True):
+    """The payroll-notes table as the real pages ship it: INSIDE an HTML
+    comment, one row per player, his newest event first."""
+    rows = "".join(
+        f'<tr><th scope="row" class="left " data-stat="player"><a href="#">{n}</a></th>'
+        f'<td class="left " data-stat="notes"><ul class="bullets">'
+        + "".join(f"<li>{e}</li>" for e in events) + "</ul></td></tr>"
+        for n, events in entries)
+    table = f'<div><table id="payroll-notes"><tbody>{rows}</tbody></table></div>'
+    return f"<!--\n{table}\n-->" if commented else table
+
+
+def test_the_page_says_who_it_no_longer_employs(bcy):
+    """leftover_notes reads the commented table, newest event first."""
+    html = _page([("Pat Connaughton", [("em", "$3,815,861")])], start=bcy.START) + _notes([
+        ("Pat Connaughton", ["Waived October 16, 2026.", "Team option exercised June 29, 2026."]),
+        ("Keshon Gilbert", ["Ended November 16, 2026.", "Signed two-way contract July 22, 2026."]),
+        ("Klay Thompson", ["Waived and agreed to buyout August 21, 2026."]),
+        ("Luguentz Dort", ["Traded from OKC to ATL July 19, 2026."]),
+        ("Day'Ron Sharpe", ["2027-28 is a team option."]),
+    ])
+    gone = bcy.leftover_notes(bcy.BeautifulSoup(html, "html.parser"))
+    assert set(gone) == {"pat connaughton", "keshon gilbert", "klay thompson"}, gone
+    assert gone["pat connaughton"].startswith("Waived October 16")
+    # the same table shipped as plain markup is read too: the guard cannot
+    # switch itself off the day the site drops the comment
+    plain = bcy.leftover_notes(bcy.BeautifulSoup(
+        _notes([("Pat Connaughton", ["Waived October 16, 2026."])], commented=False),
+        "html.parser"))
+    assert "pat connaughton" in plain
+    # and parse_page carries it onto the row it describes
+    row = bcy.parse_page("CHO", html)[0]
+    assert row["_gone"] == "Waived October 16, 2026.", row
+
+
 def test_a_waived_players_old_deal_never_follows_him(bcy, no_overrides):
-    """The case the pre-push review found. The pages keep a WAIVED player's old
-    deal on the waiving team with no dead-money charge when nothing was owed:
-    Pat Connaughton sat on Charlotte's page at $3,815,861, "Waived October 16,
-    2026", with no row in data/dead_money_2026_27.csv because the deal was
-    non-guaranteed. Once he signs elsewhere, a lone row off his employer's team
-    is the deal he was CUT from. Moving it would put that deal's shape on his
-    new team's card, where the old code showed nothing at all."""
+    """The case both pre-push reviews pressed on. The pages keep a WAIVED
+    player's old deal on the waiving team with no dead-money charge when
+    nothing was owed: Pat Connaughton sat on Charlotte's page at $3,815,861,
+    "Waived October 16, 2026", with no row in data/dead_money_2026_27.csv
+    because the deal was non-guaranteed. Once he signs elsewhere, a lone row
+    off his employer's team is the deal he was CUT from.
+
+    Money cannot catch this for a minimum player: a new multi-year veteran
+    minimum is booked at $3.88M, inside any tolerance of $3,815,861. The page's
+    own note is what says so."""
     y0 = bcy.START
     roster = _emp(bcy, Pat_Connaughton="MIA")
-    salaries = _sal(bcy, Pat_Connaughton=2_300_000)          # his new deal
-    rows = bcy.parse_page("CHO", _page([("Pat Connaughton", [("em", "$3,815,861")])],
-                                       start=y0))
-    live, dead, dup = bcy.live_rows(rows, {}, roster, salaries)
-    r = live["pat connaughton"]
-    assert r["team"] == "CHA", f"an old deal was moved onto the new team's card: {r}"
-    assert "bref_team" not in r
-    assert r["unfollowed"][0] == "MIA", r
+    page = _page([("Pat Connaughton", [("em", "$3,815,861")])], start=y0)
+    noted = page + _notes([("Pat Connaughton", ["Waived October 16, 2026."])])
+    for new_deal in (3_880_000, 2_300_000):     # a vet minimum either way
+        live, dead, dup = bcy.live_rows(bcy.parse_page("CHO", noted), {}, roster,
+                                        _sal(bcy, Pat_Connaughton=new_deal))
+        r = live["pat connaughton"]
+        assert r["team"] == "CHA", f"an old deal was moved onto the new team's card: {r}"
+        assert "bref_team" not in r
+        assert r["unfollowed"]["emp"] == "MIA" and r["unfollowed"]["gone"], r
     out, _ = bcy.merge(live, [], {})
     lines = "\n".join(bcy.follow_report(live, out))
-    assert "NOT FOLLOWED" in lines and "Pat Connaughton" in lines, lines
-    # and a TRADED contract whose money moved (a trade bonus booked before the
-    # page shows it) is held back too: no chip is better than a wrong one
+    assert "NOT FOLLOWED" in lines and "Waived October 16" in lines, lines
+    # with no note the money guard still refuses a figure that is clearly not his
+    live, _, _ = bcy.live_rows(bcy.parse_page("CHO", page), {}, roster,
+                               _sal(bcy, Pat_Connaughton=1_200_000))
+    assert live["pat connaughton"]["team"] == "CHA", live["pat connaughton"]
+    # and a TRADED contract whose money moved far (a trade bonus booked before
+    # the page shows it) is held back too: no chip is better than a wrong one
     live2, _, _ = bcy.live_rows(
         bcy.parse_page("NOP", _page([("Dejounte Murray", [("", "$32,785,071")])],
                                     start=y0)),
@@ -350,13 +393,31 @@ def test_a_waived_players_old_deal_never_follows_him(bcy, no_overrides):
     assert live2["dejounte murray"]["team"] == "NOP", live2["dejounte murray"]
 
 
+def test_a_trade_follows_even_when_master_roster_books_incentives(bcy, no_overrides):
+    """The second review's other direction: master_roster's cap hit can include
+    likely incentives the page leaves out (Keldon Johnson $17,500,000 on the
+    page against 18.00 booked). A 2% guard refused that trade and left the new
+    team's card without a chip."""
+    live, _, _ = bcy.live_rows(
+        bcy.parse_page("SAS", _page([("Keldon Johnson", [("", "$17,500,000")])],
+                                    start=bcy.START)),
+        {}, _emp(bcy, Keldon_Johnson="BOS"), _sal(bcy, Keldon_Johnson=18_000_000))
+    assert live["keldon johnson"]["team"] == "BOS", live["keldon johnson"]
+    assert live["keldon johnson"]["bref_team"] == "SAS"
+
+
 def test_same_contract_allows_cap_hit_noise_and_nothing_more(bcy):
     assert bcy.same_contract(32_785_071, 32_790_000)          # Murray
     assert bcy.same_contract(36_251_166, 36_250_000)          # Green
-    assert bcy.same_contract(6_440_000, 6_560_000)            # likely incentives
+    assert bcy.same_contract(17_500_000, 18_000_000)          # incentives booked
+    assert bcy.same_contract(19_992_727, 20_990_000)          # Dillon Brooks, $1M likely
     assert not bcy.same_contract(3_815_861, 2_300_000)        # a leftover vs a new min
+    assert not bcy.same_contract(32_785_071, 37_700_000)      # a far-off figure
     assert not bcy.same_contract(None, 2_300_000)
     assert not bcy.same_contract(2_300_000, None)
+    # the documented limit: money CANNOT tell two minimums apart, which is why
+    # the page's waived note is the first guard
+    assert bcy.same_contract(3_815_861, 3_880_000)
 
 
 def test_an_override_that_pins_an_old_team_is_reported_not_called_a_move(
@@ -542,6 +603,19 @@ def test_the_check_is_wired_into_the_nightly():
         "whose repair step never runs")
     assert src.index("build_contract_years.py") < src.index('"scripts/check_contract_years.py"') \
         or "DATA_CHECKS" in src
+
+
+def test_contract_years_are_rebuilt_before_next_contracts():
+    """check_contract_years compares the OPTION TYPE of the two artifacts, and
+    build_next_contracts takes a type from contract_years whenever its source
+    carries none. Rebuilt in the other order, Next $ read last night's file and
+    a $10M+ option change landing between the two steps failed the check and
+    rolled the whole night back over a timing gap (second pre-push review,
+    2026-12-03). Nothing in build_contract_years reads the Next $ artifact."""
+    src = (ROOT / "scripts" / "nightly.py").read_text()
+    cy = src.index('sh(["scripts/build_contract_years.py", "--write"]')
+    nc = src.index('sh(["scripts/build_next_contracts.py", "--write"]')
+    assert cy < nc, "the nightly rebuilds Next $ before the contract file it reads"
 
 
 def test_the_check_is_wired_into_the_refresh_pipeline():

@@ -85,7 +85,9 @@ def feed():
     p = utils._rev_path(FEED_NAME)
     if not p.exists():
         pytest.skip("next-year feed cache absent")
-    return pickle.loads(p.read_bytes())
+    # ...and through the hand-verified overrides, which production lays over
+    # the artifact on every read (utils.fetch_next_year_contracts, 2026-12-03).
+    return utils.apply_contract_override_types(pickle.loads(p.read_bytes()), BOARD_YEAR)
 
 
 @pytest.fixture(scope="module")
@@ -316,7 +318,8 @@ def test_the_feed_fixture_reads_what_production_reads(feed):
     served = utils._rev_path(FEED_NAME)
     if not served.exists():
         pytest.skip("next-year feed cache absent")
-    want = pickle.loads(served.read_bytes())
+    want = utils.apply_contract_override_types(pickle.loads(served.read_bytes()),
+                                               BOARD_YEAR)
     assert feed == want, (
         f"the feed fixture does not hold what production serves. It has "
         f"{len(feed)} entries; {served.name} has {len(want)}. A fixture reading "

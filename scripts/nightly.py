@@ -15,6 +15,8 @@ shipping. The steps, in the order they depend on each other:
                  that have to move with them
   3b PBPSTATS    refresh the live season's player totals, which is where the
                  blend's charge counts come from (non-fatal if the feed is down)
+  3d CONTRACTS   rebuild data/contract_years from the team pages (non-fatal);
+                 runs BEFORE 3c so Next $ reads tonight's file, not last night's
   3c NEXT $      rebuild next season's contracts from Spotrac (non-fatal).
                  BEFORE the checks, not after: step 4 fails when that artifact
                  goes stale, so a builder downstream of it could never heal it
@@ -358,6 +360,40 @@ def main() -> int:
             print(f"  WARNING: pbpstats player totals raised "
                   f"{type(e).__name__}: {e}; continuing on the existing file")
 
+    # ---- 3d CONTRACT YEARS ---------------------------------------------
+    # data/contract_years_<season>.csv is what the Trade Machine and /Rosters
+    # read for every contract-length chip. It was built from Spotrac, Spotrac
+    # began answering 403 on 2026-11-18, and NOTHING ELSE REBUILT IT: by
+    # 2026-11-30 it disagreed with the nightly next_contracts artifact about 17
+    # players, so the site showed Stephen Curry on an expiring deal while
+    # Rankings showed him $55.7M for 2027-28, and still had Kawhi Leonard on the
+    # Clippers four months after the trade. The rebuild lives here, upstream of
+    # the check in DATA_CHECKS that compares the two, for the same reason 3c
+    # sits upstream of check_next_contracts: a check whose repair step runs
+    # after it can only ever report, never heal.
+    #
+    #
+    # IT RUNS BEFORE 3c (moved 2026-12-03). check_contract_years compares the
+    # OPTION TYPE of the two contract artifacts now, and 3c takes a type from
+    # this file whenever its source carries none (every Spotrac build). Run
+    # after 3c, Next $ read LAST night's file and this step then rewrote it
+    # from tonight's pages, so a $10M+ option change landing between the two
+    # would fail the check and roll the whole night back over a timing gap.
+    # Nothing here reads the next_contracts artifact, so the order is free.
+    #
+    # NON-FATAL. It is a 30-page scrape of a site that can rate-limit, and the
+    # committed file is stale-but-present rather than absent if it fails. The
+    # check downstream is what decides whether tonight ships.
+    try:
+        if sh(["scripts/build_contract_years.py", "--write"],
+              "contract years", check=False):
+            print("  contract years rebuilt")
+        else:
+            print("  WARNING: contract years did not rebuild; the committed "
+                  "file stands. check_contract_years decides from here.")
+    except Exception as e:
+        print(f"  WARNING: build_contract_years raised {type(e).__name__}: {e}")
+
     # ---- 3c NEXT CONTRACTS ----------------------------------------------
     # cache/next_contracts_<espn_year>_v7_<DATA_REV>.pkl is the Next $ column.
     # Its LIVE derivation cannot work during a season: it calls
@@ -463,31 +499,6 @@ def main() -> int:
                   f"previous revision with a stamp to carry forward. "
                   f"check_next_contracts will refuse the commit.")
     print(f"  (expecting {nc_paths[0].name})")
-
-    # ---- 3d CONTRACT YEARS ---------------------------------------------
-    # data/contract_years_<season>.csv is what the Trade Machine and /Rosters
-    # read for every contract-length chip. It was built from Spotrac, Spotrac
-    # began answering 403 on 2026-11-18, and NOTHING ELSE REBUILT IT: by
-    # 2026-11-30 it disagreed with the nightly next_contracts artifact about 17
-    # players, so the site showed Stephen Curry on an expiring deal while
-    # Rankings showed him $55.7M for 2027-28, and still had Kawhi Leonard on the
-    # Clippers four months after the trade. The rebuild lives here, upstream of
-    # the check in DATA_CHECKS that compares the two, for the same reason 3c
-    # sits upstream of check_next_contracts: a check whose repair step runs
-    # after it can only ever report, never heal.
-    #
-    # NON-FATAL. It is a 30-page scrape of a site that can rate-limit, and the
-    # committed file is stale-but-present rather than absent if it fails. The
-    # check downstream is what decides whether tonight ships.
-    try:
-        if sh(["scripts/build_contract_years.py", "--write"],
-              "contract years", check=False):
-            print("  contract years rebuilt")
-        else:
-            print("  WARNING: contract years did not rebuild; the committed "
-                  "file stands. check_contract_years decides from here.")
-    except Exception as e:
-        print(f"  WARNING: build_contract_years raised {type(e).__name__}: {e}")
 
     # ---- 4 BUILD -------------------------------------------------------
     try:

@@ -6732,6 +6732,16 @@ def _contract_override_types(mark: str, path: str) -> dict:
                                        and not l.lstrip().startswith("#")))
     except FileNotFoundError:
         return out
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        # A hand-edited file on the REQUEST PATH: Rankings, Free Agent Class and
+        # the homepage all read Next $ through here, at module level. One
+        # non-UTF-8 byte (an Excel round-trip of the quoted `source` text) must
+        # cost the override types, never the page. check_contract_years still
+        # reports any type this leaves wrong.
+        logger.warning("contract_years_overrides unreadable (%s: %s); "
+                       "serving Next $ without its hand-verified types",
+                       type(e).__name__, e)
+        return out
     for r in rows:
         name = (r.get("player") or "").strip()
         flags = dict(q.split(":", 1) for q in (r.get("seasons") or "").split("|")
@@ -6780,6 +6790,12 @@ def apply_contract_override_types(contracts: dict, mark, path=None) -> dict:
     record. The input is never mutated, because the request path hands out a
     cached object; the SAME dict comes back when nothing changes.
     """
+    # The CURRENT artifact only. An override row describes the deal a player is
+    # on NOW, so laid over last season's artifact it pairs this deal's flag with
+    # the old deal's figure: Al Horford's 2025-26 view held his old $5,969,250
+    # player option, and the new deal's "2026:G" turned it into plain money.
+    if str(mark) != str(season_to_espn_year(SEASONS[0])):
+        return contracts
     ov = contract_override_types(mark, path)
     if not ov or not contracts:
         return contracts

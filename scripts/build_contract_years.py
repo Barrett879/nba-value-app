@@ -64,7 +64,7 @@ logging.disable(logging.WARNING)
 import requests                                              # noqa: E402
 import utils                                                 # noqa: E402
 from utils import NameIndex, normalize, _BREF_UA, _html_text  # noqa: E402
-from bs4 import BeautifulSoup                                # noqa: E402
+from bs4 import BeautifulSoup, Comment                       # noqa: E402
 import build_next_contracts as bnc                           # noqa: E402
 logging.disable(logging.NOTSET)
 
@@ -142,6 +142,40 @@ def fetch_pages(from_dir: Path | None = None) -> dict:
     return out
 
 
+LEFTOVER_EVENTS = ("Waived", "Ended")
+
+
+def leftover_notes(soup) -> dict:
+    """{normalized name: latest event} for every player this page says it no
+    longer employs: his newest payroll note reads "Waived ..." (a release or a
+    buyout) or "Ended ..." (a two-way that ran out).
+
+    The notes table (id="payroll-notes") is shipped INSIDE AN HTML COMMENT, so
+    BeautifulSoup sees none of it as markup; every one of the 30 pages carried
+    it on 2026-11-30. Each player's notes list his events newest first, so the
+    FIRST bullet is where he stands: Pat Connaughton's reads "Waived October
+    16, 2026." while his old $3,815,861 deal still sits in Charlotte's table.
+    """
+    out: dict = {}
+    # Commented copies first, then any live table: if the site ever ships the
+    # table as plain markup this guard must not quietly switch itself off.
+    tables = [BeautifulSoup(str(c), "html.parser")
+              for c in soup.find_all(string=lambda t: isinstance(t, Comment))
+              if "payroll-notes" in c]
+    tables += soup.find_all("table", attrs={"id": "payroll-notes"})
+    for tbl in tables:
+        for tr in tbl.find_all("tr"):
+            th = tr.find("th")
+            td = tr.find("td", attrs={"data-stat": "notes"})
+            li = td.find("li") if td is not None else None
+            if th is None or li is None:
+                continue
+            event = li.get_text(" ", strip=True)
+            if event.startswith(LEFTOVER_EVENTS):
+                out[normalize(th.get_text(strip=True))] = event
+    return out
+
+
 def parse_page(team_bref: str, html: str) -> list:
     """Contract rows from one team page, in this file's schema.
 
@@ -160,6 +194,7 @@ def parse_page(team_bref: str, html: str) -> list:
     if not ymap:
         return []
     team = utils.resolve_team_code(team_bref, bnc.SLUG)
+    gone = leftover_notes(soup)
     rows, both = [], 0
     for tr in soup.find_all("tr"):
         th = tr.find("th", attrs={"data-stat": "player"})
@@ -224,6 +259,7 @@ def parse_page(team_bref: str, html: str) -> list:
             "seasons": "|".join(f"{y}:{m}" for y, m in seasons),
             "spotrac_player": "",
             "_now": now,
+            "_gone": gone.get(normalize(name)),
         })
     if both:
         print(f"  note: {team} had {both} cell(s) both optioned and "
@@ -269,13 +305,17 @@ def employer_salaries() -> dict:
 
 
 def same_contract(page_now, roster_sal) -> bool:
-    """Is this season's figure on the page the deal master_roster records? A
-    trade moves a contract unchanged, so its money matches to within cap-hit
-    noise (likely incentives, a prorated trade bonus): Murray's page reads
-    $32,785,071 against 32.79, Green's $36,251,166 against 36.25."""
+    """Is this season's figure on the page the deal master_roster records? The
+    SECOND guard: leftover_notes is the first. A trade moves a contract
+    unchanged, so its money matches to within cap-hit noise: Murray's page reads
+    $32,785,071 against 32.79 and Green's $36,251,166 against 36.25, but
+    master_roster books likely incentives in the cap hit, which put 17 standard
+    deals 2.8% to 6.5% off the page on 2026-12-03 (Keldon Johnson $17.5M against
+    18.00, Dillon Brooks $19.99M against 20.99), hence 10%. Money alone cannot
+    tell one minimum deal from another, which is why it is not the first guard."""
     if page_now is None or roster_sal is None:
         return False
-    return abs(page_now - roster_sal) <= max(250_000, 0.02 * roster_sal)
+    return abs(page_now - roster_sal) <= max(250_000, 0.10 * roster_sal)
 
 
 def follow_report(live: dict, rows: list) -> list:
@@ -308,14 +348,15 @@ def follow_report(live: dict, rows: list) -> list:
     kept = sorted((r for r in live.values() if r.get("unfollowed")),
                   key=lambda r: r["player"])
     if kept:
-        out.append("  NOT FOLLOWED, a different deal from the one master_roster "
-                   "records (a waived player's old contract, or a new one the "
-                   "page has not posted); the page's team stands:")
+        out.append("  NOT FOLLOWED, the page's row is not the deal master_roster "
+                   "records, so it was not moved to his employer:")
         for r in kept:
-            emp, now, sal = r["unfollowed"]
+            u = r["unfollowed"]
             fmt = lambda v: f"${v / 1e6:.2f}M" if v is not None else "none"
-            out.append(f"     {r['player']:24s} page {r['team']} {fmt(now)}, "
-                       f"master_roster {emp} {fmt(sal)}")
+            why = (f"the page says {u['gone']!r}" if u.get("gone")
+                   else f"page {fmt(u['now'])} against master_roster {fmt(u['sal'])}")
+            out.append(f"     {r['player']:24s} written {final.get(r['player'])}, "
+                       f"employed at {u['emp']}: {why}")
     return out
 
 
@@ -343,12 +384,15 @@ def live_rows(bref_rows: list, charges: dict, roster: dict,
     when nothing was owed (Pat Connaughton on Charlotte, $3,815,861, "Waived
     October 16, 2026"), so once he signs elsewhere a lone row off the employer's
     team can be the OLD deal; moving it would put the deal he was cut from on
-    his new team's card. A traded contract arrives with its figure unchanged,
-    and a leftover does not match the new deal, so the row moves only when this
-    season's figure matches master_roster's salary (same_contract). Anything
-    else keeps the page's team, which is the old behaviour (no chip, never a
-    wrong one), and is tagged `unfollowed` for the report. Without `salaries`
-    nothing moves.
+    his new team's card. Two guards, in order:
+      1. the page's own notes (leftover_notes): a row whose newest event is
+         "Waived" or "Ended" never moves. Money cannot make this call for a
+         minimum player, because the minimums sit within a few percent of each
+         other (a $3.82M leftover against a $3.88M new veteran minimum).
+      2. same_contract: this season's figure must match master_roster's.
+    Anything that fails either keeps the page's team, which is the old behaviour
+    (no chip, never a wrong one), and is tagged `unfollowed` for the report.
+    Without `salaries` nothing moves.
     """
     by_name: dict = {}
     for r in bref_rows:
@@ -376,10 +420,11 @@ def live_rows(bref_rows: list, charges: dict, roster: dict,
         if emp and row["team"] != emp:
             sal = next((salaries[k] for k in utils.name_keys(n)
                         if k in salaries), None) if salaries else None
-            if same_contract(row.get("_now"), sal):
+            if not row.get("_gone") and same_contract(row.get("_now"), sal):
                 row = {**row, "team": emp, "bref_team": row["team"]}
             else:
-                row = {**row, "unfollowed": (emp, row.get("_now"), sal)}
+                row = {**row, "unfollowed": {"emp": emp, "now": row.get("_now"),
+                                             "sal": sal, "gone": row.get("_gone")}}
         live[n] = row
     return live, dead, dup
 

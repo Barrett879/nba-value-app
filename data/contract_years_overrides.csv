@@ -15,10 +15,15 @@
 # the Rankings Next $ column shows ("$8.7M TO", "$7.2M PO", or plain money),
 # through utils.apply_contract_override_types: scripts/build_next_contracts.py
 # applies it when building and utils.fetch_next_year_contracts on every read,
-# so a row added here is served on the next deploy. Until then Basketball
+# so a row added here reaches Next $ on the next deploy. Until then Basketball
 # Reference's unmarked cell beat these rows on that column: Horford, Sexton,
 # Bamba and Collins read as guaranteed money there while the Trade Machine
 # showed the option.
+# A NEW ROW DOES NOT REACH THE TRADE MACHINE CHIP OR THE FA BOARD BY ITSELF:
+# they read data/contract_years_<season>.csv, which takes a row from here only
+# when scripts/build_contract_years.py --write runs (the nightly's step 3d).
+# Byte-edit that file in the same push (its data lines are CRLF), or Next $ and
+# the chip disagree until the next nightly.
 #
 # Columns match data/contract_years_<season>.csv, plus `source`.
 team,player,years_left,guaranteed_years,last_year_type,end_season,seasons,source
