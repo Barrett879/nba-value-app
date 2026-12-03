@@ -233,6 +233,64 @@ for label, kw, legal_expected in [
     assert vec["legal"] is legal_expected, (label, vec)
     vectors.append(vec)
 
+# Sender side (2026-12-02, Barrett: "fix the sender side too"). Coverage is a
+# COUNT of covering firsts per year: sending one of two 2029 firsts keeps 2029,
+# and sending a pick that never covered (protected, a claim) changes nothing.
+# MEM has no 2028 first in all three, so emptying 2029 would break the rule.
+GAP28 = [2027, 2029, 2030, 2031, 2032, 2033]
+for label, counts, kw, legal_expected in [
+        ("sender keeps a year it still holds another first in",
+         {2029: 2}, {}, True),
+        ("sending a pick that never covered changes nothing",
+         {}, dict(protection="protected 1-16"), True),
+        ("sending the last covering first still counts",
+         {}, {}, False)]:
+    a = team("MEM", 160.0, firsts=list(GAP28),
+             future_first_counts={y: counts.get(y, 1) for y in GAP28})
+    b = team("CHA", 130.0, firsts=list(ALL7))
+    a.out_picks = [TradePick(2029, 1, **kw)]
+    b.in_picks = list(a.out_picks)
+    vec = V(f"stepien sender side: {label}", a, b)
+    assert vec["legal"] is legal_expected, (label, vec)
+    vectors.append(vec)
+
+# Swaps and seconds never change coverage, in either direction. Until the
+# 2026-12-02 review no vector carried a swap or second-round leg, so dropping
+# `round == 1` or `not swap` from either count loop of the JS port passed every
+# vector while disagreeing with this engine on up to 1,367 real-ledger trades.
+# Each case differs from a sender-side case above only by a leg that must
+# change nothing.
+for label, counts, out_legs, in_legs, legal_expected in [
+        ("an outgoing swap spends no first",
+         {2029: 2}, [TradePick(2029, 1), TradePick(2029, 1, swap=True)], [], True),
+        ("an outgoing second spends no first",
+         {2029: 2}, [TradePick(2029, 1), TradePick(2029, 2)], [], True),
+        ("an incoming swap does not fill an empty year",
+         {}, [TradePick(2029, 1)], [TradePick(2028, 1, swap=True)], False),
+        ("an incoming second does not fill an empty year",
+         {}, [TradePick(2029, 1)], [TradePick(2028, 2)], False)]:
+    a = team("MEM", 160.0, firsts=list(GAP28),
+             future_first_counts={y: counts.get(y, 1) for y in GAP28})
+    b = team("CHA", 130.0, firsts=list(ALL7))
+    a.out_picks, b.in_picks = out_legs, list(out_legs)
+    b.out_picks, a.in_picks = in_legs, list(in_legs)
+    vec = V(f"stepien swaps and seconds: {label}", a, b)
+    assert vec["legal"] is legal_expected, (label, vec)
+    vectors.append(vec)
+
+# The check runs only for a team sending a first OUTRIGHT. With no ownership
+# loaded it says so (STEPIEN_UNKNOWN, the control); a swap or a second alone
+# never asks.
+for label, legs, unknown_expected in [
+        ("a first sent outright needs ownership", [TradePick(2029, 1)], True),
+        ("a swap or second alone is not checked",
+         [TradePick(2029, 1, swap=True), TradePick(2029, 2)], False)]:
+    a, b = team("MEM", 160.0), team("CHA", 130.0, firsts=list(ALL7))
+    a.out_picks, b.in_picks = legs, list(legs)
+    vec = V(f"stepien gate: {label}", a, b)
+    assert ("STEPIEN_UNKNOWN" in vec["note_codes"]) is unknown_expected, (label, vec)
+    vectors.append(vec)
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "

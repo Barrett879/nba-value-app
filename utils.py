@@ -8980,10 +8980,18 @@ def pick_is_tradeable(pk: dict) -> bool:
 
 
 def pick_guarantee(pk: dict):
-    """Does this pick's controller end that draft holding a first? Tri-state.
+    """Does THIS pick reach whoever holds it as a first of its own, in every
+    branch? Tri-state.
 
     True / False when the ledger declares an answer, None when it does not and
     the caller should fall back to inferring from `protection`.
+
+    A question about the ROW, not the team (2026-12-02). The Stepien check
+    counts covering firsts per year (`covered_count`), so a yes adds one first
+    to its year. Never answer yes because the holder ends the draft with some
+    OTHER first: a protected pick that may not convey stays a no even when its
+    holder keeps its own first, or the count holds two firsts where one is
+    certain and a trade that can leave the team empty reads as legal.
 
     IT RETURNS A REAL TRI-STATE, NOT THE RAW COLUMN, because the raw column is
     a string and the browser is the second consumer: "0" is TRUTHY in

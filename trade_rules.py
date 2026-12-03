@@ -183,6 +183,12 @@ class TradeTeam:
     cash_in: float = 0.0
     cash_sent_ytd: float = 0.0       # against the annual limit (8.1)
     owned_future_firsts: list[int] = field(default_factory=list)  # draft years
+    # {year: how many covering firsts the team holds}. With only the set of
+    # years above, sending ANY first emptied its year, so a team that sends one
+    # of two 2029 firsts was told it had none, and so was a team sending a pick
+    # that never covered at all (a protected pick, a claim). Empty = unknown:
+    # each owned year counts once, the old behaviour for covering picks.
+    future_first_counts: dict[int, int] = field(default_factory=dict)
     hard_cap: float | None = None
     # PUBLISHED apron-basis team salary, where a source gives one. Read by
     # NOTHING but the apron-2 note TEXT below: it changes no verdict, no
@@ -626,13 +632,19 @@ def check_stepien(trade: Trade, cfg: CBAConfig):
                 f"Stepien rule was not checked for this trade."))
             continue
         before = set(t.owned_future_firsts)
-        covered = set(before)
+        counts = ({int(y): n for y, n in t.future_first_counts.items()}
+                  if t.future_first_counts else {y: 1 for y in before})
+        # Only a pick that COVERS its year changes coverage, in either
+        # direction: sending a protected pick or a claim never took a first
+        # away, and a team keeps a year while it still holds another covering
+        # first in it. A swap keeps the year covered (5.5).
         for p in t.out_picks:
-            if p.round == 1 and not p.swap:
-                covered.discard(p.year)          # swap = year stays covered (5.5)
+            if p.round == 1 and not p.swap and pick_covers_year(p):
+                counts[p.year] = counts.get(p.year, 0) - 1
         for p in t.in_picks:
             if p.round == 1 and not p.swap and pick_covers_year(p):
-                covered.add(p.year)              # might not convey: no cover (S9.15)
+                counts[p.year] = counts.get(p.year, 0) + 1   # might not convey: no cover (S9.15)
+        covered = {y for y, n in counts.items() if n > 0}
         # The rule bars trades that CREATE a consecutive-gap pair. A team whose
         # ledger already shows a conservative gap (protection structures the
         # league approved) is not violated by unrelated pick trades -- only a

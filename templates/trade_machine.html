@@ -633,8 +633,7 @@ function validateTrade(trade){
       note("STEPIEN_UNKNOWN",t.abbr,`${t.abbr}'s future first-round ownership is not loaded, so the Stepien rule was not checked for this trade.`);
       continue;
     }
-    const before=new Set(t.owned_future_firsts), covered=new Set(before);
-    for(const p of t.out_picks) if(p.round===1&&!p.swap) covered.delete(p.year);
+    const before=new Set(t.owned_future_firsts);
     // An ACQUIRED first covers its year unless it might not convey. This used
     // to be `!p.protection`, which disagreed with the server: the Python
     // baseline counts a swap the origin always survives (BOS 2028, LAC 2029,
@@ -642,7 +641,18 @@ function validateTrade(trade){
     // their holder with a first in every branch), so the same pick covered
     // while you held it and stopped covering the moment you acquired it.
     const guar=p=>p.guaranteed===true||(p.guaranteed!==false&&!p.protection);
-    for(const p of t.in_picks) if(p.round===1&&!p.swap&&guar(p)) covered.add(p.year);
+    // COUNTS, not a set of years (trade_rules.check_stepien, same rule): only
+    // a pick that covers its year changes coverage, in either direction. With
+    // a set, sending ANY first emptied its year, so a team sending one of two
+    // 2029 firsts, or a protected pick that never covered (Boston's LAC 2028),
+    // was told it broke the Stepien rule.
+    const counts=new Map();
+    if(t.future_first_counts&&Object.keys(t.future_first_counts).length)
+      for(const [y,n] of Object.entries(t.future_first_counts)) counts.set(Number(y),n);
+    else for(const y of before) counts.set(y,1);
+    for(const p of t.out_picks) if(p.round===1&&!p.swap&&guar(p)) counts.set(p.year,(counts.get(p.year)||0)-1);
+    for(const p of t.in_picks) if(p.round===1&&!p.swap&&guar(p)) counts.set(p.year,(counts.get(p.year)||0)+1);
+    const covered=new Set([...counts].filter(([,n])=>n>0).map(([y])=>y));
     const years=[]; for(let y=CFG.next_draft_year;y<=horizonLast;y++) years.push(y);
     const pairs=cov=>{const run=years.filter(y=>!cov.has(y));const s=new Set();
       for(let i=0;i+1<run.length;i++) if(run[i+1]===run[i]+1) s.add(run[i]+":"+run[i+1]); return s;};
@@ -854,6 +864,7 @@ function buildTrade(){
       out_players:[],in_players:[],out_picks:[],in_picks:[],
       cash_out:0,cash_in:0,cash_sent_ytd:0,
       owned_future_firsts:DATA.teams[a].covered.slice(),
+      future_first_counts:DATA.teams[a].covered_count||{},
       hard_cap:DATA.teams[a].hard_cap!=null?DATA.teams[a].hard_cap:null,
       apron_salary:(DATA.teams[a].apron_salary!=null?DATA.teams[a].apron_salary:null),
       tpes:(DATA.teams[a].tpes||[]).map(x=>({amount:x.amt,label:x.player,

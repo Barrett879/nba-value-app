@@ -76,8 +76,11 @@
 #                     clean, while PHX 2033 (clean, CHA's) was dropped for
 #                     MENTIONING the 2032 freeze. Prose may now describe a
 #                     freeze; only this column enforces one.
-# guaranteed_first    1/0 answer to "does the controller end that draft holding
-#                     a first?". Overrides the inference from `protection`,
+# guaranteed_first    1/0 answer to "does THIS pick reach its holder as a first
+#                     of its own, in every branch?". Per row, not per team:
+#                     the Stepien check counts covering firsts per year, so
+#                     never answer 1 because the team holds some other first
+#                     that year. Overrides the inference from `protection`,
 #                     which cannot tell a swap the origin always survives from
 #                     a conveyance it can lose outright.
 # card / kind / end / cpty (2026-12-02, made uniform at Barrett's request): `card` is

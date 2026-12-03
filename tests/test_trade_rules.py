@@ -174,6 +174,28 @@ b.in_picks = [TradePick(2027, 1)]
 b.out_picks = [TradePick(2028, 1, guaranteed=False)]
 a.in_picks = list(b.out_picks)
 assert "STEPIEN" in codes(validate(two_team(a, b), CFG))
+# SENDER side (2026-12-02): coverage is a COUNT of covering firsts per year.
+gap28 = [2027, 2029, 2030, 2031, 2032, 2033]              # no 2028 first
+def _mem(counts):
+    return team("MEM", 160.0, owned_future_firsts=list(gap28),
+                future_first_counts={y: counts.get(y, 1) for y in gap28})
+a, b = _mem({2029: 2}), team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2029, 1)]
+b.in_picks = list(a.out_picks)
+assert validate(two_team(a, b), CFG).legal          # still holds another 2029 first
+a, b = _mem({}), team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2029, 1, protection="protected 1-16")]
+b.in_picks = list(a.out_picks)
+assert validate(two_team(a, b), CFG).legal          # that pick never covered 2029
+a, b = _mem({}), team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2029, 1)]
+b.in_picks = list(a.out_picks)
+assert "STEPIEN" in codes(validate(two_team(a, b), CFG))   # the last 2029 first
+# without counts (unknown), each owned year counts once: the old behaviour
+a, b = team("MEM", 160.0, owned_future_firsts=list(gap28)), team("CHA", 130.0, owned_future_firsts=list(own))
+a.out_picks = [TradePick(2029, 1)]
+b.in_picks = list(a.out_picks)
+assert "STEPIEN" in codes(validate(two_team(a, b), CFG))
 # horizon: 2034 pick is beyond the 7th draft (2033)
 a, b = team("MEM", 160.0, owned_future_firsts=list(own)), team("CHA", 130.0)
 a.out_picks = [TradePick(2034, 1)]

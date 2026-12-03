@@ -355,6 +355,9 @@ def _payload() -> str:
                        # are invisible to the 15-man limit.
                        "two_way_size": t.get("two_way_size", 0),
                        "covered": ledger.get(abbr, {}).get("covered", []),
+                       # {year: covering firsts held}: lets the Stepien check
+                       # keep a year the team still holds another first in
+                       "covered_count": ledger.get(abbr, {}).get("covered_count", {}),
                        "players": players, "picks": picks,
                        "hard_cap": (cfg["apron1"] if hc["cap"] == "apron1"
                                     else cfg["apron2"]) if hc else None,

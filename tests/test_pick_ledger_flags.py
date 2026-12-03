@@ -1234,3 +1234,24 @@ def test_backup_claims_fold_on_a_synthetic_ledger():
     assert "MEM" not in cc, "a backup promised by MEM's own card must not trade on its own"
     assert [(c["origin"], c["card"]) for c in cc["OKC"]] == \
         [("SAS", "from SAC at 17-30; else CHA 2027 2nd and SAC 2027 2nd")]
+
+
+
+# ── Stepien coverage is a count per year (sender side) ───────────────────────
+def test_covered_counts_agree_with_covered_years():
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    for t, led in teams.items():
+        counts = {int(y): n for y, n in led["covered_count"].items()}
+        assert all(n > 0 for n in counts.values()), t
+        assert sorted(counts) == led["covered"], t
+    # positive control: teams that hold two covering firsts in one year
+    assert teams["HOU"]["covered_count"]["2029"] == 2      # own + DAL share
+    assert teams["DEN"]["covered_count"]["2031"] == 2      # own + CLE
+
+
+def test_builder_counts_each_covering_first(tmp_path):
+    teams = _build(tmp_path, [
+        _row(2029, "DAL", "HOU", guaranteed_first="1", protection="2nd-best of DAL/HOU/PHX"),
+        _row(2029, "PHX", "HOU", protection="top-5"),        # might not convey: no count
+    ])
+    assert teams["HOU"]["covered_count"]["2029"] == 2        # its own + the DAL share

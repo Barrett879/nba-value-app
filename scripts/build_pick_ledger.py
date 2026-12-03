@@ -27,8 +27,9 @@ engine renders and never reads:
   - forfeited        pick extinguished by the league; reaches nobody, covers
                      nobody, but still occupies its origin-year slot
   - frozen           retained and Stepien-covering, but not tradeable
-  - guaranteed_first explicit answer to "does the controller end this draft
-                     holding a first?"; blank means infer
+  - guaranteed_first explicit answer to "does THIS pick reach its holder as a
+                     first of its own, in every branch?" (per row: coverage
+                     is counted per year); blank means infer
 
 Invariants enforced (build fails loudly):
   - every (origin, year) at most one row; abbrs valid; years 2027-2033
@@ -118,10 +119,13 @@ def main() -> None:
                 # 2032 freeze. A sentence about one pick disabled another.
                 "frozen": (r.get("frozen") or "").strip().lower()
                           in ("1", "true", "yes"),
-                # Does the CONTROLLER end this draft holding a first, in every
-                # branch? Blank means "infer from the columns" (the historic
-                # behaviour). Set it only where the prose decides the answer
-                # and the columns cannot.
+                # Does THIS pick reach its holder as a first of its own, in
+                # every branch? Blank means "infer from the columns" (the
+                # historic behaviour). Set it only where the prose decides the
+                # answer and the columns cannot. A per-ROW question since
+                # covered_count (2026-12-02): each yes adds one first to the
+                # year's count, so never a yes because the team holds some
+                # other first that year.
                 #
                 # Added 2026-12-01. `protection` was carrying two different
                 # meanings and the Stepien check could not separate them:
@@ -183,6 +187,16 @@ def main() -> None:
             f"round-{rnd} pick count broken: {per_year}"
 
     teams = {t: {"covered": [], "controls": []} for t in TEAMS}
+    # How MANY covering firsts each team holds per year, not just whether it
+    # holds one. A team that sends one of two 2029 firsts still has a 2029
+    # first; with only a set of years, both trade engines dropped the whole
+    # year on any outgoing first and refused legal trades (Barrett, 2026-12-02:
+    # "fix the sender side too").
+    counts = {t: {} for t in TEAMS}
+
+    def cover(team, year):
+        teams[team]["covered"].append(year)
+        counts[team][year] = counts[team].get(year, 0) + 1
     forfeited = [p for p in all_picks if p.get("forfeited")]
     for p in all_picks:
         # A FORFEITED PICK REACHES NOBODY. It is left out of `controls`, so no
@@ -201,18 +215,20 @@ def main() -> None:
         # server baseline and the JS recomputation cannot drift apart.
         gf = pick_guarantee(p)
         if gf is True:
-            teams[ctrl]["covered"].append(p["year"])
+            cover(ctrl, p["year"])
             continue
         if gf is False:
             continue
         if p["protection"]:
             continue                       # protected: covers nobody (S9.15)
         if p["swap_with"] and ctrl == p["origin"]:
-            teams[p["origin"]]["covered"].append(p["year"])  # worse-of still a first
+            cover(p["origin"], p["year"])  # worse-of still a first
         else:
-            teams[ctrl]["covered"].append(p["year"])
+            cover(ctrl, p["year"])
     for t in TEAMS:
         teams[t]["covered"] = sorted(set(teams[t]["covered"]))
+        # JSON object keys are strings; readers convert back
+        teams[t]["covered_count"] = {str(y): n for y, n in sorted(counts[t].items())}
         teams[t]["controls"].sort(key=lambda p: (p["year"], p["origin"]))
 
     # sanity: nobody can cover more years than exist, and a team with zero
