@@ -33,6 +33,11 @@
 #   after 2026-12-15, when offseason signings become trade-eligible and the
 #   in-season market actually opens. Until that re-read happens, treat
 #   post-2026-11-17 round-2 ownership as unconfirmed rather than clean.
+#   OPEN ITEM, 2026-12-03: the PHX/NOP trade agreed 2026-12-02 (Jalen Green
+#   for Dejounte Murray) is recorded for its 2033 NOP second only. Hoops
+#   Rumors also reports a 2032 second-round swap for PHX whose terms were not
+#   published, so that right is NOT in this file. Resolve when the official
+#   release or the in-season tracker states which 2032 seconds it covers.
 # --- FAVOURABILITY POOLS AND WHAT controlled_by MEANS INSIDE ONE --------
 # A pool is "most / second / least favorable of A, B, C to X, Y, Z". Each of
 # X, Y, Z ends with exactly ONE of the picks, but WHICH one is settled by draft

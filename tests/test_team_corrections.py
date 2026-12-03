@@ -211,6 +211,36 @@ def test_build_ranked_blended_applies_the_corrections():
         "player page. That is the Kevin Porter Jr. bug this file exists for.")
 
 
+def test_build_ranked_projected_applies_them_to_the_current_season(monkeypatch):
+    """Rankings, Team Analysis, Free Agent Class and the Contract Predictor read
+    build_ranked_projected, not the blended board. Until 2026-12-03 only the
+    blended board applied this file, which was enough while every correction
+    was a zero-games player with no row in this frame. Dejounte Murray is a LIVE
+    row the stats feed still had on NOP after his trade to PHX.
+
+    Driven through the REAL function with its inputs faked: __wrapped__ skips
+    the cache (which would hand back a real board), and build_raw is replaced
+    because calling it in a test can rewrite a committed cache."""
+    frame = _frame([("Dejounte Murray", "NOP"), ("Zion Williamson", "NOP"),
+                    ("Devin Booker", "PHX")])
+    monkeypatch.setattr(utils, "build_raw", lambda season, playoffs=False: frame.copy())
+    monkeypatch.setattr(utils, "apply_rankings", lambda df: df)
+    monkeypatch.setattr(utils, "apply_projections", lambda df: df)
+    monkeypatch.setattr(utils, "team_corrections",
+                        lambda: {normalize("Dejounte Murray"): "PHX"})
+    fn = utils.build_ranked_projected.__wrapped__
+
+    def teams(df):
+        return dict(zip(df["Player"], df["Team"]))
+
+    cur = teams(fn(utils.SEASONS[0]))
+    assert cur["Dejounte Murray"] == "PHX", cur
+    assert cur["Zion Williamson"] == "NOP" and cur["Devin Booker"] == "PHX", cur
+    # a playoff frame and any other season are history, and keep the feed's team
+    assert teams(fn(utils.SEASONS[0], playoffs=True))["Dejounte Murray"] == "NOP"
+    assert teams(fn(utils.SEASONS[1]))["Dejounte Murray"] == "NOP"
+
+
 def test_no_request_path_file_grows_its_own_reader():
     """Four offseason scripts read this CSV directly and predate the loader.
     Nothing on a request path may join them: that is how three pages came to

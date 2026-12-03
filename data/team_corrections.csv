@@ -16,7 +16,7 @@
 # applied by utils.apply_team_corrections() inside build_ranked_blended, which
 # feeds the homepage panel, the 2026-27 Player Board and cache/share_meta.json.
 #
-# WHAT THE ROWS BELOW HAVE IN COMMON: every one is a player who has played ZERO
+# THE FIRST SHAPE, and the original nine rows: a player who has played ZERO
 # games this season, so build_ranked_blended carries his last played season's
 # row, and that row names the team he played for THEN. The stats feed cannot
 # correct it, because it has no row for him at all. Teams are from
@@ -66,6 +66,10 @@
 # is expected here; the rows are finished, and must be DELETED, once that
 # check says "agrees, so the row is redundant" for them (Murray PHX, Green NOP).
 # An agreeing feed alone is not that: if it says "STILL IN USE", keep the row.
+# Because these are LIVE rows, build_ranked_projected applies this file too
+# (from 2026-12-03), so Rankings, Team Analysis, Free Agent Class and the
+# Contract Predictor follow the rows as the homepage does. A zero-games row has
+# no line in that frame, which is why the first shape never needed it there.
 player,team,note
 Ariel Hukporti,PHI,"zero 2026-27 games; board carries his 2025-26 NYK row. Signed with PHI as a free agent 2026-07-06 per master_roster."
 Ben Simmons,SAC,"zero 2026-27 games; board carries a 2024-25 LAC row. Signed SAC 2026-09-07, 1yr minimum. CAVEAT: that deal was fully non-guaranteed and master_roster's own note says re-check before opening night, which has passed and was not done. SAC is still far closer than LAC either way."

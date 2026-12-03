@@ -8783,7 +8783,19 @@ def build_ranked_projected(season: str, playoffs: bool = False) -> pd.DataFrame:
     NOTE: Uses @st.cache_resource (singleton, no copy on hit) instead of
     @st.cache_data. Callers MUST .copy() before mutating columns.
     """
-    return apply_projections(apply_rankings(build_raw(season, playoffs)))
+    df = apply_projections(apply_rankings(build_raw(season, playoffs)))
+    # data/team_corrections.csv, for the CURRENT regular season (gated inside).
+    # Until 2026-12-03 only build_ranked_blended applied it, which was enough
+    # while every correction was a zero-games player: such a man has no row in
+    # this frame at all. Dejounte Murray and Jalen Green, traded for each other
+    # on 2026-12-02, are the first LIVE rows corrected, and the stats feed keeps
+    # their old teams until the league processes the trade. Without this,
+    # Rankings, Team Analysis, Free Agent Class and the Contract Predictor (its
+    # header, its suitors' incumbent and their payroll frame) put each man on
+    # his old team while the homepage, the share card, /Rosters and the Trade
+    # Machine said the new one. Applied AFTER rankings and projections, so only
+    # the label moves; a playoff frame is history and is left alone.
+    return df if playoffs else apply_team_corrections(df, season)
 
 
 # How many minutes a player must have logged in the CURRENT season before the
