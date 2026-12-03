@@ -93,7 +93,9 @@
 # "(X 9-30 only)" = X's pick counts only in that range; "(no swap if X No. 1)" =
 # the swap is void, so BOTH sides keep their own (use it on a two-team swap's
 # losing side, where "protected" would wrongly hand that team the other pick).
-# `kind` sets the title tag.
+# `kind` sets the title tag, except a pool share (kind pool, no `end`): its title
+# names the whole group and its rank from these terms, "2029 ATL/MIA 2nd (Worst)",
+# so its terms must start "best of", "worst of" or "2nd-best of" (and so on).
 # `end` is best | worst when this team holds the better | worse end of a swap, and
 # `cpty` (best only) names the teams whose picks it can swap into, so the title
 # reads "2028 BOS 1st Swap (Best)". A swap right is NOT a separate card: it is

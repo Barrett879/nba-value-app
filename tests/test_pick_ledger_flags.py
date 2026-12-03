@@ -915,7 +915,39 @@ TITLES = [
     (dict(year=2027, origin="ATL", kind="clean"), "SAS", False, False, "2027 ATL 1st"),
     (dict(year=2028, origin="SAS", kind="clean"), "SAS", False, False, "2028 own 1st"),
     (dict(year=2028, origin="SAS", kind="clean"), "SAS", True, False, "2028 SAS 1st"),
-    (dict(year=2028, origin="GSW", round=2, kind="pool"), "BOS", False, False, "2028 GSW 2nd (Pool)"),
+    # a pool share names its whole group and its rank, never "(Pool)" and
+    # never the row's bookkeeping origin alone (Barrett: "idk what pool means")
+    (dict(year=2028, origin="GSW", round=2, kind="pool", card="best of GSW/MIL/OKC"),
+     "BOS", False, False, "2028 GSW/MIL/OKC 2nd (Best)"),
+    (dict(year=2029, origin="MIA", round=2, kind="pool", card="worst of ATL/MIA"),
+     "OKC", False, False, "2029 ATL/MIA 2nd (Worst)"),
+    (dict(year=2027, origin="UTA", kind="pool", card="2nd-best of CLE/MIN/UTA"),
+     "UTA", False, False, "2027 CLE/MIN/UTA 1st (2nd-best)"),
+    # compound terms: the outer rank, every team in the terms
+    (dict(year=2028, origin="NYK", round=2, kind="pool", card="best of NYK and worst of CHA/LAC"),
+     "DET", False, False, "2028 CHA/LAC/NYK 2nd (Best)"),
+    # member conditions in parentheses name no group member: the real card,
+    # and one whose condition itself says "of" (DAL/SAS must stay out)
+    (dict(year=2028, origin="LAC", round=2, kind="pool",
+          card="worst of CHA/DET/LAC/MIA/NYK (DET if 31-55, MIA if DAL 2027 1st 3-30)"),
+     "UTA", False, False, "2028 CHA/DET/LAC/MIA/NYK 2nd (Worst)"),
+    (dict(year=2031, origin="ATL", round=2, kind="pool",
+          card="best of ATL/HOU (HOU only if worst of DAL/SAS lands 31-55)"),
+     "OKC", False, False, "2031 ATL/HOU 2nd (Best)"),
+    # a pool row that is a swap END keeps its swap title
+    (dict(year=2029, origin="HOU", kind="pool", end="best", cpty="DAL/PHX",
+          card="best of DAL/HOU/PHX"), "HOU", False, False, "2029 DAL/PHX 1st Swap (Best)"),
+    # nor do terms after ";"
+    (dict(year=2027, origin="MIL", kind="pool", card="worst of MIL/NOP; protected 1-4"),
+     "ATL", True, False, "2027 MIL/NOP 1st (Worst)"),
+    (dict(year=2027, origin="MIL", kind="pool", card="best of MIL/NOP; else worst of BOS/CHA"),
+     "ATL", False, False, "2027 MIL/NOP 1st (Best)"),
+    # terms the rule cannot read fall back to the plain title, still no "(Pool)":
+    # no terms at all, or a group with no rank word in front of it
+    (dict(year=2028, origin="GSW", round=2, kind="pool", card=""), "BOS", False, False,
+     "2028 GSW 2nd"),
+    (dict(year=2029, origin="MIA", round=2, kind="pool", card="either of ATL/MIA"), "OKC",
+     False, False, "2029 MIA 2nd"),
     (dict(year=2027, origin="LAL", kind="protected", protection="1-4 Own"), "MEM", False, False,
      "2027 LAL 1st (Protected)"),
     (dict(year=2030, origin="IND", round=2, end="worst", kind="swap"), "IND", False, False,
@@ -929,6 +961,51 @@ TITLES = [
 @pytest.mark.parametrize("pk,src,in_zone,as_swap,expected", TITLES)
 def test_card_titles_follow_the_uniform_rule(pk, src, in_zone, as_swap, expected):
     assert _js_title(pk, src, in_zone, as_swap) == expected
+
+
+def _js_titles(cards):
+    """pickTitle for many (pk, src) pairs in ONE JavaScriptCore run."""
+    html = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"(const PICK_TAG=\{.*?\};\s*function pickTitle\(.*?\n\})", html, re.S)
+    assert m, "pickTitle moved or was renamed; this test must follow it"
+    js = (m.group(1) + f";JSON.stringify({json.dumps(cards)}"
+          ".map(a=>pickTitle(a[0],a[1],false,false)))")
+    out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip())
+
+
+def test_every_real_card_title_is_plain_english():
+    """Every card on the page, titled by the page's own pickTitle: no "(Pool)"
+    and no "(Claim)" anywhere, and each pool share names exactly the teams in
+    its terms (read here independently of the JS) and the rank it gets."""
+    from utils import claim_cards
+    teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
+    rows = [r for r in _committed() if r.get("kind") not in ("forfeited", "frozen")]
+    cards = [[{"year": int(r["year"]), "origin": r["origin"], "round": int(r.get("round") or 1),
+               "kind": r.get("kind") or "", "card": r.get("card") or "", "end": r.get("end") or "",
+               "cpty": r.get("cpty") or "", "protection": r.get("protection") or ""},
+              r["controlled_by"]] for r in rows]
+    cards += [[dict(c), t] for t, cs in claim_cards(teams).items() for c in cs]
+    titles = _js_titles(cards)
+    assert len(titles) == len(cards) > 200, "positive control: every real card was titled"
+    bad = [t for t in titles if "(Pool)" in t or "Claim" in t]
+    assert not bad, bad
+    checked = 0
+    for (pk, src), title in zip(cards, titles):
+        if pk["kind"] != "pool" or pk["end"]:
+            continue                       # a swap end keeps its Swap title
+        terms = re.sub(r"\([^)]*\)", "", pk["card"].split(";")[0])
+        rank = re.match(r"(best|worst|\d+(?:st|nd|rd|th)-best) of ", terms)
+        group = sorted({c for g in re.findall(r"\bof ((?:[A-Z]{3}/)*[A-Z]{3})\b", terms)
+                        for c in g.split("/")})
+        assert rank and len(group) > 1, f"a pool share the title cannot read: {pk['card']!r}"
+        rnd = "1st" if pk["round"] == 1 else "2nd"
+        want = f"{pk['year']} {'/'.join(group)} {rnd} ({rank.group(1)[0].upper()}{rank.group(1)[1:]})"
+        assert title == want, (src, pk["card"], title, want)
+        checked += 1
+    assert checked >= 40, f"positive control: only {checked} pool shares checked"
 
 
 # ── Stepien credit must match what a first can actually do ───────────────────
