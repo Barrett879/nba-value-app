@@ -242,6 +242,45 @@ def test_a_live_contract_on_another_team_survives_the_same_sweep(bcy):
     assert len(dead) == 1 and dead[0][0]["team"] == "PHX"
 
 
+def test_a_traded_player_follows_his_employer_before_the_source_posts_it(bcy):
+    """Dejounte Murray and Jalen Green were traded for each other on 2026-12-02,
+    and the next night's pages still had each man on his OLD team. The Trade
+    Machine and /Rosters join this file on (team, player) against a roster
+    built from master_roster, so a row left on the old team is a contract chip
+    that silently vanishes from both cards. A synthetic roster, not the real
+    one, so the test does not expire the next time either man moves."""
+    def emp(name, team):
+        return {k: team for k in bcy.utils.name_keys(bcy.normalize(name))}
+    roster = {**emp("Dejounte Murray", "PHX"), **emp("Jalen Green", "NOP"),
+              **emp("Zion Williamson", "NOP")}
+    rows = (bcy.parse_page("NOP", _page([
+                ("Dejounte Murray", [("", "$32,786,034"), ("pl", "$30,801,103")]),
+                ("Zion Williamson", [("", "$42,166,000"), ("", "$44,900,000")])]))
+            + bcy.parse_page("PHO", _page([
+                ("Jalen Green", [("", "$36,250,000"), ("pl", "$36,000,000")])])))
+    live, dead, dup = bcy.live_rows(rows, {}, roster)
+    assert live["dejounte murray"]["team"] == "PHX", live["dejounte murray"]
+    assert live["dejounte murray"]["bref_team"] == "NOP", "the move is not reported"
+    assert live["jalen green"]["team"] == "NOP", live["jalen green"]
+    # the contract itself is still the page's: only the team follows the roster
+    assert live["dejounte murray"]["seasons"] == "2026:G|2027:P", live["dejounte murray"]
+    # control: a man whose page IS his employer is untouched and unflagged
+    assert live["zion williamson"]["team"] == "NOP"
+    assert "bref_team" not in live["zion williamson"]
+    # control: nobody employs him (a free agent's row, or no row), so the page stands
+    solo, _, _ = bcy.live_rows(
+        bcy.parse_page("NOP", _page([("Jaden Springer", [("", "$2,000,000")])])), {}, {})
+    assert solo["jaden springer"]["team"] == "NOP"
+    assert "bref_team" not in solo["jaden springer"]
+    # and the WRITTEN row carries the employer's team, through the merge
+    existing = [{"team": "NOP", "player": "Dejounte Murray", "years_left": "2",
+                 "guaranteed_years": "1", "last_year_type": "player_option",
+                 "end_season": "2027-28", "seasons": "2026:G|2027:P",
+                 "spotrac_player": ""}]
+    out, rep = bcy.merge({"dejounte murray": live["dejounte murray"]}, existing, {})
+    assert [r["team"] for r in out] == ["PHX"], out
+
+
 def test_master_roster_decides_who_is_on_a_two_way(bcy):
     existing = [{"team": "LAC", "player": "Cam Christie", "years_left": "2",
                  "guaranteed_years": "0", "last_year_type": "team_option",

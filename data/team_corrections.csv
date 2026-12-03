@@ -55,6 +55,17 @@
 # NOT LISTED either: the 28 master_roster free_agent rows whose team disagrees
 # with the board. A free_agent row's team is the RIGHTS HOLDER, not where he
 # plays, so copying it here would put Chris Paul on Toronto.
+#
+# A SECOND SHAPE, added 2026-12-03: an IN-SEASON TRADE. Dejounte Murray and
+# Jalen Green HAVE played this season, so they are live rows, not carried ones,
+# and the stats feed is the wrong source only for the days between the trade
+# being agreed and the league processing it: until then
+# cache/league_stats_2026_27.parquet still lists each man under his OLD team.
+# scripts/check_board_teams.py flags both rows under its check 2 from the start
+# ("correction whose player now HAS a current-season stats row"). That warning
+# is expected here; the rows are finished, and must be DELETED, once that
+# check says "agrees, so the row is redundant" for them (Murray PHX, Green NOP).
+# An agreeing feed alone is not that: if it says "STILL IN USE", keep the row.
 player,team,note
 Ariel Hukporti,PHI,"zero 2026-27 games; board carries his 2025-26 NYK row. Signed with PHI as a free agent 2026-07-06 per master_roster."
 Ben Simmons,SAC,"zero 2026-27 games; board carries a 2024-25 LAC row. Signed SAC 2026-09-07, 1yr minimum. CAVEAT: that deal was fully non-guaranteed and master_roster's own note says re-check before opening night, which has passed and was not done. SAC is still far closer than LAC either way."
@@ -65,3 +76,5 @@ Kam Jones,MIL,"zero 2026-27 games; board carries his 2025-26 IND row. Traded IND
 Kevin McCullar Jr.,TOR,"zero 2026-27 games; board carries his 2025-26 NYK row. Moved NYK to TOR, verified 2026-11-19 from BBRef per-team payroll notes (NYK reads Ended October 23 2026 with no table row; TOR carries his two-way)."
 Kevin Porter Jr.,ORL,"zero 2026-27 games; board carries his 2025-26 MIL row. Signed ORL 2026-11-25, official per the Magic press release: two years at the veteran minimum with a 2027-28 team option. This row is why the file was wired in."
 Tobias Harris,SAS,"zero 2026-27 games; board carries his 2025-26 DET row. Signed the full non-taxpayer MLE with SAS in July 2026, 2yr about $30.8M."
+Dejounte Murray,PHX,"traded NOP to PHX for Jalen Green, agreed 2026-12-02 (Hoops Rumors). Live row: the stats feed lists NOP until the league processes the trade. Delete once check_board_teams shows the feed at PHX."
+Jalen Green,NOP,"traded PHX to NOP for Dejounte Murray, agreed 2026-12-02 (Hoops Rumors). Live row: the stats feed lists PHX until the league processes the trade. Delete once check_board_teams shows the feed at NOP."

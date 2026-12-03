@@ -351,7 +351,7 @@ OKC,Micah Peavy,1,0,two_way,2026-27,2026:W,Micah Peavy
 NOP,Trey Murphy III,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Trey Murphy III
 NOP,Bryce McGowens,2,1,team_option,2027-28,2026:G|2027:T,Bryce McGowens
 NOP,DeAndre Jordan,2,2,guaranteed,2027-28,2026:G|2027:G,DeAndre Jordan
-NOP,Dejounte Murray,2,1,player_option,2027-28,2026:G|2027:P,Dejounte Murray
+PHX,Dejounte Murray,2,1,player_option,2027-28,2026:G|2027:P,Dejounte Murray
 NOP,Yves Missi,2,1,team_option,2027-28,2026:G|2027:T,Yves Missi
 NOP,Zion Williamson,2,1,non_guaranteed,2027-28,2026:G|2027:N,Zion Williamson
 NOP,Hunter Dickinson,1,0,two_way,2026-27,2026:W,Hunter Dickinson
@@ -432,7 +432,7 @@ PHX,Jordan Goodwin,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Jordan Goodwin
 PHX,Khaman Maluach,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Khaman Maluach
 PHX,Mark Williams,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Mark Williams
 PHX,Rasheer Fleming,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Rasheer Fleming
-PHX,Jalen Green,2,1,player_option,2027-28,2026:G|2027:P,Jalen Green
+NOP,Jalen Green,2,1,player_option,2027-28,2026:G|2027:P,Jalen Green
 PHX,Luke Kennard,2,1,player_option,2027-28,2026:G|2027:P,Luke Kennard
 PHX,Oso Ighodaro,5,1,guaranteed,2030-31,2026:G|2027:T|2028:G|2029:G|2030:G,Oso Ighodaro
 PHX,Ryan Dunn,2,1,team_option,2027-28,2026:G|2027:T,Ryan Dunn

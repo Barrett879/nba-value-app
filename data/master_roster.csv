@@ -384,7 +384,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,NOP,Zion Williamson,42.17,standard,PF/SF,2027-28 $44.9M guarantees 7/15/27
 ,NOP,Bennedict Mathurin,7.5,standard,SF/PF,"officially signed 9/10/26 (agreed 8/26): 2yr/$15,375,000 with a 2027-28 player option, signed with the NON-taxpayer midlevel, which hard-caps NOP at the first apron. CORRECTED 2026-11-20 from a flat $8M/$8M on a $16M total: the NOP offseason check-in 9/24/26 states Two years, $15,375,000 and the MLE usage tracker states Used $7,500,000, and $7,500,000 plus a 5% raise to $7,875,000 sums to it exactly. LAC withdrew his $8.8M QO first, making him unrestricted."
 ,NOP,Jordan Poole,34.04,standard,SG/PG,Expiring final year
-,NOP,Dejounte Murray,32.79,standard,PG/SG,2027-28 player option $30.8M
+,NOP,Jalen Green,36.25,standard,SG/PG,"acquired from PHX for Dejounte Murray in a trade agreed 2026-12-02 (NOP also sent PHX its 2033 2nd and a 2032 2nd-round swap), per Hoops Rumors and Shams Charania; no official announcement as of 2026-12-03 03:00 ET. 3yr/$105.3M rookie extension (2025), 2027-28 player option $36M; cap hit includes trade-bonus proration"
 ,NOP,Trey Murphy III,27,standard,SF/SG,Rookie extension through 2029-30
 ,NOP,Herb Jones,14.9,standard,SG/SF,2027-28 player option $24.2M
 ,NOP,Jeremiah Fears,7.9,standard,PG/SG,"2025 lottery pick, yr 2; 2027-28 club option due 10/31/26"
@@ -465,7 +465,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHI,Caleb Love,0,two_way,PG/SG,Two-way; undrafted 2025
 ,PHI,Rayan Rupert,0,two_way,SG,Two-way; 2023 2nd-round pick No.43
 ,PHX,Devin Booker,57.08,standard,SG/PG,designated-veteran extension
-,PHX,Jalen Green,36.25,standard,SG/PG,3yr/$105.3M rookie extension (2025); cap hit includes trade-bonus proration
+,PHX,Dejounte Murray,32.79,standard,PG/SG,"acquired from NOP for Jalen Green in a trade agreed 2026-12-02 (with the NOP 2033 2nd and a 2032 2nd-round swap), per Hoops Rumors and Shams Charania; no official announcement as of 2026-12-03 03:00 ET. 2027-28 player option $30.8M"
 ,PHX,Miles Bridges,22.83,standard,PF/SF,"traded from CHA Jul 13, 2026 (with 2029 1st, 2027 2nd) for Grayson Allen, Royce O'Neale, 2033 1st"
 ,PHX,Dillon Brooks,20.99,standard,SF/PF,final year of 4yr/$86M; includes $1M likely incentives
 ,PHX,Mark Williams,11.73,standard,C,"signed 3yr/$38M Jul 7, 2026"

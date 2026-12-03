@@ -173,8 +173,22 @@ def main() -> int:
     if stale:
         print(f"  [WARN] {len(stale)} correction(s) whose player now HAS a current-season "
               f"stats row, so the feed can speak for itself again:")
+        # "The feed agrees" is NOT enough to call a row redundant. The feed is
+        # one parquet and the board is another: a player can have a stats row
+        # whose live BOARD row was still dropped (a missing salary, or a raw
+        # build older than his debut), and then the board carries last season's
+        # row and THIS correction is what keeps its team right. On 2026-12-03
+        # Kevin Porter Jr. read "agrees, so the row is redundant"; deleting the
+        # row on that advice put him straight back on Milwaukee under check 1.
+        carried_now = {normalize(str(p)) for p in carried["Player"]}
         for nk, t, feed in stale:
-            verdict = "agrees, so the row is redundant" if t == feed else f"DISAGREES, feed says {feed}"
+            if nk in carried_now:
+                verdict = (f"feed says {feed}, but the board still CARRIES an old row "
+                           f"for him, so this row is STILL IN USE: keep it")
+            elif t == feed:
+                verdict = "agrees, so the row is redundant"
+            else:
+                verdict = f"DISAGREES, feed says {feed}"
             print(f"           {nk:<24} correction={t:<4} {verdict}")
     else:
         print("  [PASS] no correction is outranking a live stats row")

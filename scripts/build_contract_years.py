@@ -250,6 +250,18 @@ def live_rows(bref_rows: list, charges: dict, roster: dict) -> tuple:
     Clippers contract and a STRETCHED Phoenix annuity at the same time. Dropping
     the dead rows first usually leaves exactly one, and when it does not the
     employer breaks the tie. Anything still ambiguous is reported, never guessed.
+
+    A single live row on a team that is NOT his employer takes the EMPLOYER's
+    team, and keeps the page it came from as `bref_team` for the report. That
+    is a trade Basketball Reference has not posted yet (Dejounte Murray and
+    Jalen Green, agreed 2026-12-02, were still on their old pages the night
+    after), or a stale master_roster row. Either way the row's only readers,
+    the Trade Machine and /Rosters, join this file on (team, player) against a
+    roster BUILT FROM master_roster, so a row on any other team is a contract
+    chip that silently disappears. Kawhi Leonard sat on the Clippers here for
+    four months after his trade. Following the employer cannot make a card
+    wrong that was right; the report names every case so a stale roster row
+    still gets seen.
     """
     by_name: dict = {}
     for r in bref_rows:
@@ -265,15 +277,18 @@ def live_rows(bref_rows: list, charges: dict, roster: dict) -> tuple:
                 kept.append(r)
         if not kept:
             continue
+        emp = next((roster[k] for k in utils.name_keys(n) if k in roster), None)
         if len(kept) > 1:
-            emp = next((roster[k] for k in utils.name_keys(n) if k in roster), None)
             match = [r for r in kept if r["team"] == emp]
             if len(match) == 1:
                 live[n] = match[0]
                 continue
             dup.append((n, [r["team"] for r in kept]))
             continue
-        live[n] = kept[0]
+        row = kept[0]
+        if emp and row["team"] != emp:
+            row = {**row, "team": emp, "bref_team": row["team"]}
+        live[n] = row
     return live, dead, dup
 
 
@@ -541,6 +556,13 @@ def main(write: bool, from_dir: Path | None) -> int:
         print("  AMBIGUOUS, on two team pages with no employer to break the tie:")
         for n, teams in dup:
             print(f"     {n}  {'/'.join(teams)}")
+    moved = sorted((r for r in live.values() if r.get("bref_team")),
+                   key=lambda r: r["player"])
+    if moved:
+        print("  FOLLOWED master_roster, which employs him elsewhere (a trade "
+              "Basketball Reference has not posted, or a stale roster row):")
+        for r in moved:
+            print(f"     {r['player']:24s} page {r['bref_team']} -> {r['team']}")
 
     rows, rep = merge(live, existing, two_way)
 
