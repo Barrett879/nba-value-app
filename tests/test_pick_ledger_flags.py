@@ -908,13 +908,13 @@ def test_two_team_swaps_mirror():
     assert not bad, chr(10).join(bad)
 
 
-def _js_title(pk, src, in_zone=False, as_swap=False):
+def _js_title(pk, src, in_zone=False, as_swap=False, dest=None):
     """Run the REAL pickTitle out of the template under JavaScriptCore."""
     html = TEMPLATE.read_text(encoding="utf-8")
     m = re.search(r"(const PICK_TAG=\{.*?\};\s*function pickTitle\(.*?\n\})", html, re.S)
     assert m, "pickTitle moved or was renamed; this test must follow it"
     js = (m.group(1) + f";pickTitle({json.dumps(pk)},{json.dumps(src)},"
-          f"{json.dumps(in_zone)},{json.dumps(as_swap)})")
+          f"{json.dumps(in_zone)},{json.dumps(as_swap)},{json.dumps(dest)})")
     out = subprocess.run(["osascript", "-l", "JavaScript", "-e", js],
                          capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
@@ -922,7 +922,23 @@ def _js_title(pk, src, in_zone=False, as_swap=False):
 
 
 TITLES = [
-    # Barrett's own example: San Antonio's 2028 first with its Boston swap
+    # a swap card names EVERY team in its terms, so both sides of a swap match
+    # (Barrett, 2026-12-02, choosing this for every swap card after San
+    # Antonio's 2030 read "DAL/MIN" over "best of DAL/MIN/SAS")
+    (dict(year=2028, origin="SAS", end="best", cpty="BOS", kind="swap",
+          card="best of BOS/SAS (no swap if BOS No. 1)"), "SAS", False, False,
+     "2028 BOS/SAS 1st Swap (Best)"),
+    (dict(year=2028, origin="BOS", end="worst", kind="swap",
+          card="worst of BOS/SAS (no swap if BOS No. 1); can swap up to LAC/PHI if LAC 1-16 (PHI 1-8 only)"),
+     "BOS", False, False, "2028 BOS/SAS 1st Swap (Worst)"),
+    (dict(year=2030, origin="SAS", end="best", cpty="DAL/MIN", kind="swap",
+          card="best of DAL/MIN/SAS (MIN No. 1 protected)"), "SAS", False, False,
+     "2030 DAL/MIN/SAS 1st Swap (Best)"),
+    (dict(year=2028, origin="WAS", kind="swap",
+          card="best of these 3: WAS, worst of BKN/PHI/PHX (PHI 9-30 only), worst of MIL/POR"),
+     "WAS", False, False, "2028 BKN/MIL/PHI/PHX/POR/WAS 1st Swap"),
+    # a swap card with no readable terms keeps the old forms: the other team(s)
+    # on the best end, "own" on the worst end
     (dict(year=2028, origin="SAS", end="best", cpty="BOS", kind="swap"), "SAS", False, False,
      "2028 BOS 1st Swap (Best)"),
     (dict(year=2028, origin="BOS", end="worst", kind="swap"), "BOS", False, False,
@@ -953,10 +969,11 @@ TITLES = [
     (dict(year=2027, origin="LAC", kind="pool", end="best", cpty="DEN/OKC/TOR",
           card="worst of DEN/LAC/OKC (DEN 1-5 protected), or TOR if better"),
      "LAC", False, False, "2027 DEN/LAC/OKC/TOR 1st"),
-    # a SWAP's combined terms keep the swap title (Barrett's own convention)
+    # a swap's combined terms: every team, "Swap", no rank (Milwaukee does not
+    # simply get the best of the three)
     (dict(year=2030, origin="MIL", end="best", cpty="MIA/POR", kind="swap",
           card="worst of MIL/POR, or MIA if better"), "MIL", False, False,
-     "2030 MIA/POR 1st Swap (Best)"),
+     "2030 MIA/MIL/POR 1st Swap"),
     # member conditions in parentheses name no group member: the real card,
     # and one whose condition itself says "of" (DAL/SAS must stay out)
     (dict(year=2028, origin="LAC", round=2, kind="pool",
@@ -1000,6 +1017,18 @@ def test_card_titles_follow_the_uniform_rule(pk, src, in_zone, as_swap, expected
     assert _js_title(pk, src, in_zone, as_swap) == expected
 
 
+def test_a_pick_staged_as_a_new_swap_names_both_teams():
+    """In the receiver's zone a new swap reads like every other swap card:
+    both teams in the title, matching the line under it ("best of BOS/SAS").
+    Boston's worst end, sent to San Antonio as a swap."""
+    pk = dict(year=2028, origin="BOS", end="worst", kind="swap",
+              card="worst of BOS/SAS (no swap if BOS No. 1)")
+    assert _js_title(pk, "BOS", True, True, "SAS") == "2028 BOS/SAS 1st Swap (Best)"
+    assert _js_title(pk, "BOS", True, True, "BOS") == "2028 BOS 1st Swap (Best)"
+    # with no receiver known it keeps the old form
+    assert _js_title(pk, "BOS", True, True) == "2028 BOS 1st Swap (Best)"
+
+
 def _js_titles(cards):
     """pickTitle for many (pk, src) pairs in ONE JavaScriptCore run."""
     html = TEMPLATE.read_text(encoding="utf-8")
@@ -1015,9 +1044,10 @@ def _js_titles(cards):
 
 def test_every_real_card_title_is_plain_english():
     """Every card on the page, titled by the page's own pickTitle: no "(Pool)"
-    and no "(Claim)" anywhere, and each pool share (swap end or not) names
-    exactly the teams in its terms (read here independently of the JS), with
-    its rank only when the terms are a single rank of one group."""
+    and no "(Claim)" anywhere, and every swap and pool card names exactly the
+    teams in its terms (read here independently of the JS), "Swap" for a swap,
+    and its rank only when the terms are a single rank of one group. So both
+    sides of a swap always match ("2028 BOS/SAS 1st Swap (Best)" / "(Worst)")."""
     from utils import claim_cards
     teams = json.loads((ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     rows = [r for r in _committed() if r.get("kind") not in ("forfeited", "frozen")]
@@ -1030,22 +1060,24 @@ def test_every_real_card_title_is_plain_english():
     assert len(titles) == len(cards) > 200, "positive control: every real card was titled"
     bad = [t for t in titles if "(Pool)" in t or "Claim" in t]
     assert not bad, bad
-    checked = combined = 0
+    checked = combined = swaps = 0
     for (pk, src), title in zip(cards, titles):
-        if pk["kind"] != "pool":
+        if pk["kind"] not in ("pool", "swap"):
             continue
         terms = re.sub(r"\([^)]*\)", "", pk["card"].split(";")[0]).strip()
         group = sorted(set(re.findall(r"\b[A-Z]{3}\b", terms)))
         simple = re.fullmatch(r"(best|worst|\d+(?:st|nd|rd|th)-best) of [A-Z]{3}(?:/[A-Z]{3})+", terms)
-        assert len(group) > 1, f"a pool share the title cannot read: {pk['card']!r}"
+        assert len(group) > 1, f"a {pk['kind']} card the title cannot read: {pk['card']!r}"
         rnd = "1st" if pk["round"] == 1 else "2nd"
-        want = f"{pk['year']} {'/'.join(group)} {rnd}" + (
-            f" ({simple.group(1)[0].upper()}{simple.group(1)[1:]})" if simple else "")
+        want = (f"{pk['year']} {'/'.join(group)} {rnd}" + (" Swap" if pk["kind"] == "swap" else "")
+                + (f" ({simple.group(1)[0].upper()}{simple.group(1)[1:]})" if simple else ""))
         assert title == want, (src, pk["card"], title, want)
         checked += 1
         combined += not simple
-    assert checked >= 60, f"positive control: only {checked} pool shares checked"
-    assert combined >= 5, f"positive control: only {combined} combined pool shares"
+        swaps += pk["kind"] == "swap"
+    assert checked >= 100, f"positive control: only {checked} swap and pool cards checked"
+    assert swaps >= 40, f"positive control: only {swaps} swap cards checked"
+    assert combined >= 10, f"positive control: only {combined} combined cards"
 
 
 # ── Stepien credit must match what a first can actually do ───────────────────

@@ -301,7 +301,8 @@ def _payload() -> str:
                      "guaranteed": pick_guarantee(pk),
                      # display only: the uniform descriptor, the title tag,
                      # and for a swap the end this team holds plus the teams
-                     # whose picks it can end up with ("2028 BOS 1st Swap (Best)")
+                     # whose picks it can swap into (badge and logo; the title
+                     # names every team in the terms: "2028 BOS/SAS 1st Swap (Best)")
                      "card": pk.get("card", ""), "kind": pk.get("kind", ""),
                      "end": pk.get("end", ""), "cpty": pk.get("cpty", ""),
                      "span": pk.get("span", "")}
@@ -379,7 +380,7 @@ def _payload() -> str:
     # representing the same asset". So a right whose holder still controls a
     # tradeable first of its own that year is FOLDED into that card (its
     # ledger row carries end="best" and the counterparty in cpty, and the
-    # title reads "2028 BOS 1st Swap (Best)"); only a holder without its own
+    # title reads "2028 BOS/SAS 1st Swap (Best)"); only a holder without its own
     # pick that year still gets a separate swap-right card. Which team holds a
     # right is resolved in utils.held_swap_rights, the same code the tests run.
     for holder, pk in held_swap_rights(ledger):

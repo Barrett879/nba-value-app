@@ -100,13 +100,14 @@
 # "(X 9-30 only)" = X's pick counts only in that range; "(no swap if X No. 1)" =
 # the swap is void, so BOTH sides keep their own (use it on a two-team swap's
 # losing side, where "protected" would wrongly hand that team the other pick).
-# `kind` sets the title tag, except a pool share (kind pool, with or without an
-# `end`): its title names the whole group, and its rank when the terms are a single
-# rank of one group, "2029 ATL/MIA 2nd (Worst)",
-# so its terms must start "best of", "worst of" or "2nd-best of" (and so on).
-# `end` is best | worst when this team holds the better | worse end of a swap, and
-# `cpty` (best only) names the teams whose picks it can swap into, so the title
-# reads "2028 BOS 1st Swap (Best)". A swap right is NOT a separate card: it is
+# `kind` sets the title tag, except a swap or pool card whose terms name two or
+# more teams: its title names every one of them, then "Swap" for a swap, then the
+# rank when the terms are a single rank of one group: "2028 BOS/SAS 1st Swap
+# (Best)", "2029 ATL/MIA 2nd (Worst)", "2030 MIA/MIL/POR 1st Swap" (combined terms,
+# no rank). So such terms must start "best of", "worst of" or "2nd-best of" (and
+# so on). `end` is best | worst when this team holds the better | worse end of a
+# swap, and `cpty` (best only) names the teams whose picks it can swap into; they
+# set the card's swap badge and logo. A swap right is NOT a separate card: it is
 # folded into the holder's own pick (utils.swap_right_folds). Rewrite these four
 # whenever a row's terms change; tests/test_pick_ledger_flags.py enforces them.
 # A fact written only into `notes` is invisible to the engine AND to the

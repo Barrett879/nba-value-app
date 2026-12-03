@@ -9058,7 +9058,8 @@ def swap_right_folds(ledger_teams: dict, holder: str, year) -> bool:
     the same asset", after the Trade Machine showed San Antonio a "2028 BOS
     swap" card beside its own 2028 first. So whenever the holder still
     controls a tradeable first of its own that year, the right is folded into
-    that card (titled "<year> <counterparty> 1st Swap (Best)") and no
+    that card (titled by every team in its terms, "2028 BOS/SAS 1st Swap
+    (Best)"; before 2026-12-02 by the counterparty alone) and no
     separate swap-right card is emitted. Only a holder WITHOUT its own pick
     that year still gets a standalone swap-right card.
     """

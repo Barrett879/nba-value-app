@@ -1378,10 +1378,16 @@ function isSwapMove(pk,mv){
 }
 // CARD TITLE. One card per tradable asset, named the same way everywhere
 // (Barrett, 2026-12-02):
-//  - the best end of a swap is named after the pick(s) it can swap into.
-//    "2028 BOS 1st Swap (Best)" is San Antonio's own 2028 first together with
-//    its right to take Boston's: one asset, no separate swap-right card;
-//  - the worst end is the team's own pick: "2028 own 1st Swap (Worst)";
+//  - a swap card names EVERY team its terms name, so both sides of a swap
+//    match: San Antonio's own 2028 first with its right to take Boston's is
+//    "2028 BOS/SAS 1st Swap (Best)", Boston's is "2028 BOS/SAS 1st Swap
+//    (Worst)". One asset, no separate swap-right card. Until 2026-12-02 the
+//    best end named only the other teams ("2028 BOS 1st Swap (Best)") and the
+//    worst end said "own", so San Antonio's 2030 read "DAL/MIN" over "best of
+//    DAL/MIN/SAS" (Barrett, choosing this for every swap card: "i thought we
+//    fixed this, no?"). Terms that combine picks keep "Swap" with no rank:
+//    Milwaukee's "2030 MIA/MIL/POR 1st Swap / worst of MIL/POR, or MIA if
+//    better". Cards with no readable terms keep the old forms below;
 //  - a pick staged in THIS trade as a new swap is the receiver's best end;
 //  - anything else takes its checked `kind` as the tag, never "is the
 //    protection column non-empty": pool and swap terms live there too, so
@@ -1408,18 +1414,23 @@ function isSwapMove(pk,mv){
 // A pure function, no DOM, so tests run it under JavaScriptCore.
 const PICK_TAG={protected:" (Protected)",swap:" (Swap)",
                 conditional:" (Conditional)",frozen:" (Frozen)"};
-function pickTitle(pk,src,inZone,asSwap){
+function pickTitle(pk,src,inZone,asSwap,dest){
   const R=(pk.round||1)===1?"1st":"2nd";
   const Y=pk.span||pk.year;          // a rolling debt shows its years: "2027-29"
   const who=pk.origin===src&&!inZone?"own":pk.origin;
+  // staged as a NEW swap: the receiver ends with the better of its own pick
+  // and this one, so the title names both teams, like the line under it
+  // ("2028 BOS/SAS 1st Swap (Best) / best of BOS/SAS")
+  if(asSwap&&dest&&!pk.swap_right)
+    return `${Y} ${[...new Set([dest,pk.origin])].sort().join("/")} ${R} Swap (Best)`;
   if(pk.swap_right||asSwap)
     return `${Y} ${pk.swap_right&&pk.cpty?pk.cpty:pk.origin} ${R} Swap (Best)`;
-  if(pk.kind==="pool"){
+  if(pk.kind==="pool"||pk.kind==="swap"){
     const terms=String(pk.card||"").split(";")[0].replace(/\([^)]*\)/g,"").trim();
     const set=[...new Set(terms.match(/\b[A-Z]{3}\b/g)||[])].sort();
     const simple=terms.match(/^(best|worst|\d+(?:st|nd|rd|th)-best) of [A-Z]{3}(?:\/[A-Z]{3})+$/);
     if(set.length>1)
-      return `${Y} ${set.join("/")} ${R}`
+      return `${Y} ${set.join("/")} ${R}`+(pk.kind==="swap"?" Swap":"")
         +(simple?` (${simple[1][0].toUpperCase()+simple[1].slice(1)})`:"");
   }
   if(pk.end==="best"&&pk.cpty) return `${Y} ${pk.cpty} ${R} Swap (Best)`;
@@ -1457,7 +1468,7 @@ function pickHTML(pk,src,key,inZone,asSwap,dest){
     const swp=o=>(rnd===1&&!isRight&&!pk.claim)?`<button class="mv sw" data-swap="${key}" data-to="${o}" title="Trade as a swap right (worse of the two picks)">&#8644; swap</button>`:"";
     btn=(rnd===1&&!isRight&&!pk.claim)?others.map(o=>swp(o)).join(""):"";
   }
-  const lbl=pickTitle(pk,src,inZone,asSwap);
+  const lbl=pickTitle(pk,src,inZone,asSwap,dest);
   // a pool share is titled by its group, so it wears the round badge and its
   // own logo like any pick; only one that can move ONLY as a swap keeps the
   // swap badge, which is the one cue that it trades as a swap
