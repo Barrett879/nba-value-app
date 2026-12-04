@@ -282,6 +282,13 @@ body{background:transparent;color:var(--fg1);
    shorthand, which would reset background-image and wipe the wash. */
 .card.inc{border-left:3px solid var(--good)}
 .card.dovr{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+/* A pick dragged over a team's Receives box: a bar in the gap where it will land
+   (zoneSlot picks the card, above it or below it). The box's cards are already
+   position:relative (.zone > *). */
+.zone .card.insb::before,.zone .card.insa::after{content:"";position:absolute;left:8px;right:8px;
+  height:3px;border-radius:2px;background:var(--teal);pointer-events:none}
+.zone .card.insb::before{top:-5px}
+.zone .card.insa::after{bottom:-5px}
 .fasal{width:58px;background:var(--card);color:var(--fg1);border:1px solid var(--line);
   border-radius:7px;padding:.25rem .3rem;font-size:.72rem;flex:0 0 auto}
 .cashrow{display:flex;align-items:center;gap:.45rem;font-size:.72rem;color:var(--fg4);margin-top:.6rem}
@@ -849,6 +856,99 @@ const fmtM=x=>"$"+x.toFixed(1)+"M";
 function playerKey(abbr,n){return "P|"+abbr+"|"+n}
 function pickKey(abbr,i){return "K|"+abbr+"|"+i}
 
+// ── the Receives box's order ─────────────────────────────────────────────────
+// A team's received picks sit in its Receives box in state.moves order, and that
+// is the order a share link carries them in too (serialize walks the same
+// object), so an arrangement survives the link and the link preview names the
+// first picks first. Barrett, 2026-12-04: "i want to be able to move the celtics
+// 2027 1st to the top". Players never sit in the box (they land in the roster
+// grid, whose order is cosmetic: state.order). Pure state, no DOM; the tests run
+// this block under JavaScriptCore.
+const isZoneKey=k=>String(k).startsWith("K|");
+// the key of the asset being dragged, which dragover cannot read off the event
+let dragKey=null;
+// Only an asset of a team on this board can move. Anything else dragged onto a
+// team arrives as a key too: a text selection, the share link the copy button
+// leaves selected, a card from another window. Storing one froze the board
+// (render() threw on DATA.teams[src].picks) until Reset or a reload. Older than
+// the box order; found by its review, 2026-12-04.
+function isAsset(key){
+  const [kind,src,id]=String(key).split("|");
+  const T=picked().includes(src)?DATA.teams[src]:null;
+  if(!T||id===undefined) return false;
+  if(kind==="P") return T.players.some(p=>p.n===id);
+  if(kind==="F") return (DATA.fas&&DATA.fas[src]||[]).some(x=>x.n===id);
+  return kind==="K"&&/^\d+$/.test(id)&&!!T.picks[Number(id)];
+}
+function zoneKeys(a){
+  return Object.keys(state.moves).filter(k=>isZoneKey(k)&&state.moves[k].to===a);
+}
+// Put team a's received picks in the order given. They trade places among the
+// slots they already hold, so every other move keeps its own. Anything but a
+// rearrangement of exactly those picks changes nothing and returns false.
+function orderZone(a,ord){
+  const cur=zoneKeys(a);
+  if(ord.length!==cur.length||new Set(ord).size!==ord.length||!ord.every(k=>cur.includes(k)))
+    return false;
+  const next={};
+  let i=0;
+  for(const [k,mv] of Object.entries(state.moves))
+    if(isZoneKey(k)&&mv.to===a){const nk=ord[i++]; next[nk]=state.moves[nk];}
+    else next[k]=mv;
+  state.moves=next;
+  return true;
+}
+// Route an asset to dest, keeping its extras (swap, salary, tpe) intact;
+// sending it back to its own team is a return. A pick that changes boxes joins
+// the END of its new one, as a fresh arrival does: a reassigned object key keeps
+// its old slot, which would drop it into the middle of the new box. False when
+// nothing can move (not an asset on this board).
+function placeMove(key,dest){
+  if(!isAsset(key)||!picked().includes(dest)) return false;
+  const src=key.split("|")[1];
+  // A pick already in dest's box: nothing moves, so neither team's tab changes
+  // either. Before this guard a reorder that missed every card flipped BOTH
+  // panels to Picks with the order unchanged (review, 2026-12-04).
+  if(dest!==src&&isZoneKey(key)&&(state.moves[key]||{}).to===dest) return true;
+  // Land on the tab that will actually show what just moved. Without this you
+  // can drop a player into a team sitting on its TE tab and watch him vanish:
+  // he is in the roster pane, which is not the one on screen.
+  const pane=key[0]==="P"||key[0]==="F"?"players":"picks";
+  state.tab[dest]=pane; state.tab[src]=pane;
+  if(dest===src){ delete state.moves[key]; return true; }
+  const prev=state.moves[key]||{};
+  const mv={...prev,to:dest,swap:prev.swap||false};
+  if(key[0]==="F"&&mv.salary==null){
+    const fa=(DATA.fas&&DATA.fas[src]||[]).find(x=>"F|"+src+"|"+x.n===key);
+    mv.salary=state._faSal||(fa?fa.value:2.1);
+  }
+  if(isZoneKey(key)&&prev.to&&prev.to!==dest) delete state.moves[key];
+  state.moves[key]=mv;
+  return true;
+}
+// Where a pick dropped into a box lands, from the drop's height: before the
+// first card whose middle is below it, else after the last card. `cards` is
+// [[key, top, bottom], ...] in box order WITHOUT the dragged pick, so every
+// point in the box has a spot: a card's upper or lower half, the gap between two
+// cards, the label above the first one. Null when there is nothing to land by.
+function zoneSlot(cards,y){
+  for(const [k,top,bottom] of cards) if(y<(top+bottom)/2) return [k,false];
+  return cards.length?[cards[cards.length-1][0],true]:null;
+}
+// Put a pick into team a's box beside target: before it, or after it. A pick
+// already in the box just moves; one from anywhere else arrives at that spot.
+// False for a drop the box should handle as a plain move: a player, a pick
+// with no spot beside itself, or a team's own pick coming home (a return).
+function dropInZone(a,key,target,after){
+  if(!isZoneKey(key)||key===target||key.split("|")[1]===a) return false;
+  if(!isZoneKey(target)||!state.moves[target]||state.moves[target].to!==a) return false;
+  if((!state.moves[key]||state.moves[key].to!==a)&&!placeMove(key,a)) return false;
+  const ord=zoneKeys(a).filter(k=>k!==key);
+  ord.splice(ord.indexOf(target)+(after?1:0),0,key);
+  return orderZone(a,ord);
+}
+// ── end of the Receives box's order ──────────────────────────────────────────
+
 function buildTrade(){
   const tt={};
   for(const a of picked()){
@@ -1077,11 +1177,13 @@ function render(){
       return `<button class="ptab${k===cur?" on":""}${o?"":" empty"}" data-tab="${k}" data-tabteam="${a}"
         ${o?"":"disabled"}>${label}<span class="tcount">${n}</span></button>`;}).join("")+`</div>
       <div class="zone" data-drop="${a}"><div class="zl">Receives (drag players or picks here)</div>`;
+    // two or more picks here can be dragged into any order (see orderZone)
+    const canOrder=incoming.filter(([key])=>isZoneKey(key)).length>1;
     for(const [key,mv] of incoming){
-      const [kind,src,id]=key.split("|");
-      if(kind!=="P"&&kind!=="F"){               // players land in the roster grid
+      const [,src,id]=key.split("|");
+      if(isZoneKey(key)){                       // players land in the roster grid
         const pk=DATA.teams[src].picks[Number(id)];
-        html+=pickHTML(pk,src,key,true,isSwapMove(pk,mv),a);
+        html+=pickHTML(pk,src,key,true,isSwapMove(pk,mv),a,canOrder);
       }
     }
     html+=`</div><div class="pbody">`;
@@ -1475,7 +1577,7 @@ function owedHTML(o,src){
     <div class="who"><div class="nm">${esc(owedTitle(o,src))}</div>
     <div class="sub">${esc(o.card||"")}</div></div></div>`;
 }
-function pickHTML(pk,src,key,inZone,asSwap,dest){
+function pickHTML(pk,src,key,inZone,asSwap,dest,canOrder){
   const others=picked().filter(x=>x!==src);
   const rnd=pk.round||1;
   const isRight=!!pk.swap_right;
@@ -1517,7 +1619,8 @@ function pickHTML(pk,src,key,inZone,asSwap,dest){
   // ("2027 GSW/HOU/IND/MIA/OKC/PHI/PHX 2nd (Worst)") was cut to
   // "GSW/HOU/IND/MIA/O...": allow a break after every slash, in both lines.
   const wrap=s=>s.replace(/\//g,"/<wbr>");
-  return `<div class="card pick" draggable="true" data-key="${key}">${logo}
+  return `<div class="card pick" draggable="true" data-key="${key}"${
+    canOrder?` title="Drag up or down to reorder"`:""}>${logo}
     <div class="who"><div class="nm">${wrap(esc(lbl))}</div>
     <div class="sub">${wrap(sub)}</div></div>${btn?`<div class="mvs">${btn}</div>`:""}</div>`;
 }
@@ -1644,20 +1747,43 @@ function wire(){
       if(!c.dataset.key){e.preventDefault();return;}   // locked "Owed to" card
       e.dataTransfer.setData("text/plain",c.dataset.key);
       e.dataTransfer.effectAllowed="move";
+      dragKey=c.dataset.key;
       c.classList.add("dragging");
       const inp=c.querySelector("input.fasal");
       state._faSal=inp?Math.round(Math.max(1,Number(inp.value)||0)*10)/10:null;
     });
-    c.addEventListener("dragend",()=>c.classList.remove("dragging"));
+    c.addEventListener("dragend",()=>{c.classList.remove("dragging"); dragKey=null;});
   });
+  // A Receives box. A player dropped here joins the roster, and a team's own
+  // pick goes home. Any other pick lands at the spot under the pointer, shown by
+  // a bar while it hovers: on a card, between two, or on the label above the
+  // first ("move the celtics 2027 1st to the top", Barrett, 2026-12-04). A pick
+  // already in the box just moves there, which is how the box is reordered.
   root.querySelectorAll("[data-drop]").forEach(z=>{
-    z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("over");});
-    z.addEventListener("dragleave",()=>z.classList.remove("over"));
+    const a=z.dataset.drop;
+    const boxCards=()=>[...z.querySelectorAll(".card[data-key]")];
+    const slotOf=(key,y)=>zoneSlot(boxCards().filter(c=>c.dataset.key!==key)
+      .map(c=>{const r=c.getBoundingClientRect(); return [c.dataset.key,r.top,r.bottom];}),y);
+    const lands=k=>!!k&&isZoneKey(k)&&k.split("|")[1]!==a;
+    const unmark=()=>boxCards().forEach(c=>c.classList.remove("insb","insa"));
+    z.addEventListener("dragover",e=>{
+      e.preventDefault(); z.classList.add("over"); unmark();
+      const s=lands(dragKey)&&slotOf(dragKey,e.clientY);
+      const c=s&&boxCards().find(x=>x.dataset.key===s[0]);
+      if(c) c.classList.add(s[1]?"insa":"insb");
+    });
+    z.addEventListener("dragleave",e=>{
+      if(e.relatedTarget&&z.contains(e.relatedTarget)) return;   // still inside
+      z.classList.remove("over"); unmark();
+    });
     z.addEventListener("drop",e=>{
-      e.preventDefault(); z.classList.remove("over");
+      e.preventDefault(); z.classList.remove("over"); unmark();
       const key=e.dataTransfer.getData("text/plain");
       if(!key) return;
-      moveTo(key,z.dataset.drop);
+      e.stopPropagation();                         // the box decides; the panel adds nothing
+      const s=lands(key)&&slotOf(key,e.clientY);
+      if(s&&dropInZone(a,key,s[0],s[1])){ dragKey=null; render(); return; }
+      moveTo(key,a);
     });
   });
   // roster cards accept drops for REARRANGING within the same team's board
@@ -1692,24 +1818,9 @@ function wire(){
 }
 
 function moveTo(key,dest){
-  // route an asset to dest, keeping its extras (swap, salary, tpe) intact;
-  // dropping it back on its own team is a return
-  const src=key.split("|")[1];
-  // Land on the tab that will actually show what just moved. Without this you
-  // can drop a player into a team sitting on its TE tab and watch him vanish:
-  // he is in the roster pane, which is not the one on screen.
-  const pane=key[0]==="P"||key[0]==="F"?"players":"picks";
-  state.tab[dest]=pane; state.tab[src]=pane;
-  if(dest===src){ delete state.moves[key]; }
-  else{
-    const prev=state.moves[key]||{};
-    const mv={...prev,to:dest,swap:prev.swap||false};
-    if(key[0]==="F"&&mv.salary==null){
-      const fa=(DATA.fas&&DATA.fas[src]||[]).find(x=>"F|"+src+"|"+x.n===key);
-      mv.salary=state._faSal||(fa?fa.value:2.1);
-    }
-    state.moves[key]=mv;
-  }
+  // a drop on a team's box or anywhere on its board (placeMove has the rules)
+  dragKey=null;
+  placeMove(key,dest);
   render();
 }
 if(DATA.initial) restore(DATA.initial);
