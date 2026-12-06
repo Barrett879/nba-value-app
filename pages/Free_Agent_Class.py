@@ -83,40 +83,44 @@ def _predicted_M(name: str):
 # instead of leaving the board headed with an offseason that has closed.
 _FA_YEAR = int(SEASONS[0][:4]) + 1
 
-# ── Which free agents: the ones a team can sign TODAY, or next summer's class ──
+# ── Which free agents: next summer's class, or the ones a team can sign TODAY ──
 # The nav calls this page "Current Free Agents", and until 2026-12-06 it showed
 # only the class: players under contract whose deals end this season. A player
 # signable right now (Bruce Brown, cut from an NYK camp deal) has no 2026-27
 # salary or stats row and could never appear (Barrett: "its call current free
-# agents, but there's no way to see current free agents right now"). So the page
-# opens on who is available now and the class is one click away. ?view=class
-# opens the class directly, and the URL follows the switch so a link keeps it.
-_VIEWS = ("Available now", f"{_FA_YEAR} class")
+# agents, but there's no way to see current free agents right now"), so
+# "Available now" was added. The class is first and the default (Barrett, the
+# same day: "swap the positions of the bubbles, so it's auto 27 class").
+# ?view=now opens Available now directly and the URL follows the switch, so a
+# link keeps it. The class needs no parameter; an old ?view=class link still
+# lands on it.
+_CLASS_VIEW, _NOW_VIEW = f"{_FA_YEAR} class", "Available now"
+_VIEWS = (_CLASS_VIEW, _NOW_VIEW)
 # The URL wins whenever it changed since this page last wrote it: a first visit,
-# the nav's "Current Free Agents" link, a shared ?view=class link, Back. A keyed
+# the nav's "Current Free Agents" link, a shared ?view=now link, Back. A keyed
 # widget otherwise keeps its session value and ignores the URL entirely.
 _url_view = st.query_params.get("view")
 if st.session_state.get("_fa_view_url", "unset") != _url_view:
-    st.session_state["fa_view"] = _VIEWS[1] if _url_view == "class" else _VIEWS[0]
+    st.session_state["fa_view"] = _NOW_VIEW if _url_view == "now" else _CLASS_VIEW
 
 
 def _keep_one_view():
     # Clicking the lit pill again deselects it, which left the page showing a
     # view with neither button lit. Put the last view back instead.
     if st.session_state.get("fa_view") is None:
-        st.session_state["fa_view"] = st.session_state.get("_fa_view_last") or _VIEWS[0]
+        st.session_state["fa_view"] = st.session_state.get("_fa_view_last") or _CLASS_VIEW
 
 
 _fa_view = st.pills("View", _VIEWS, key="fa_view", label_visibility="collapsed",
-                    on_change=_keep_one_view) or _VIEWS[0]
+                    on_change=_keep_one_view) or _CLASS_VIEW
 st.session_state["_fa_view_last"] = _fa_view
-if _fa_view == _VIEWS[1]:
-    st.query_params["view"] = "class"
+if _fa_view == _NOW_VIEW:
+    st.query_params["view"] = "now"
 elif "view" in st.query_params:
     del st.query_params["view"]
 st.session_state["_fa_view_url"] = st.query_params.get("view")
 
-if _fa_view == _VIEWS[0]:
+if _fa_view == _NOW_VIEW:
     _now_season = SEASONS[0]
     _now_board = build_ranked_blended(_now_season)
     # The same status inputs the home page passes classify_fa_status, so a
