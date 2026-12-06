@@ -1812,6 +1812,9 @@ table.hv-table{width:100%;border-collapse:collapse;font-size:0.85rem;
 .hv-table tbody tr:nth-child(even) td{background:var(--row-tint);}
 .hv-table tbody tr:hover td{background:var(--panel-hover);}  /* must follow zebra */
 .hv-table tbody tr:last-child td{border-bottom:none;}
+/* html_table(group_col=...): a rule above the first row of each group, e.g. each
+   season on the Free Agent page when "Last played season matters" is on. */
+.hv-table tbody tr.hv-grp-start:not(:first-child) td{border-top:2px solid var(--panel-line);}
 /* Status / label chips inside table cells (and reused by page banners). */
 .hv-chip{display:inline-block;padding:0.05rem 0.45rem;border-radius:999px;
   font-size:0.64rem;font-weight:800;letter-spacing:0.04em;border:1px solid currentColor;
@@ -1855,11 +1858,32 @@ _HV_SORT_SCRIPT = """
   var doc = window.parent.document;
   if (doc.__hvSortInit) return;
   doc.__hvSortInit = true;
+  // One comparison for every sortable table, pure so the tests can run it. A
+  // table built with html_table(group_col=...) passes its group values ga/gb:
+  // groups always run newest first (descending), whatever the click, and the
+  // clicked column only orders rows WITHIN a group. Without a group (ga is
+  // undefined) this is the comparison every table always had.
+  function hvCompare(av, bv, numeric, asc, ga, gb) {
+    if (ga !== undefined && ga !== gb) return ga < gb ? 1 : -1;
+    if (numeric) {
+      av = parseFloat(av); bv = parseFloat(bv);
+      if (isNaN(av)) av = -Infinity; if (isNaN(bv)) bv = -Infinity;
+      return asc ? av - bv : bv - av;
+    }
+    av = (av || '').toLowerCase(); bv = (bv || '').toLowerCase();
+    return av < bv ? (asc ? -1 : 1) : av > bv ? (asc ? 1 : -1) : 0;
+  }
+  // Which rows start a group, given the group values in display order.
+  function hvGroupStarts(vals) {
+    return vals.map(function (v, i) { return i === 0 || v !== vals[i - 1]; });
+  }
   function hvSort(th) {
     var tr = th.parentNode, table = th.closest('table'), tbody = table.querySelector('tbody');
     var idx = Array.prototype.indexOf.call(tr.children, th);
     var numeric = th.hasAttribute('data-num');
     var asc = th.getAttribute('data-dir') !== 'asc';
+    var gattr = table.getAttribute('data-group');
+    var gi = gattr === null ? -1 : parseInt(gattr, 10);
     Array.prototype.forEach.call(tr.children, function (o) {
       o.removeAttribute('data-dir');
       o.setAttribute('aria-sort', 'none');
@@ -1878,23 +1902,21 @@ _HV_SORT_SCRIPT = """
       var n = r.nextElementSibling;
       return [r, (n && n.className && n.className.indexOf('hv-det-row') >= 0) ? n : null];
     });
+    function cellV(r, i) { var c = r.children[i]; return c ? c.getAttribute('data-v') : null; }
     pairs.sort(function (pa, pb) {
       var a = pa[0], b = pb[0];
-      var ac = a.children[idx], bc = b.children[idx];
-      var av = ac ? ac.getAttribute('data-v') : null;
-      var bv = bc ? bc.getAttribute('data-v') : null;
-      if (numeric) {
-        av = parseFloat(av); bv = parseFloat(bv);
-        if (isNaN(av)) av = -Infinity; if (isNaN(bv)) bv = -Infinity;
-        return asc ? av - bv : bv - av;
-      }
-      av = (av || '').toLowerCase(); bv = (bv || '').toLowerCase();
-      return av < bv ? (asc ? -1 : 1) : av > bv ? (asc ? 1 : -1) : 0;
+      return hvCompare(cellV(a, idx), cellV(b, idx), numeric, asc,
+                       gi >= 0 ? (cellV(a, gi) || '') : undefined,
+                       gi >= 0 ? (cellV(b, gi) || '') : undefined);
     });
     pairs.forEach(function (pr) {
       tbody.appendChild(pr[0]);
       if (pr[1]) tbody.appendChild(pr[1]);
     });
+    if (gi >= 0) {
+      var starts = hvGroupStarts(pairs.map(function (pr) { return cellV(pr[0], gi) || ''; }));
+      pairs.forEach(function (pr, i) { pr[0].classList.toggle('hv-grp-start', starts[i]); });
+    }
   }
   doc.addEventListener('click', function (e) {
     var th = e.target.closest ? e.target.closest('.hv-table th[data-sortable]') : null;
@@ -1988,7 +2010,8 @@ def _css_len(v) -> str:
 
 def html_table(df, *, formatters=None, styles=None, aligns=None,
                numeric=None, helps=None, height=560, row_style=None,
-               max_rows=1000, raw=None, detail=None, detail_col=None):
+               max_rows=1000, raw=None, detail=None, detail_col=None,
+               group_col=None):
     """Render a DataFrame as a themed, sortable HTML table (follows light/dark).
 
     formatters: {col: value -> display str}          (default str(value))
@@ -1997,6 +2020,12 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     numeric:    iterable of cols sorted by raw numeric value
     helps:      {col: tooltip text}                   (header title=)
     row_style:  row_dict -> css str for the <tr> (e.g. peak-season highlight)
+    group_col:  a column whose groups never mix under click-to-sort: rows stay
+                in DESCENDING order of its sort value (newest season first)
+                and the clicked column orders rows WITHIN each group, either
+                direction. Pass df already in that order; a divider marks
+                where each group starts. The Free Agent page's "Last played
+                season matters" switch (Barrett, 2026-12-06).
     height:     the wrapper's CSS max-height. An int is pixels; a STRING is used
                 verbatim, so a call site can pass "calc(100vh - 160px)" and get a
                 box bounded by the SCREEN instead of by a row count. Prefer the
@@ -2033,6 +2062,9 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     cols = list(df.columns)
 
     _acl = {"right": ' class="tar"', "center": ' class="tac"'}   # left is default
+    _gi = cols.index(group_col) if (group_col is not None and group_col in cols) else None
+    _gattr = f' data-group="{_gi}"' if _gi is not None else ""
+    _prev_group = object()
     head = []
     for c in cols:
         al = aligns.get(c, "left")
@@ -2106,7 +2138,13 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
                 f'{_acl.get(al, "")}{style_attr}>{cell}</td>'
             )
         rstyle = row_style(rd) if row_style else ""
-        tr_open = f'<tr style="{rstyle}">' if rstyle else "<tr>"
+        gcls = ""
+        if _gi is not None:
+            _g = str(rd.get(group_col))
+            if _g != _prev_group:
+                gcls = ' class="hv-grp-start"'
+            _prev_group = _g
+        tr_open = (f'<tr{gcls} style="{rstyle}">' if rstyle else f"<tr{gcls}>")
         rows_html.append(tr_open + "".join(tds) + "</tr>")
         if detail is not None and _detail_html:
             # Empty cells for every column BEFORE the disclosure, then one
@@ -2125,12 +2163,23 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
             f'color:var(--fg-5);font-style:italic;padding:0.6rem">'
             f'Showing top {max_rows:,} of {n_total:,} rows</td></tr>'
         )
-    st.markdown(
-        f'<div class="hv-table-wrap" style="max-height:{_css_len(height)}">'
-        f'<table class="hv-table"><thead><tr>{"".join(head)}</tr></thead>'
-        f'<tbody>{"".join(rows_html)}</tbody></table></div>',
-        unsafe_allow_html=True,
-    )
+    _table = (f'<div class="hv-table-wrap" style="max-height:{_css_len(height)}">'
+              f'<table class="hv-table"{_gattr}><thead><tr>{"".join(head)}</tr></thead>'
+              f'<tbody>{"".join(rows_html)}</tbody></table></div>')
+    # A FRESH table whenever its content changes. The click-to-sort script moves
+    # rows around in the page; Streamlit then patches the rows it remembers BY
+    # POSITION, so a header click followed by any filter change left the new rows
+    # scrambled (#1, #2, #4, #3, #10, #15 on the Free Agent class board, 12-06)
+    # with a stale sort arrow. An element whose NAME carries the content's hash
+    # is a different element to React once the content changes, so the old rows
+    # are thrown away instead of patched; unchanged content keeps the same name,
+    # so a sort survives reruns that change nothing. display:contents gives it no
+    # box, and the wrap and table inside are exactly as before (app.py styles
+    # `.hv-table-wrap > table`). The outer div keeps the markdown HTML block a
+    # block: it must open with a known block tag.
+    _tag = "hv-t-" + hashlib.md5(_table.encode("utf-8")).hexdigest()[:12]
+    st.markdown(f'<div class="hv-tbl-host"><{_tag} style="display:contents">{_table}</{_tag}></div>',
+                unsafe_allow_html=True)
 
 
 def stat_cards(items):

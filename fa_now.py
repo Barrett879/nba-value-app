@@ -46,6 +46,18 @@ def select_available_now(board: pd.DataFrame, status_of, fm=None) -> pd.DataFram
     return out.sort_values("barrett_score", ascending=False).reset_index(drop=True)
 
 
+def order_available_now(rows: pd.DataFrame, by_season: bool) -> pd.DataFrame:
+    """The table's starting order. With `by_season` (the "Last played season
+    matters" switch, Barrett 2026-12-06) the newest season comes first, then the
+    one before, and Barrett Score orders players WITHIN a season; without it,
+    Barrett Score alone. The table's click-to-sort keeps the same season grouping
+    (html_table group_col), so any column the user clicks sorts within seasons."""
+    if not by_season or rows.empty:
+        return rows.sort_values("barrett_score", ascending=False, kind="mergesort")
+    return rows.sort_values(["score_season", "barrett_score"], ascending=[False, False],
+                            kind="mergesort")
+
+
 def render_available_now(board: pd.DataFrame, *, status_of, position_of, predicted,
                          max_norms=frozenset(), fa_year: int, fm=None) -> None:
     """Draw the view: caption, a position filter, the table, the legend."""
@@ -56,13 +68,22 @@ def render_available_now(board: pd.DataFrame, *, status_of, position_of, predict
         "Unsigned players any team can sign today, ranked by Barrett Score. "
         f"Players under contract whose deals end this season are in the {fa_year} class."
     )
-    pos = st.selectbox("Position", POSITIONS, key="fa_now_pos")
+    c_pos, c_season = st.columns([1, 2], vertical_alignment="bottom")
+    with c_pos:
+        pos = st.selectbox("Position", POSITIONS, key="fa_now_pos")
+    with c_season:
+        by_season = st.toggle(
+            "Last played season matters", key="fa_now_by_season",
+            help="Does the last season he played matter to you? When on, the most "
+                 "recent season stays on top, then the one before, whatever column "
+                 "you sort by. Within each season, the column you click sets the order.")
     shown = rows
     if pos != "All":
         shown = rows[rows["Pos"].astype(str).str.contains(pos, regex=False, na=False)]
+    shown = order_available_now(shown, by_season)
 
     render_rail("Right now", "Available free agents", count=f"{len(shown)} players",
-                meta="best Barrett Score first")
+                meta=("newest season first" if by_season else "best Barrett Score first"))
 
     table = pd.DataFrame({
         "#": range(1, len(shown) + 1),
@@ -134,6 +155,7 @@ def render_available_now(board: pd.DataFrame, *, status_of, position_of, predict
                 "Predicted": "The Contract Predictor's projection of his next deal. “—” = not precomputed for this player.",
             },
             height=min(820, max(220, len(table) * 38 + 46)),
+            group_col="Season" if by_season else None,
         )
 
     n = len(shown)
@@ -145,6 +167,9 @@ def render_available_now(board: pd.DataFrame, *, status_of, position_of, predict
         "**Proj. Value** = salary of the player at the same Barrett Score rank, "
         "a market-rate anchor for what he should cost.  \n"
         "**Predicted** = the Contract Predictor's projection of his next deal.  \n"
+        + ("**Grouped by season**: the newest season stays on top; clicking a column "
+           "sorts within each season.  \n" if by_season else "")
+        +
         "**Not listed**: retired players, players in the G League or overseas, and anyone "
         "still on waivers (until he clears, a team can only claim him)."
     )
