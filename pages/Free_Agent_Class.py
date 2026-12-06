@@ -21,7 +21,6 @@ from utils import (
     color_next_contract, style_rookie_salary, color_value_diff, render_nav, render_page_chrome,
     theme_fig, html_table, render_rail,
     render_barrett_score_explainer, _bootstrap_warm,
-    verified_as_of as _utils_verified_as_of
 )
 
 logger = logging.getLogger(__name__)
@@ -180,17 +179,8 @@ except Exception:
     _decisions = {}
 
 
-def _offseason_as_of() -> str:
-    """When the OFFSEASON records were last verified, via utils.verified_as_of.
-
-    This caption claims "signings and option decisions", which are pre-opener
-    facts and final once the season starts. master_roster was dropped from the
-    group on 2026-11-19 because it keeps moving all season, so letting it drive
-    this date asserted a re-check of signings and options that nobody did; the
-    roster's own freshness is published on the home page, so it still cannot go
-    stale unnoticed. The scan itself used to be a third copy of app.py's.
-    """
-    return _utils_verified_as_of("offseason")
+# No "Signings and option decisions verified as of <date>" caption: removed at
+# Barrett's request (2026-12-06). It read utils.verified_as_of("offseason").
 
 
 def _signing_status(name: str) -> str:
@@ -587,23 +577,26 @@ def _sty_score(v, _row):
         return ""
     return f"background:linear-gradient(90deg,var(--bar-tint) {pct:.0f}%,transparent 0)"
 
+# The model's track record lives in the Predicted header's hover text, not in a
+# caption over the table (Barrett, 2026-12-06: show it "if you hover over
+# predicted"). A title attribute is plain text: no ** and no \$ escaping here.
+# The blank line shows as a paragraph break in the tooltip; html_table writes it
+# as &#10;, because a raw blank line would end the table's markdown HTML block.
+_predicted_help = ("The Contract Predictor's model projection: what the model thinks "
+                   "this player signs for today. “—” = not precomputed for this player.")
 if _scorecard:
     # TWO DIFFERENT SETS, so two separate sentences. The percentage is scored over
     # the signings the model PROJECTED and _scorecard carries that denominator;
     # _n_tracked counts the signings on this board, scored or not. Joining them
     # with "N of those players" was true only while _signed was the scored subset,
     # and stopped being true on 2026-11-21.
-    st.caption(
-        f"The model's 2026 projections landed within \\$4M on "
-        f"**{_scorecard['within_4M']}%** of the **{_scorecard['n']}** signings it "
-        f"projected (median miss \\${_scorecard['median_err_M']}M). "
-        f"**{_n_tracked}** players on this board signed a 2026 deal; set **Show** "
-        "to **Signed** to see them, or **Available** for who's still on the market."
+    _predicted_help += (
+        f"\n\nThe model's 2026 projections landed within $4M on "
+        f"{_scorecard['within_4M']}% of the {_scorecard['n']} signings it "
+        f"projected (median miss ${_scorecard['median_err_M']}M). "
+        f"{_n_tracked} players on this board signed a 2026 deal; set Show "
+        "to Signed to see them, or Available for who's still on the market."
     )
-
-_as_of = _offseason_as_of()
-if _as_of:
-    st.caption(f"Signings and option decisions verified as of {_as_of}.")
 
 html_table(
     fa_fmt,
@@ -638,7 +631,7 @@ html_table(
         "Δ Market": "Actual − Projected. Negative (green) = underpaid; positive (red) = overpaid.",
         "Outcome": "What happened to this free agent: PO Opt In / Opt Out (player option), TO Picked Up / Declined (team option), and/or Signed. Falls back to the pending option figure if undecided.",
         "Status": "UFA = unrestricted · RFA = restricted (right of first refusal) · PO/TO = player/team option.",
-        "Predicted": "The Contract Predictor's model projection: what the model thinks this player signs for today. “—” = not precomputed for this player.",
+        "Predicted": _predicted_help,
     },
     height=min(820, max(220, len(fa_fmt) * 38 + 46)),
 )
@@ -646,12 +639,18 @@ html_table(
 # Export CSV removed at Barrett's request (2026-11-01). The caption had a
 # column of its own only to sit beside that button, so it goes back to full
 # width rather than leaving an empty sixth on its left.
+#
+# One term per line, each line starting with the bold word it defines (Barrett,
+# 2026-12-06; the Rankings legends work the same way). The breaks are markdown
+# HARD breaks (two trailing spaces before the newline), never blank lines: a
+# blank line makes each sentence its own <p> and adds paragraph margins.
+_n_fa = len(fa_display)
 st.caption(
-    f"**{len(fa_display)}** free agents shown · "
+    f"**{_n_fa}** free agent{'' if _n_fa == 1 else 's'} shown.  \n"
     "**Proj. Value** = salary of the player at the same Barrett Score rank in the current pool, "
-    "a market-rate anchor for what this player should cost. "
-    "**Δ Market**: green = underpaid (will demand raise) · red = overpaid (value risk). "
-    "Purple salary with the small RS mark = rookie scale."
+    "a market-rate anchor for what this player should cost.  \n"
+    "**Δ Market**: green = underpaid (will demand raise) · red = overpaid (value risk).  \n"
+    "**Purple salary** with the small RS mark = rookie scale."
 )
 
 if not fa_display.empty:

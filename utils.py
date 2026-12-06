@@ -2036,7 +2036,12 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     for c in cols:
         al = aligns.get(c, "left")
         num = ' data-num="1"' if c in numeric else ""
-        tip = f' title="{html.escape(str(helps[c]), quote=True)}"' if c in helps else ""
+        # A tip may span lines, but the table goes out through st.markdown, where
+        # a BLANK line ends a raw-HTML block: "\n\n" inside a title would cut the
+        # table in two at that header. &#10; is the same line break to the
+        # browser and is no line at all to the markdown parser.
+        tip = (f' title="{html.escape(str(helps[c]), quote=True).replace(chr(10), "&#10;")}"'
+               if c in helps else "")
         head.append(
             f'<th data-sortable="1" tabindex="0" scope="col" aria-sort="none"'
             f'{num}{tip}{_acl.get(al, "")}>'
