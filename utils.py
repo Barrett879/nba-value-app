@@ -106,6 +106,7 @@ import os
 import pickle
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from functools import lru_cache
 import unicodedata
 from pathlib import Path
@@ -4097,6 +4098,214 @@ def unavailable_players(path: "Path | None" = None) -> dict:
     except Exception:
         logger.warning("unavailable_players.csv unreadable: everyone reads as available")
     return out
+
+
+# ── Who can a team sign TODAY ─────────────────────────────────────────────────
+# ONE rule for every surface that claims a player can be signed now: the home
+# page's FA Watch card, its board's "Free agents" pill and the player hub's
+# verdict line (app.py), and the Free Agent page's "Available now" view. It
+# lived in app.py as module-level sets until 2026-12-06, when the Free Agent
+# page needed it (Barrett: "its call current free agents, but there's no way to
+# see current free agents right now, like bruce brown"). Moved, not re-derived:
+# the last hand-copied version of this test is how a fix landed on the card and
+# left the tab wrong. The reasoning for each clause moved with it.
+FA_STATUSES = frozenset({"UFA", "RFA", "Player Option", "Team Option"})
+_ON_WAIVERS_RE = re.compile(r"on waivers until (\d{4}-\d{2}-\d{2})", re.I)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def master_roster_kinds() -> dict:
+    """{spelling: kind} from data/master_roster.csv, kind being standard,
+    two_way or free_agent.
+
+    `kind` is a ROSTER fact and that is exactly why it is read here. standard or
+    two_way means the player occupies a roster spot and cannot be signed.
+    free_agent means he is on the market, and the file's team column is then
+    the rights holder rather than an employer.
+
+    It is deliberately NOT a payment fact. A waived player keeps his guaranteed
+    money as his old team's dead money and still reads free_agent here, which is
+    how Gary Harris and D'Angelo Russell are both PAID an option they exercised
+    in June and free to sign anywhere. A guard built on `kind` therefore cannot
+    blank out a correct salary, which is what the reverted dead-money gate did.
+
+    It is also the only file in the repo that covers two-way deals at all: the
+    scraped salary feed omits them, so classify_fa_status falls through to a bare
+    "UFA" and players like Javon Small and Cormac Ryan reached the board as free
+    agents while under contract.
+
+    Empty dict on any failure, which collapses the roster clause in fa_market so
+    the board degrades to the signings and option-decision guards rather than to
+    a blank list."""
+    out = {}
+    try:
+        with open(Path(__file__).parent / "data" / "master_roster.csv") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip()
+                                    and not l.lstrip().startswith("#")):
+                if r.get("player"):
+                    out[r["player"]] = (r.get("kind") or "standard").strip()
+    except Exception:
+        logger.warning("master_roster.csv unreadable: FA availability falls back "
+                       "to the signings and option-decision guards only")
+    return out
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def master_roster_notes() -> dict:
+    """{spelling: notes} from master_roster, for the markers carried in prose."""
+    out = {}
+    try:
+        with open(Path(__file__).parent / "data" / "master_roster.csv") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip()
+                                    and not l.lstrip().startswith("#")):
+                if r.get("player"):
+                    out[r["player"]] = r.get("notes") or ""
+    except Exception:
+        pass
+    return out
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def option_decisions(year: int) -> dict:
+    """{norm: (decision, figure_M)} from data/option_decisions_<year>.csv."""
+    out = {}
+    name = f"option_decisions_{year}.csv"
+    try:
+        with open(Path(__file__).parent / "data" / name) as fh:
+            for r in csv.DictReader(l for l in fh if l.strip() and not l.lstrip().startswith("#")):
+                if r.get("player"):
+                    try:
+                        fig = float(r.get("figure_M") or 0) or None
+                    except ValueError:
+                        logger.warning("%s: unparseable figure_M %r for player %s",
+                                       name, r.get("figure_M"), r["player"])
+                        fig = None
+                    out[normalize(r["player"])] = ((r.get("decision") or "").strip(), fig)
+    except Exception:
+        pass
+    return out
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def on_waivers_norms(today: str) -> frozenset:
+    """Players master_roster says are STILL ON WAIVERS on `today` (YYYY-MM-DD).
+
+    A waived player is not signable until he clears, which is 4pm Central two
+    days after the release. Until then another team may only CLAIM him, so
+    calling him "best available free agent right now" is wrong in exactly the
+    way the card has been wrong three times before. Kevin Porter Jr. was
+    headlining it the morning after being cut, with his claim window still open.
+
+    The marker carries its own expiry date, so it clears itself and nobody has
+    to remember to come back and remove it. `today` is an argument so the cache
+    turns over with the date."""
+    out = set()
+    for nm, note in master_roster_notes().items():
+        m = _ON_WAIVERS_RE.search(note or "")
+        if m and today < m.group(1):
+            out.add(normalize(nm))
+    return frozenset(out)
+
+
+@dataclass(frozen=True)
+class FaMarket:
+    """Who is off the market and why, for one set of board players. Build it
+    with fa_market(); ask it in_class() / available_now() / mask()."""
+    market: frozenset          # master_roster calls him a free agent
+    off_market: frozenset      # under contract, or signed / opted in and not since freed
+    unavail: frozenset         # retired, G League or overseas
+    unavail_reason: dict       # norm -> "retired" / "g_league" / "overseas"
+    waivers: frozenset         # still on waivers today: claimable, not signable
+
+    def in_class(self, norm: str, status) -> bool:
+        """He reaches the market this cycle. WITHOUT the waivers exclusion: the
+        hub line only says he gets there, and being cut is how he got there, so
+        the claim holds while his claim window is still open. Retirement IS
+        excluded, and the difference is not an inconsistency. Waivers are a date
+        he passes through on his way onto the market; retirement means he never
+        arrives on it."""
+        return ((status in FA_STATUSES or norm in self.market)
+                and norm not in self.off_market and norm not in self.unavail)
+
+    def available_now(self, norm: str, status) -> bool:
+        """A team could sign him today: in_class and not still on waivers."""
+        return self.in_class(norm, status) and norm not in self.waivers
+
+    def mask(self, df, norm_col: str = "norm", status_col: str = "Status"):
+        """available_now over a frame, as a boolean Series aligned to df."""
+        norms = df[norm_col]
+        return ((df[status_col].isin(FA_STATUSES) | norms.isin(self.market))
+                & ~norms.isin(self.off_market)
+                & ~norms.isin(self.waivers)
+                & ~norms.isin(self.unavail))
+
+
+def fa_market(players, today: str | None = None) -> FaMarket:
+    """The off-market sets for these board players (spellings as the board
+    writes them). Three sources, each answering only what it can, plus
+    retirement and waivers:
+
+    1. A tracked signing beats a stale feed status (the FA Watch card headlined
+       James Harden hours after his 3yr/$97M).
+    2. A RESOLVED option is off the market too, and the signings guard cannot
+       see it, because an option exercise is deliberately NOT a tracked signing:
+       the salary was set years ago, so scoring the model against it is not a
+       fair test. Without this the card called Kevin Porter Jr. the best
+       available free agent while he was under contract to Milwaukee on the
+       $5.39M option he had exercised. po_in/to_in only: opting OUT, or having
+       an option declined, genuinely does put a player on the market. The file
+       is the offseason that set THIS season's contracts, SEASONS[0]'s year.
+    3. Roster truth, the only source that can retire an option at all. The
+       scraped feed records that an option EXISTS, never whether it was
+       exercised. It is also the only source that reaches two-way deals and the
+       exercises nobody wrote into the decisions file (DeAndre Ayton, Pat
+       Connaughton, Jamaree Bouyea, Daeqwon Plowden, Olivier-Maxence Prosper).
+       Joined through NameIndex, never a bare normalize() key: the roster spells
+       him "L.J. Cryer", "P.J. Hall", "K.J. Simpson" where the pool says "LJ
+       Cryer", "PJ Hall", "KJ Simpson", and an exact key reads all three as
+       unmentioned, which here would mean available.
+
+    A master_roster free_agent row OVERRIDES BOTH a tracked signing and an
+    exercised option, and that ordering is load-bearing. Both of those record a
+    PAST event; `kind` records the roster today, so when they disagree the
+    roster is simply the more recent fact.
+      - options: Gary Harris and D'Angelo Russell opted in in June and were
+        waived in September. They are paid that money AND free to sign.
+      - signings: Haywood Highsmith re-signed with PHX on 8/17, which is a
+        tracked row, and PHX waived him again on 10/17. The signings guard alone
+        kept him off the board as though the August deal still stood.
+    Only an EXPLICIT free_agent row overrides, so a tracked signing still wins
+    for a player master_roster does not mention. An EMPTY kind means master_roster
+    says nothing, never "under contract": Kennedy Chandler and Nicolas Batum have
+    no row in any contract file here, so absence has to mean show him.
+
+    4. Retirement, which no other clause can express. A retired player's row
+       still reads free_agent, correctly (he occupies nobody's roster spot), so
+       he lands in `market` and the feed goes on calling him a UFA forever. Both
+       are true and both are beside the point: "can be signed today" is false.
+       Westbrook was headlining the card. Resolved through NameIndex against the
+       BOARD's spelling: unavailable_players.csv writes "K.J. Simpson" where the
+       board writes "KJ Simpson", and a missed key fails OPEN.
+    5. Waivers: see on_waivers_norms."""
+    players = [str(p) for p in players]
+    kinds = NameIndex(master_roster_kinds())
+    kind_by_norm = {normalize(p): (kinds.get(p) or "") for p in players}
+    signed = set(tracked_signings())
+    resolved = {k for k, (d, _f) in option_decisions(int(SEASONS[0][:4])).items()
+                if d in ("po_in", "to_in")}
+    contracted = {n for n, k in kind_by_norm.items() if k in ("standard", "two_way")}
+    market = {n for n, k in kind_by_norm.items() if k == "free_agent"}
+    off_market = ((signed | resolved) - market) | contracted
+    gone = NameIndex(unavailable_players())
+    reason = {}
+    for p in players:
+        hit = gone.get(p)
+        if hit:
+            reason[normalize(p)] = hit.get("reason")
+    waivers = on_waivers_norms(today or _dt.date.today().isoformat())
+    return FaMarket(market=frozenset(market), off_market=frozenset(off_market),
+                    unavail=frozenset(reason), unavail_reason=reason,
+                    waivers=frozenset(waivers))
 
 
 def style_rookie_salary(row, rookie_scale: set):

@@ -21,17 +21,129 @@ from utils import (
     color_next_contract, style_rookie_salary, color_value_diff, render_nav, render_page_chrome,
     theme_fig, html_table, render_rail,
     render_barrett_score_explainer, _bootstrap_warm,
+    build_ranked_blended, CACHE_DIR, _pkl_load,
 )
+import fa_now
 
 logger = logging.getLogger(__name__)
 
-st.set_page_config(page_title="Free Agent Class", page_icon="static/favicon.svg", layout="wide")
+st.set_page_config(page_title="Free Agents", page_icon="static/favicon.svg", layout="wide")
 
 render_page_chrome()
 _bootstrap_warm()
 render_nav("Current Free Agents")
 
-st.title("Free Agent Class")
+st.title("Free Agents")
+
+import json as _json
+from pathlib import Path as _Path
+
+# Contract Predictor projection (model pcv) per FA, from the precomputed board cache
+# (build_fa_board.py writes value_M = projected_contract_value).
+#
+# ONE figure on every row. Until 2026-11-20 a player in the accuracy tracker got
+# his model_M instead, the projection made at the time of his 2026 signing, so
+# that Predicted minus Signed equalled the vs-Model miss. That served the
+# vs-Model column, which is gone, and it meant a board headed "2027 Free Agent
+# Board" published a 2026-era projection on 61 of its 286 rows and today's on
+# the other 225, with nothing marking which was which. They disagreed by up to
+# $6.2M: Moritz Wagner read $3.8M where today's model says $10.0M.
+def _load_pcv(rel: str) -> dict:
+    out = {}
+    try:
+        d = _json.loads((_Path(__file__).parent.parent / rel).read_text())
+        lst = d if isinstance(d, list) else next((v for v in d.values() if isinstance(v, list)), [])
+        for p in lst:
+            if isinstance(p, dict) and p.get("player") and p.get("value_M") is not None:
+                out.setdefault(normalize(p["player"]), float(p["value_M"]))
+    except Exception:
+        pass
+    return out
+
+_pcv_by = {}
+_max_norms: set = set()
+_hub: dict = {}      # the player-hub cache; the Available now view reads its contract_end map
+try:
+    # v2 filename (adds contract_end/max_pct/model stamp; players key unchanged):
+    # Render's /data disk only seeds MISSING files, so the bump is what deploys it.
+    _hub = _json.loads((_Path(__file__).parent.parent / "cache" / "player_hub_pcv_v2.json").read_text())
+    _pcv_by = {n: p["pcv_M"] for n, p in _hub.get("players", {}).items() if p.get("pcv_M") is not None}
+    _max_norms = {n for n, p in _hub.get("players", {}).items() if p.get("is_max")}
+except Exception:
+    pass
+for _n, _v in _load_pcv("cache/fa_sim_v1.json").items():
+    _pcv_by.setdefault(_n, _v)
+for _n, _v in _load_pcv("cache/fa_extra_v1.json").items():
+    _pcv_by.setdefault(_n, _v)
+
+def _predicted_M(name: str):
+    return _pcv_by.get(normalize(name))
+
+# The class year follows the scored season, so it advances with SEASONS[0]
+# instead of leaving the board headed with an offseason that has closed.
+_FA_YEAR = int(SEASONS[0][:4]) + 1
+
+# ── Which free agents: the ones a team can sign TODAY, or next summer's class ──
+# The nav calls this page "Current Free Agents", and until 2026-12-06 it showed
+# only the class: players under contract whose deals end this season. A player
+# signable right now (Bruce Brown, cut from an NYK camp deal) has no 2026-27
+# salary or stats row and could never appear (Barrett: "its call current free
+# agents, but there's no way to see current free agents right now"). So the page
+# opens on who is available now and the class is one click away. ?view=class
+# opens the class directly, and the URL follows the switch so a link keeps it.
+_VIEWS = ("Available now", f"{_FA_YEAR} class")
+# The URL wins whenever it changed since this page last wrote it: a first visit,
+# the nav's "Current Free Agents" link, a shared ?view=class link, Back. A keyed
+# widget otherwise keeps its session value and ignores the URL entirely.
+_url_view = st.query_params.get("view")
+if st.session_state.get("_fa_view_url", "unset") != _url_view:
+    st.session_state["fa_view"] = _VIEWS[1] if _url_view == "class" else _VIEWS[0]
+
+
+def _keep_one_view():
+    # Clicking the lit pill again deselects it, which left the page showing a
+    # view with neither button lit. Put the last view back instead.
+    if st.session_state.get("fa_view") is None:
+        st.session_state["fa_view"] = st.session_state.get("_fa_view_last") or _VIEWS[0]
+
+
+_fa_view = st.pills("View", _VIEWS, key="fa_view", label_visibility="collapsed",
+                    on_change=_keep_one_view) or _VIEWS[0]
+st.session_state["_fa_view_last"] = _fa_view
+if _fa_view == _VIEWS[1]:
+    st.query_params["view"] = "class"
+elif "view" in st.query_params:
+    del st.query_params["view"]
+st.session_state["_fa_view_url"] = st.query_params.get("view")
+
+if _fa_view == _VIEWS[0]:
+    _now_season = SEASONS[0]
+    _now_board = build_ranked_blended(_now_season)
+    # The same status inputs the home page passes classify_fa_status, so a
+    # player master_roster says nothing about is judged the same on both pages.
+    _now_nc = fetch_next_year_contracts(season_to_espn_year(_now_season), cache_v=7)
+    _now_rookies = fetch_rookie_scale_players(_now_season)
+    _now_cey = _hub.get("contract_end") if isinstance(_hub, dict) else None
+    _now_cey = _now_cey if isinstance(_now_cey, dict) else {}
+    if not _now_cey:
+        try:
+            _now_cey = _pkl_load(CACHE_DIR / "contract_end_years_v2.pkl") or {}
+        except Exception:
+            _now_cey = {}
+    # Positions through the same chain, and the same names, as the class board
+    # below: the override index first (tests/test_position_chain.py).
+    _now_bref = fetch_bref_positions(season_to_espn_year(_now_season), cache_v=3)
+    import team_suitors as _ts_now
+    _now_2k = _ts_now.load_player_positions()
+    _posov_idx, _roster_pos = position_layers(_now_season)
+    fa_now.render_available_now(
+        _now_board,
+        status_of=lambda n: classify_fa_status(n, fmt_next_contract(n, _now_nc), _now_rookies,
+                                               _now_season, contract_end_map=_now_cey),
+        position_of=lambda n: (_posov_idx.get(n) or _ts_now.resolve_position(
+            n, _now_bref.get(normalize(n), ""), _now_2k, _roster_pos)),
+        predicted=_predicted_M, max_norms=_max_norms, fa_year=_FA_YEAR)
+    st.stop()
 
 st.caption(
     "Every player whose contract situation makes them available this offseason: "
@@ -46,9 +158,6 @@ st.caption(
 # mix today's FA status with stale stat data. So the picker is just the current
 # season; it advances on its own (e.g. to 2026-27) once that becomes SEASONS[0].
 _FA_SEASONS = SEASONS[:1]
-# The class year follows the scored season, so it advances with SEASONS[0]
-# instead of leaving the board headed with an offseason that has closed.
-_FA_YEAR = int(SEASONS[0][:4]) + 1
 ctrl_l, ctrl_mid, ctrl_r = st.columns([1, 1, 1])
 with ctrl_l:
     season = st.selectbox("Season", _FA_SEASONS, index=0)
@@ -329,45 +438,6 @@ def _fa_outcome(name: str, status: str, next_contract_str: str) -> str:
     return " · ".join(parts) if parts else next_contract_str
 
 
-# Contract Predictor projection (model pcv) per FA, from the precomputed board cache
-# (build_fa_board.py writes value_M = projected_contract_value).
-#
-# ONE figure on every row. Until 2026-11-20 a player in the accuracy tracker got
-# his model_M instead, the projection made at the time of his 2026 signing, so
-# that Predicted minus Signed equalled the vs-Model miss. That served the
-# vs-Model column, which is gone, and it meant a board headed "2027 Free Agent
-# Board" published a 2026-era projection on 61 of its 286 rows and today's on
-# the other 225, with nothing marking which was which. They disagreed by up to
-# $6.2M: Moritz Wagner read $3.8M where today's model says $10.0M.
-def _load_pcv(rel: str) -> dict:
-    out = {}
-    try:
-        d = _json.loads((_Path(__file__).parent.parent / rel).read_text())
-        lst = d if isinstance(d, list) else next((v for v in d.values() if isinstance(v, list)), [])
-        for p in lst:
-            if isinstance(p, dict) and p.get("player") and p.get("value_M") is not None:
-                out.setdefault(normalize(p["player"]), float(p["value_M"]))
-    except Exception:
-        pass
-    return out
-
-_pcv_by = {}
-_max_norms: set = set()
-try:
-    # v2 filename (adds contract_end/max_pct/model stamp; players key unchanged):
-    # Render's /data disk only seeds MISSING files, so the bump is what deploys it.
-    _hub = _json.loads((_Path(__file__).parent.parent / "cache" / "player_hub_pcv_v2.json").read_text())
-    _pcv_by = {n: p["pcv_M"] for n, p in _hub.get("players", {}).items() if p.get("pcv_M") is not None}
-    _max_norms = {n for n, p in _hub.get("players", {}).items() if p.get("is_max")}
-except Exception:
-    pass
-for _n, _v in _load_pcv("cache/fa_sim_v1.json").items():
-    _pcv_by.setdefault(_n, _v)
-for _n, _v in _load_pcv("cache/fa_extra_v1.json").items():
-    _pcv_by.setdefault(_n, _v)
-
-def _predicted_M(name: str):
-    return _pcv_by.get(normalize(name))
 
 # Summary stat cards — colour-coded to the table's status language (UFA slate ·
 # RFA green · PO blue · TO orange · Total teal) so the page has a visual anchor

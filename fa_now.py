@@ -1,0 +1,150 @@
+"""The Free Agent page's "Available now" view: the players a team could sign TODAY.
+
+Barrett, 2026-12-06: "its call current free agents, but there's no way to see
+current free agents right now, like bruce brown". The page listed only next
+summer's class, players UNDER contract whose deals end this season. A player
+like Bruce Brown, cut from an NYK camp deal and unsigned since, has no
+2026-27 salary or stats row, so he could never appear on it.
+
+Membership is utils.fa_market, the ONE rule the home page's FA Watch card and
+board pill already use, applied to the same board (build_ranked_blended), so
+the two pages always name the same people. A player who has not played this
+season is scored on the last season he did, and the table says which season.
+
+select_available_now() is pure and tested; render_available_now() draws it.
+"""
+from __future__ import annotations
+
+import html
+
+import pandas as pd
+import streamlit as st
+
+from utils import fa_market, html_table, normalize, render_rail
+
+POSITIONS = ["All", "PG", "SG", "SF", "PF", "C"]
+
+
+def select_available_now(board: pd.DataFrame, status_of, fm=None) -> pd.DataFrame:
+    """The rows of `board` a team could sign today, best Barrett Score first.
+
+    `board` is build_ranked_blended's frame (Player, Team, score_season,
+    barrett_score, ...). `status_of(name)` returns the feed's free-agency
+    status or None. It is only asked about players the roster, a signing or an
+    option has not already decided, which is the one case the rule reads it for
+    (a player master_roster has no row for), so the classifier runs on a few
+    rows instead of six hundred. `fm` defaults to fa_market over the board."""
+    if board.empty:
+        return board.copy()
+    out = board.copy()
+    out["norm"] = out["Player"].astype(str).map(normalize)
+    fm = fm or fa_market(out["Player"])
+    undecided = ~out["norm"].isin(fm.market) & ~out["norm"].isin(fm.off_market)
+    out["Status"] = "—"
+    out.loc[undecided, "Status"] = [status_of(n) or "—" for n in out.loc[undecided, "Player"]]
+    out = out[fm.mask(out)]
+    return out.sort_values("barrett_score", ascending=False).reset_index(drop=True)
+
+
+def render_available_now(board: pd.DataFrame, *, status_of, position_of, predicted,
+                         max_norms=frozenset(), fa_year: int, fm=None) -> None:
+    """Draw the view: caption, a position filter, the table, the legend."""
+    rows = select_available_now(board, status_of, fm)
+    rows["Pos"] = rows["Player"].map(position_of)
+
+    st.caption(
+        "Unsigned players any team can sign today, ranked by Barrett Score. "
+        f"Players under contract whose deals end this season are in the {fa_year} class."
+    )
+    pos = st.selectbox("Position", POSITIONS, key="fa_now_pos")
+    shown = rows
+    if pos != "All":
+        shown = rows[rows["Pos"].astype(str).str.contains(pos, regex=False, na=False)]
+
+    render_rail("Right now", "Available free agents", count=f"{len(shown)} players",
+                meta="best Barrett Score first")
+
+    table = pd.DataFrame({
+        "#": range(1, len(shown) + 1),
+        "Player": shown["Player"].values,
+        "Last Team": shown["Team"].values,
+        "Pos": shown["Pos"].values,
+        "Season": shown["score_season"].astype(str).values,
+        "GP": pd.to_numeric(shown.get("GP"), errors="coerce").fillna(0).astype(int).values
+              if "GP" in shown else 0,
+        "Barrett Score": shown["barrett_score"].astype(float).values,
+        "Proj. Value": (pd.to_numeric(shown.get("projected_salary"), errors="coerce") / 1e6).values
+                       if "projected_salary" in shown else float("nan"),
+        "Predicted": [predicted(n) for n in shown["Player"]],
+    })
+
+    hi = float(table["Barrett Score"].max()) if len(table) else 1.0
+
+    def _sty_score(v, _row):
+        try:
+            pct = max(2.0, min(100.0, float(v) / (hi or 1.0) * 100))
+        except (TypeError, ValueError):
+            return ""
+        if pct != pct:
+            return ""
+        return f"background:linear-gradient(90deg,var(--bar-tint) {pct:.0f}%,transparent 0)"
+
+    def _fmt_money(v):
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return "—"
+        return "—" if f != f else f"${f:.2f}M"
+
+    def _fmt_predicted(v, row):
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return "—"
+        if f != f:
+            return "—"
+        chip = ('<span class="hv-chip max">MAX</span>'
+                if normalize(str(row.get("Player", ""))) in max_norms else "")
+        return f"{chip}${f:.1f}M"
+
+    if table.empty:
+        st.info("No unsigned free agents match this filter.")
+    else:
+        html_table(
+            table,
+            formatters={
+                "Last Team": lambda v: (f'<span class="tdot tdot-{html.escape(str(v), quote=True)}"></span>'
+                                        f'{html.escape(str(v))}'),
+                "Barrett Score": lambda v: f"{v:.2f}",
+                "Proj. Value": _fmt_money,
+                "Predicted": _fmt_predicted,
+            },
+            raw={"Last Team", "Predicted"},
+            styles={"Barrett Score": _sty_score,
+                    "Predicted": lambda v, _r: ("color:var(--fg-6)" if v is None or v != v
+                                                else "color:var(--accent-teal)")},
+            aligns={"#": "right", "GP": "right", "Barrett Score": "right",
+                    "Proj. Value": "right", "Predicted": "right"},
+            numeric={"#", "GP", "Barrett Score", "Proj. Value", "Predicted"},
+            helps={
+                "Last Team": "The team he played his last scored season for. He is signed by nobody today.",
+                "Season": "The last season he played. His Barrett Score and GP come from it.",
+                "Barrett Score": "Base Score × Availability Multiplier, from the season shown. Higher = more valuable.",
+                "Proj. Value": "What he would earn if paid by his Barrett Score rank, a market-rate anchor.",
+                "Predicted": "The Contract Predictor's projection of his next deal. “—” = not precomputed for this player.",
+            },
+            height=min(820, max(220, len(table) * 38 + 46)),
+        )
+
+    n = len(shown)
+    # One term per line, each line starting with the bold word it defines, the
+    # house legend style (markdown hard breaks, never blank lines).
+    st.caption(
+        f"**{n}** free agent{'' if n == 1 else 's'} a team can sign today.  \n"
+        "**Season** = the last season he played; his Barrett Score and GP come from it.  \n"
+        "**Proj. Value** = salary of the player at the same Barrett Score rank, "
+        "a market-rate anchor for what he should cost.  \n"
+        "**Predicted** = the Contract Predictor's projection of his next deal.  \n"
+        "**Not listed**: retired players, players in the G League or overseas, and anyone "
+        "still on waivers (until he clears, a team can only claim him)."
+    )
