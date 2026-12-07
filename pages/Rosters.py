@@ -603,7 +603,14 @@ def _payload(today: str) -> str:
                 **(box.get(name) or {}),
                 "opt": o.get("d") or None,
                 "opt_note": o.get("note") or None,
-                "yrs": (years.get(abbr) or NameIndex()).get(name),
+                # A free agent has no contract with this team, so no contract
+                # years. The contract-years file deliberately KEEPS a waived
+                # player's old row (what is left of it is dead money, listed
+                # with the team's dead money), and attached here it told Tony
+                # Bradley's free-agent card "1 season on the books from
+                # 2026-27, all guaranteed" the week Utah waived him.
+                "yrs": (None if kind == "free_agent"
+                        else (years.get(abbr) or NameIndex()).get(name)),
                 "headshot": (f"https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png"
                              if pid else None),
             })

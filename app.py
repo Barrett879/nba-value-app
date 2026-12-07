@@ -541,7 +541,7 @@ from utils import (
     face_img as _face_img, render_rail as _rail, spark_svg as _spark_svg,
     hex_rgba as _hex_rgba, hex_darken as _hex_darken, hex_is_light as _hex_is_light,
     script_json,
-    master_roster_kinds, option_decisions, fa_market,
+    master_roster_kinds, option_decisions, fa_market, hub_market_clause, hub_deal_note,
 )
 import streamlit.components.v1 as _components
 import team_suitors as _ts
@@ -983,13 +983,6 @@ def _fa_rows(df: pd.DataFrame) -> pd.DataFrame:
         return df
     return df[_FM.mask(df)]
 
-
-def _in_fa_class(norm_name: str, status: str) -> bool:
-    """Scalar form for the one selected player: FaMarket.in_class, which keeps a
-    player still on waivers (being cut is how he reached the market) and drops a
-    retired one (he never arrives on it)."""
-    return _FM.in_class(norm_name, status)
-
 # ── Front Page strip: four clickable feature cards under the search ───────────
 if not _hub_df.empty:
     def _fp_card(kicker: str, name: str, team: str, value_html: str, sub: str) -> str:
@@ -1333,9 +1326,11 @@ if _sel:
         # Same off-market test as the card and the pill. Feed status
         # alone told Kevin Porter Jr.'s own panel "hits the market in 2026"
         # while the chip beside it read the option he had already exercised
-        # with Milwaukee: one line contradicting itself.
-        if _in_fa_class(_sel["norm"], str(_sel["Status"])):
-            _vbits.append(f"hits the market in {_FA_YEAR}")
+        # with Milwaukee: one line contradicting itself. A player who holds no
+        # roster spot is on the market NOW (utils.hub_market_clause).
+        _mclause = hub_market_clause(_FM, _sel["norm"], str(_sel["Status"]), _FA_YEAR)
+        if _mclause:
+            _vbits.append(_mclause)
         _verdict = " · ".join(_vbits)
         _STATUS_CHIP = {"UFA": ("ufa", "UFA"), "RFA": ("rfa", "RFA"),
                         "Player Option": ("po", "PLAYER OPTION"),
@@ -1639,18 +1634,11 @@ if _sel:
             _d_color = "var(--value-good)" if _dm < 0 else ("var(--value-bad)" if _dm > 0 else "var(--fg-2)")
             _d_txt = f"{'+' if _dm > 0 else '−' if _dm < 0 else ''}${abs(_dm):.1f}M"
             _d_lbl = "Underpaid" if _dm < 0 else ("Overpaid" if _dm > 0 else "At market")
-            _ci = _hub_contract_end().get(_n) or {}
-            # A player who has already signed for 2026-27 must not also be told his
-            # "current deal runs through 2027-28" — the contract-end scraper still
-            # carries his OLD deal, and the two lines contradicted each other.
-            if _act_M is not None:
-                _deal_line = ('<div class="hub-note">Signed a new deal this offseason'
-                              f' · <b>${_act_M:.1f}M</b> in 2026-27.</div>')
-            else:
-                _deal_line = (f'<div class="hub-note">Current deal runs through <b>{html.escape(str(_ci["end_season"]))}</b>'
-                              f' · next contract window <b>{html.escape(str(_ci.get("signing_season") or "now"))}</b>.</div>'
-                              if _ci.get("end_season") else
-                              '<div class="hub-note">No future salary on the books · signing his next deal now.</div>')
+            # The roster first, then a tracked signing, then the contract-end
+            # map: utils.hub_deal_note has why that order. Tony Bradley's page
+            # read "Current deal runs through 2026-27" after Utah waived him.
+            _deal_line = hub_deal_note(_FM.off_roster(_n), _act_M,
+                                       _hub_contract_end().get(_n) or {})
             # Each row's box line comes from the season THAT ROW is on, which is
             # the same rule the board already uses for the score: a player who
             # has not played yet carries his last complete season, tagged. 158

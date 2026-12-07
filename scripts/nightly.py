@@ -27,7 +27,8 @@ shipping. The steps, in the order they depend on each other:
                  Trade Machine, Rosters and Redraft
   5c PLAYER HUB  recompute the homepage's projected contracts and Max tier
   5d SHARE META  rebuild the per-player SEO/share metadata every /?player=
-                 landing page is titled and described from
+                 landing page is titled and described from, then the site
+                 search index from it (the index is non-fatal)
   5e SPLITS      rebuild the per-stint artifact Splits View reads (non-fatal)
   5f REDRAFT     rebuild the Redraft board's player pool (non-fatal)
 
@@ -654,6 +655,20 @@ def main() -> int:
     except Exception as e:
         return rollback(f"build_share_meta raised {type(e).__name__}: {e}")
 
+    # The search box's index, cache/nav_search_v1.json, is built FROM the file
+    # just written, so it carries the same population, scores, ranks and
+    # roster statuses as the pages it opens. It was in no nightly until
+    # 2026-12-07 and was still the 2025-26 build two months into 2026-27 (116
+    # of 524 team labels out of date, every score and rank last season's).
+    # Non-fatal, like 5e and 5f: it feeds one box, and the committed index
+    # still opens the right pages, so it is not worth a night of the board.
+    try:
+        if not sh(["scripts/build_nav_search.py"], "nav search", check=False):
+            print("  WARNING: build_nav_search failed; the search box keeps the "
+                  "committed index until a night that builds it")
+    except Exception as e:
+        print(f"  WARNING: build_nav_search raised {type(e).__name__}: {e}")
+
     # ---- 5e SPLITS ------------------------------------------------------
     # pages/Rankings.py's Splits View reads a committed pickle and otherwise
     # falls back to thirty live NBA stats API calls, one per team. That
@@ -751,7 +766,7 @@ def main() -> int:
     paths += ["data/provisional_box_scores.csv", "cache/team_pages.json",
               "cache/team_rosters_2627.json",
               "cache/player_hub_pcv_v2.json", "cache/share_meta.json",
-              "cache/redraft_pool_v1.json"]
+              "cache/nav_search_v1.json", "cache/redraft_pool_v1.json"]
     # Step 3d REBUILDS this one, so by the rule four lines up it has to ship.
     # It did not on the 2026-12-01 run, the first with that step: the builder
     # rewrote the file and the commit left it in the working tree. That night

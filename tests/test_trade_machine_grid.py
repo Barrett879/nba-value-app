@@ -1,10 +1,11 @@
-"""The Trade Machine's first open seat is a 30-team grid.
+"""Every open seat on the Trade Machine is a 30-team grid.
 
 Barrett, 2026-12-06, on the empty Trade Machine: "any way to make this page
-more interesting?", then "do the bug fixes and the grid". The first open seat
-draws every team as a logo, grouped by conference and division as /Rosters'
-picker does, and one click fills the seat. Any other open seat keeps the
-compact invitation.
+more interesting?", then "do the bug fixes and the grid". An open seat draws
+every team as a logo, grouped by conference and division as /Rosters' picker
+does, and one click fills the seat. At first only the FIRST open seat did and
+the rest kept a compact invitation; on 2026-12-07 he asked for the grid "on
+both options to begin with", so the page opens on two grids side by side.
 
 THE JS IS RUN, NOT RE-IMPLEMENTED: gridSeat() and the helpers it calls are
 lifted verbatim out of the template and executed in JavaScriptCore through
@@ -160,13 +161,19 @@ def test_the_tooltip_is_committed_salary_and_the_hard_cap(tmp_path):
 
 @pytest.mark.parametrize("teams, slot, heading", [
     (["", ""], 0, "Select a team"),
+    (["", ""], 1, "Select a trade partner"),          # the page opens on these two
+    (["", "NYK"], 0, "Select a trade partner"),       # the partner was picked first
     (["NYK", ""], 1, "Select a trade partner"),
     (["NYK", "", ""], 1, "Select a trade partner"),
+    (["NYK", "", ""], 2, "Select another team"),
     (["NYK", "BOS", ""], 2, "Select another team"),
+    (["", "", ""], 2, "Select another team"),
 ])
 def test_the_heading_moves_on_with_the_trade(teams, slot, heading, tmp_path):
     """On a phone the grid sits above the first team's card once it is picked,
-    and an unchanged "Select a team" read as if the tap had not registered."""
+    and an unchanged "Select a team" read as if the tap had not registered. It
+    counts the open seats before this one too, so the two grids the page opens
+    on do not both say "Select a team"."""
     html = _grid(teams, slot, tmp_path)
     m = re.search(r'<div class="gridttl">([^<]*)</div>', html)
     assert m and m.group(1) == heading
@@ -199,13 +206,15 @@ def test_the_search_box_is_16px_on_touch_widths():
     assert ".gfilter" in [x.strip() for x in m.group(1).split(",")]
 
 
-def test_the_page_draws_the_grid_in_the_first_open_seat_only():
-    """render() is DOM-bound, so its one branch is held by source: the grid
-    goes to the FIRST open seat, and the pick handler covers grid tiles."""
+def test_the_page_draws_the_grid_in_every_open_seat():
+    """render() is DOM-bound, so its one branch is held by source: EVERY open
+    seat is a grid (Barrett, 2026-12-07: "show up on both options to begin
+    with"), the compact invitation is gone, and the pick handler covers grid
+    tiles."""
     src = TEMPLATE.read_text(encoding="utf-8")
-    assert 'const firstOpen=state.teams.indexOf("");' in src
-    assert ("if(!a&&i===firstOpen){ html+=gridSeat(i,rmBtn(\"\",i,\" slotrm\")); continue; }"
-            in src)
+    assert "if(!a){ html+=gridSeat(i,rmBtn(\"\",i,\" slotrm\")); continue; }" in src
+    assert "firstOpen" not in src
+    assert "slotpick" not in src and "Its roster, picks and cap sheet load here." not in src
     assert re.search(r'root\.querySelectorAll\("\.topt,\.gtile"\)\.forEach', src)
     # Enter's pick re-renders the page; the keyboard moves to the next grid
     assert 'const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();' in src

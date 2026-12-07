@@ -106,7 +106,7 @@ import os
 import pickle
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import unicodedata
 from pathlib import Path
@@ -4265,6 +4265,7 @@ class FaMarket:
     unavail: frozenset         # retired, G League or overseas
     unavail_reason: dict       # norm -> "retired" / "g_league" / "overseas"
     waivers: frozenset         # still on waivers today: claimable, not signable
+    status: dict = field(default_factory=dict)   # roster_status(): who holds no roster spot
 
     def in_class(self, norm: str, status) -> bool:
         """He reaches the market this cycle. WITHOUT the waivers exclusion: the
@@ -4280,6 +4281,11 @@ class FaMarket:
         """A team could sign him today: in_class and not still on waivers."""
         return self.in_class(norm, status) and norm not in self.waivers
 
+    def off_roster(self, norm: str) -> str | None:
+        """roster_status() for one board player: "free agent", "on waivers" or
+        "retired" when he holds no NBA roster spot today, else None."""
+        return self.status.get(norm)
+
     def mask(self, df, norm_col: str = "norm", status_col: str = "Status"):
         """available_now over a frame, as a boolean Series aligned to df."""
         norms = df[norm_col]
@@ -4287,6 +4293,55 @@ class FaMarket:
                 & ~norms.isin(self.off_market)
                 & ~norms.isin(self.waivers)
                 & ~norms.isin(self.unavail))
+
+
+def roster_status(players, today: str | None = None) -> dict:
+    """{norm: "free agent" / "on waivers" / "retired"} for the board players
+    (spellings as the board writes them) who hold no NBA roster spot today.
+    Everyone else, rostered or unknown, is absent.
+
+    The board row still carries a player's LAST team and salary, which is right
+    for the score it came from and wrong for anything that says he is on that
+    team or under contract NOW. Until 2026-12-07 four surfaces said exactly
+    that: Tony Bradley, waived by Utah on 11-30, kept a player page "Current
+    deal runs through 2026-27", a Google preview and Person memberOf calling him
+    a Jazz player paid $2.4M, and a search label. The player page (through
+    FaMarket.off_roster), the SEO records (scripts/build_share_meta.py) and
+    through them the search index all answer from THIS function.
+
+    Two sources, joined through NameIndex as fa_market joins them:
+      - master_roster `kind`: standard or two_way holds a spot, whatever else
+        says; free_agent holds none.
+      - data/unavailable_players.csv: retired, G League or overseas. It also
+        covers players master_roster has NO row for at all (Nicolas Batum,
+        retired; Kennedy Chandler, in the G League after a 10-day tag that
+        conveyed no rights): without it those kept their last team everywhere.
+    Retired outranks the rest (his row reads free_agent, correctly, and "free
+    agent" is still the wrong thing to print about Chris Paul); then "on
+    waivers", from the dated marker on_waivers_norms reads (his contract is
+    still claimable, so he is not a free agent yet); G League and overseas
+    players are "free agent", since no NBA team holds them.
+
+    Deliberately reads no signing or option file: none decides a roster spot,
+    and the nightly's fatal share_meta step must not fail over the accuracy
+    tracker, whose reader raises on a torn file (review, 2026-12-07)."""
+    kinds = NameIndex(master_roster_kinds())
+    gone = NameIndex(unavailable_players())
+    waivers = on_waivers_norms(today or _dt.date.today().isoformat())
+    out = {}
+    for p in (str(x) for x in players):
+        k = kinds.get(p) or ""
+        if k in ("standard", "two_way"):
+            continue
+        hit = gone.get(p)
+        reason = hit.get("reason") if hit else None
+        if k != "free_agent" and not reason:
+            continue                     # the roster says nothing, nobody says he left
+        n = normalize(p)
+        out[n] = ("retired" if reason == "retired"
+                  else "on waivers" if n in waivers
+                  else "free agent")
+    return out
 
 
 def fa_market(players, today: str | None = None) -> FaMarket:
@@ -4354,7 +4409,67 @@ def fa_market(players, today: str | None = None) -> FaMarket:
     waivers = on_waivers_norms(today or _dt.date.today().isoformat())
     return FaMarket(market=frozenset(market), off_market=frozenset(off_market),
                     unavail=frozenset(reason), unavail_reason=reason,
-                    waivers=frozenset(waivers))
+                    waivers=frozenset(waivers),
+                    status=roster_status(players, today))
+
+
+def hub_market_clause(fm: FaMarket, norm: str, status, fa_year: int) -> str | None:
+    """The player panel's verdict clause about free agency, or None.
+
+    A player who holds no roster spot is ON the market already (or about to be,
+    once he clears waivers), so "hits the market in 2027" was wrong for him:
+    Tony Bradley's panel said it the week Utah waived him, beside a Free agents
+    pill listing him as signable today. Retired, G League and overseas players
+    get no clause, as before (FaMarket.in_class drops them too)."""
+    off = fm.off_roster(norm)
+    if off == "on waivers":
+        return "on waivers now"
+    if off == "free agent" and norm not in fm.unavail:
+        return "a free agent now"
+    # Every other off-roster player is retired, in the G League or overseas,
+    # and in_class already says no to all three.
+    if fm.in_class(norm, status):
+        return f"hits the market in {fa_year}"
+    return None
+
+
+_OFF_ROSTER_NOTE = {
+    "free agent": "Free agent · no current NBA contract.",
+    # still under contract until he clears: a claiming team takes the deal over
+    "on waivers": "On waivers · another team can claim his contract until he clears.",
+    "retired": "Retired · no current NBA contract.",
+}
+
+
+def hub_deal_note(off: str | None, signed_M, contract_end: dict) -> str:
+    """The player panel's one-line deal note, as HTML.
+
+    off: FaMarket.off_roster for him (roster_status). It comes FIRST: a player
+    who holds no roster spot has no deal running anywhere, whatever the
+    contract-end map still holds. BBRef keeps a waived player's old contract
+    and build_player_hub copies that map whole, so Tony Bradley's page read
+    "Current deal runs through 2026-27" after Utah waived him, and Nicolas
+    Batum's said the same under his RETIRED chip. It also outranks a tracked
+    signing, the fa_market doctrine: Haywood Highsmith re-signed in August and
+    was waived in October, and the roster is the later fact.
+
+    signed_M: his tracked 2026 signing's first-year figure, if any. A player
+    who has already signed must not also be told his "current deal runs
+    through 2027-28": the contract-end scraper still carries his OLD deal, and
+    the two lines contradicted each other.
+
+    contract_end: his entry in the contract-end map ({} when he has none)."""
+    if off:
+        return f'<div class="hub-note">{_OFF_ROSTER_NOTE.get(off, _OFF_ROSTER_NOTE["free agent"])}</div>'
+    if signed_M is not None:
+        return ('<div class="hub-note">Signed a new deal this offseason'
+                f' · <b>${signed_M:.1f}M</b> in 2026-27.</div>')
+    if contract_end.get("end_season"):
+        return (f'<div class="hub-note">Current deal runs through '
+                f'<b>{html.escape(str(contract_end["end_season"]))}</b>'
+                f' · next contract window '
+                f'<b>{html.escape(str(contract_end.get("signing_season") or "now"))}</b>.</div>')
+    return '<div class="hub-note">No future salary on the books · signing his next deal now.</div>'
 
 
 def style_rookie_salary(row, rookie_scale: set):

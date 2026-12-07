@@ -103,12 +103,12 @@ body{background:transparent;color:var(--fg1);
   transition:opacity .12s,color .12s}
 .pseltrig:hover .pcaret{opacity:1;color:var(--tc,var(--teal))}
 .pseltrig:hover .pnametxt{color:var(--tc,var(--teal))}
-/* An open seat: one centred invitation, not an empty copy of a team card. It
-   opts OUT of .panel's subgrid -- with no cap bar or roster there is nothing to
-   line up with, and the placeholder rows that alignment needed left a dead band
-   across the middle of the card. */
+/* An open seat: the team grid (.gridseat below), not an empty copy of a team
+   card. It opts OUT of .panel's subgrid -- with no cap bar or roster there is
+   nothing to line up with, and the placeholder rows that alignment needed left
+   a dead band across the middle of the card. */
 /* align-self:start or it stretches to the height of the loaded team beside it,
-   which is a 2000px dashed box around one small invitation */
+   which is a 2000px dashed box around the grid */
 .panel.unset{position:relative;grid-row:span 5;align-self:start;
   display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:.6rem;text-align:center;
@@ -117,37 +117,15 @@ body{background:transparent;color:var(--fg1);
   background:var(--tintz);box-shadow:none;
   transition:border-color .14s,background .14s}
 .panel.unset:hover{border-color:var(--teal)}
-/* deliberately NOT position:relative -- the menu inside must resolve against
-   .panel.unset (the whole card), not this narrow centred stack. Anchored here,
-   the last card's right:0 lands mid-card and shoves the menu off the left edge. */
-.slotpick{display:flex;flex-direction:column;align-items:center;gap:.55rem}
-.slotmark{display:flex;align-items:center;justify-content:center;width:44px;height:44px;
-  border-radius:50%;border:1.5px dashed var(--line);color:var(--fg5);
-  font-size:1.45rem;font-weight:300;line-height:1;transition:color .14s,border-color .14s}
-.panel.unset:hover .slotmark{color:var(--teal);border-color:var(--teal)}
-.slotbtn{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;
-  background:var(--panel);color:var(--fg1);border:1px solid var(--line);border-radius:9px;
-  padding:.42rem .8rem;font-size:.92rem;font-weight:800;font-family:inherit;
-  transition:border-color .14s,color .14s,box-shadow .14s}
-.slotbtn:hover{border-color:var(--teal);color:var(--teal);box-shadow:0 2px 10px rgba(0,0,0,.08)}
-.slotbtn .pcaret{opacity:.55;font-size:.56rem}
-/* the menu hangs off a centred button, so centre it rather than left-aligning.
-   clampMenu() then slides it back inside the frame if the card is too narrow
-   to centre 516px on, which is every card below about 1040px of component. */
-/* The open seat's button sits in the MIDDLE of a 200px card, so a menu hung
-   below it started halfway down and trailed a long way past the card. Anchor it
-   to the top of the card instead -- the containing block here is .panel.unset,
-   not the button -- so the list reads as belonging to the card it fills. */
-.slotpick .tmenu{top:0;left:50%;transform:translateX(calc(-50% + var(--mshift,0px)))}
 .prm.slotrm{position:absolute;top:.55rem;right:.55rem}
-.slothint{color:var(--fg5);font-size:.78rem;line-height:1.5;max-width:20rem}
-/* THE FIRST OPEN SEAT IS A TEAM GRID (Barrett, 2026-12-06, asking for a less
-   empty page: "do the bug fixes and the grid"). All thirty logos, grouped by
-   division the way /Rosters' picker draws them, so a two-team trade is two
-   clicks instead of two menus. Only the FIRST open seat gets it; any other open
-   seat keeps the compact invitation, and once this one fills, the next open
-   seat becomes the grid. It stays a dashed open seat, not a new tile beside the
-   cards (the 07-30 rule: nothing else lives in this grid). */
+/* EVERY OPEN SEAT IS A TEAM GRID. Barrett, 2026-12-06, asking for a less empty
+   page: "do the bug fixes and the grid". All thirty logos, grouped by division
+   the way /Rosters' picker draws them, so a two-team trade is two clicks
+   instead of two menus. At first only the FIRST open seat had it and the others
+   kept a compact "Select a team" invitation; on 2026-12-07 he asked for it "on
+   both options to begin with", so the page now opens on two grids side by side
+   and the compact invitation is gone. It stays a dashed open seat, not a new
+   tile beside the cards (the 07-30 rule: nothing else lives in this grid). */
 .panel.unset.gridseat{align-items:stretch;justify-content:flex-start;text-align:left;
   gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size}
 .gridhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -1124,7 +1102,7 @@ function divGradient(abbrs){
   return `linear-gradient(100deg, ${stops})`;
 }
 
-// The first open seat: every team as a logo tile, by conference and division
+// An open seat: every team as a logo tile, by conference and division
 // (DATA.divs, utils.NBA_DIVISIONS), with a search box. A tile carries the same
 // data-slot / data-team as a menu row, so the one pick handler in wire() fills
 // the seat either way. A team already in the trade is dimmed and disabled, as
@@ -1146,8 +1124,11 @@ function gridSeat(i, rm){
   };
   // The heading moves on with the trade: on a phone the grid sits above the
   // first team's card once it is picked, and an unchanged "Select a team"
-  // read as if the tap had not registered.
-  const n=picked().length;
+  // read as if the tap had not registered. It counts the teams already picked
+  // AND the open seats before this one, so the two grids the page opens on
+  // read "Select a team" and "Select a trade partner" rather than one line
+  // twice.
+  const n=picked().length+state.teams.slice(0,i).filter(x=>!x).length;
   const ttl=n===0?"Select a team":n===1?"Select a trade partner":"Select another team";
   let h=`<div class="panel unset gridseat"><div class="gridhead${rm?" hasrm":""}">
       <div class="gridttl">${ttl}</div>
@@ -1210,27 +1191,12 @@ function render(){
   if(tools) html+=`<div class="boardtools">${tools}</div>`;
 
   html+=`<div class="boards s${slots}">`;
-  const firstOpen=state.teams.indexOf("");
   for(let i=0;i<slots;i++){
     const a=state.teams[i];
-    // The FIRST open seat is the team grid (gridSeat); any other open seat
-    // stays the compact invitation below.
-    if(!a&&i===firstOpen){ html+=gridSeat(i,rmBtn("",i," slotrm")); continue; }
-    // An open seat is one centred invitation rather than an empty copy of a
-    // team card. It drops the subgrid: with no cap bar or roster there is
-    // nothing here to line up with the cards beside it, and the placeholder
-    // rows it needed for that left a dead band across the middle.
-    if(!a){
-      html+=`<div class="panel unset">${rmBtn("",i," slotrm")}
-        <div class="slotpick">
-          <span class="slotmark">+</span>
-          <button class="slotbtn" data-open="${i}" title="Pick a team for this slot">
-            Select a team<span class="pcaret">&#9660;</span></button>
-          <div class="slothint">Its roster, picks and cap sheet load here.</div>
-          ${teamMenu("",i)}
-        </div></div>`;
-      continue;
-    }
+    // Every open seat is the team grid (gridSeat), so a two-team trade opens
+    // on two grids side by side (Barrett, 2026-12-07: "show up on both
+    // options to begin with").
+    if(!a){ html+=gridSeat(i,rmBtn("",i," slotrm")); continue; }
     const T=DATA.teams[a];
     const tt=trade.teams.find(x=>x.abbr===a);
     // The header, the cap bar and the engine must all read the same basis.
@@ -1802,7 +1768,7 @@ function wire(){
       });
     };
   });
-  // The open seat's team grid (gridSeat). A team matches when its name
+  // Each open seat's team grid (gridSeat). A team matches when its name
   // contains the query or its abbreviation starts with it. (The menu's search
   // also matches across the name and abbreviation run together, so "kc" finds
   // OKC there and not here.) A division or conference with no match drops out,

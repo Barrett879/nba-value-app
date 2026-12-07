@@ -13,8 +13,32 @@ Output: cache/share_meta.json = {normalized_name: record}, where a record is
     pd  salary $M                w   market value $M
     vd  value_diff $M (>0 overpaid, <0 underpaid)
     pcv predicted next contract $M, or absent
+    st  "free agent", "on waivers" or "retired" when he holds no NBA roster
+        spot today (utils.roster_status), else absent
     t   <title>                  d   meta description
 plus a "_meta" key with the build stamp and the population it was built from.
+
+`st` exists because `tm` is his LAST team, which is right for the score and
+wrong for a sentence about today. Until 2026-12-07 every board player who holds
+no roster spot, 102 of 618, was published as a member of that team: Tony
+Bradley, waived by Utah on 11-30, read "Tony Bradley (UTA) ... Paid $2.4M" with
+Person memberOf Utah Jazz, and Terry Rozier "Paid $24.9M" on a contract that
+ended in June. A record with `st` names that status instead of the team and
+states no salary, and seo_selfheal drops the memberOf, the salary line and the
+verdict for it.
+
+    python scripts/build_share_meta.py             # the nightly's step 5d
+    python scripts/build_share_meta.py --rerender  # re-word the committed file,
+                                                   # then rebuild the search index
+
+--rerender rebuilds only the wording and `st` from the numbers already stored,
+with no board build, so a roster change (a waiver, a signing) can reach the
+previews between nightlies. The prose is derived from the stored rounded
+values, the same ones a full build writes, so re-rendering an unchanged roster
+reproduces every record byte for byte; only `_meta.rerendered_at` moves
+(tests/test_seo_surfaces.py holds that). It then runs
+scripts/build_nav_search.py, because the search index is built from this file
+and would otherwise keep the old labels until the nightly.
 
 The structured fields exist so seo_selfheal can render a body and JSON-LD
 without re-deriving anything, and so the sitemap can emit the display-name URL
@@ -63,7 +87,106 @@ def _f(x, default=0.0):
         return default
 
 
+def _record(name: str, team: str, score: float, rank: int, pdm: float, wm: float,
+            vdm: float, syr: str, season: str, pcvm, status) -> dict:
+    """One player's record. Every number arrives ROUNDED ONCE (see _f), and both
+    the prose and the stored field derive from it, so a full build and a
+    --rerender of the stored values cannot word the same player two ways.
+
+    status: None for a player on a roster (or one nothing says has left), else
+    "free agent" / "on waivers" / "retired" from utils.roster_status. With a
+    status the description names it in place of the team and states no
+    salary: "Paid $24.9M" in the present tense is false for a free agent, and
+    so is the over/underpaid gap, which is measured against that salary."""
+    worth = f"${wm:.1f}M"
+    # A fallback row's score is LAST season's. The hub tags that rather
+    # than showing it as this year's, so the description has to as well:
+    # otherwise 134 pages state a number for a season the player has not
+    # played. Blank for a current-season row.
+    when = f" in {syr}, his most recent season," if syr and syr != season else ""
+    if status == "retired":
+        tail = " See the full value breakdown on HoopsValue."
+    else:
+        tail = (f" HoopsValue projects his next contract at ${pcvm:.1f}M."
+                if pcvm is not None else " See the full value breakdown on HoopsValue.")
+    if status:
+        money = f"His production is worth {worth} a year."
+        who = f"{name} ({status})"
+    else:
+        gap = ""
+        if vdm <= -2:
+            gap = f", underpaid by ${-vdm:.1f}M"
+        elif vdm >= 2:
+            gap = f", overpaid by ${vdm:.1f}M"
+        money = f"Paid ${pdm:.1f}M, worth {worth}{gap}."
+        who = f"{name} ({team})"
+    desc = (f"{who}: {score:.1f} Barrett Score{when} ranked #{rank} "
+            f"in the NBA by value. {money}{tail}"
+            if when else
+            f"{who}: {score:.1f} Barrett Score, ranked #{rank} in the NBA by value. "
+            f"{money}{tail}")
+    rec = {
+        "n": name, "tm": team,
+        "s": round(score, 1), "r": rank,
+        "pd": pdm, "w": wm, "vd": vdm,
+        "t": f"{name} - NBA Value & Contract Prediction | HoopsValue", "d": desc,
+    }
+    if syr and syr != season:
+        rec["sy"] = syr   # the season this score came from, when not the current one
+    if pcvm is not None:
+        rec["pcv"] = pcvm
+    if status:
+        rec["st"] = status
+    return rec
+
+
+def _statuses(names) -> dict:
+    """{normalized name: "free agent" / "on waivers" / "retired"} for the
+    players who hold no roster spot today: utils.roster_status, over the SAME
+    population the hub panel builds it from (app.py, the blended board), so the
+    page and its preview answer from one rule. It reads no signing file, so a
+    torn accuracy tracker cannot fail this fatal nightly step."""
+    return utils.roster_status([str(n) for n in names])
+
+
+def _rebuild_nav_search() -> None:
+    """The search index is built from share_meta.json; after a --rerender it
+    would keep the old labels until the nightly without this."""
+    import subprocess
+    subprocess.run([sys.executable, "-u", str(ROOT / "scripts" / "build_nav_search.py")],
+                   cwd=ROOT, check=True)
+
+
+def rerender() -> None:
+    """Re-word the committed file from its own stored numbers (see the module
+    docstring). Refuses a file with no season stamp: it cannot tell a fallback
+    score from a current one without it."""
+    meta = json.loads(OUT.read_text(encoding="utf-8"))
+    season = str((meta.get("_meta") or {}).get("season") or "")
+    if not season:
+        raise SystemExit("FAIL: share_meta.json has no _meta.season; run a full build")
+    recs = {k: v for k, v in meta.items() if not k.startswith("_") and isinstance(v, dict)}
+    status = _statuses([v["n"] for v in recs.values()])
+    out = {}
+    for k, v in recs.items():
+        out[k] = _record(v["n"], v["tm"], float(v["s"]), int(v["r"]), v["pd"], v["w"],
+                         v["vd"], str(v.get("sy") or ""), season, v.get("pcv"),
+                         status.get(utils.normalize(str(v["n"]))))
+    changed = sorted(k for k in out if out[k] != recs[k])
+    out["_meta"] = dict(meta["_meta"], rerendered_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    print(f"re-rendered {OUT.name}: {len(recs)} records, {len(changed)} reworded, "
+          f"{sum(1 for v in out.values() if isinstance(v, dict) and v.get('st'))} "
+          f"with a roster status")
+    for k in changed[:8]:
+        print(f"  {out[k]['d'][:140]}")
+
+
 def main() -> None:
+    if "--rerender" in sys.argv:
+        rerender()
+        _rebuild_nav_search()
+        return
     # build_ranked_BLENDED, not build_ranked_projected, because the hub panel a
     # /?player= URL actually opens is built from the blended frame (app.py:850).
     # The projected frame holds 461 current-season rows; the blended frame holds
@@ -85,54 +208,23 @@ def main() -> None:
                 pcv[utils.normalize(str(nm))] = float(rec["pcv_M"])
     except Exception as e:
         print("warn: no pcv cache:", e)
+    status = _statuses(df["Player"])
 
     meta = {}
     for _, r in df.iterrows():
         name = str(r["Player"])
-        team = str(r["Team"])
-        score = float(r["barrett_score"])
-        rank = int(r["score_rank"])
+        n = utils.normalize(name)
+        p = pcv.get(n)
         # One rounded value per number, then BOTH the prose and the stored
         # field derive from it, so the description and the page body can never
         # print the same dollar figure two ways.
-        pdm = _f(r["salary"])
-        wm = _f(r["projected_salary"])
-        vdm = _f(r["value_diff"])  # salary - market value; >0 overpaid, <0 underpaid
-        paid = f"${pdm:.1f}M"
-        worth = f"${wm:.1f}M"
-        gap = ""
-        if vdm <= -2:
-            gap = f", underpaid by ${-vdm:.1f}M"
-        elif vdm >= 2:
-            gap = f", overpaid by ${vdm:.1f}M"
-        # A fallback row's score is LAST season's. The hub tags that rather
-        # than showing it as this year's, so the description has to as well:
-        # otherwise 134 pages state a number for a season the player has not
-        # played. Blank for a current-season row.
-        syr = str(r.get("score_season") or "")
-        when = f" in {syr}, his most recent season," if syr and syr != season else ""
-        n = utils.normalize(name)
-        p = pcv.get(n)
-        pcvm = round(float(p), 1) if p is not None else None
-        tail = (f" HoopsValue projects his next contract at ${pcvm:.1f}M."
-                if pcvm is not None else " See the full value breakdown on HoopsValue.")
-        desc = (f"{name} ({team}): {score:.1f} Barrett Score{when} ranked #{rank} "
-                f"in the NBA by value. Paid {paid}, worth {worth}{gap}.{tail}"
-                if when else
-                f"{name} ({team}): {score:.1f} Barrett Score, ranked #{rank} in the NBA by value. "
-                f"Paid {paid}, worth {worth}{gap}.{tail}")
-        title = f"{name} - NBA Value & Contract Prediction | HoopsValue"
-        rec = {
-            "n": name, "tm": team,
-            "s": round(score, 1), "r": rank,
-            "pd": pdm, "w": wm, "vd": vdm,
-            "t": title, "d": desc,
-        }
-        if syr and syr != season:
-            rec["sy"] = syr   # the season this score came from, when not the current one
-        if pcvm is not None:
-            rec["pcv"] = pcvm
-        meta[n] = rec
+        meta[n] = _record(name, str(r["Team"]), float(r["barrett_score"]),
+                          int(r["score_rank"]), _f(r["salary"]),
+                          _f(r["projected_salary"]),
+                          _f(r["value_diff"]),  # salary - market value; >0 overpaid
+                          str(r.get("score_season") or ""), season,
+                          round(float(p), 1) if p is not None else None,
+                          status.get(n))
 
     # ---- guards: a partial write is a published defect, not a smaller file ---
     board = {utils.normalize(str(p)) for p in df["Player"]}

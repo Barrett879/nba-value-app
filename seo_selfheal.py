@@ -340,7 +340,10 @@ def _top_player_links(n: int = _TOP_LINKS_N) -> str:
             for r in recs[:n]:
                 tail = ""
                 if isinstance(r.get("s"), (int, float)):
-                    tail = f' ({esc(r.get("tm", ""))}, {r["s"]:.1f} Barrett Score)'
+                    # "st" (free agent / retired) in place of his LAST team:
+                    # see _player_body
+                    tail = (f' ({esc(r.get("st") or r.get("tm", ""))}, '
+                            f'{r["s"]:.1f} Barrett Score)')
                 out.append(f'<li><a href="{esc(player_url(r["n"]))}">'
                            f'{esc(r["n"])}</a>{tail}</li>')
             _top_links_cache = "".join(out)
@@ -581,6 +584,17 @@ def _player_body(rec: dict, url: str) -> str:
     except Exception:
         team_name = ""
     team_txt = esc(team_name) if team_name else tm
+    # "st" is set when he holds no NBA roster spot today (build_share_meta,
+    # utils.roster_status): "free agent", "on waivers" or "retired". "tm" is
+    # then only his LAST team, so the body names the status instead and states
+    # neither a salary nor a verdict on it: until 2026-12-07 Terry Rozier's
+    # page called him a Miami player with a "2026-27 salary: $24.9M" from a
+    # deal that ended in June, and Tony Bradley a Jazz player the week Utah
+    # waived him. The stock sentences below follow suit: there is no contract
+    # to call a bargain, and a retired player has no next deal.
+    st = rec.get("st")
+    if st:
+        team_txt = esc(st)
 
     items = []
     if isinstance(rec.get("s"), (int, float)):
@@ -593,14 +607,19 @@ def _player_body(rec: dict, url: str) -> str:
         label = f"Barrett Score ({esc(sy)})" if sy else "Barrett Score"
         items.append(f"<li>{label}: {rec['s']:.1f}"
                      + (f", {rank} in the NBA by value" if rank else "") + "</li>")
-    if isinstance(rec.get("pd"), (int, float)):
+    if isinstance(rec.get("pd"), (int, float)) and not st:
         items.append(f"<li>{season} salary: ${rec['pd']:.1f}M</li>".lstrip())
     if isinstance(rec.get("w"), (int, float)):
         items.append(f"<li>What that production is worth: ${rec['w']:.1f}M</li>")
-    v = _verdict(rec.get("vd"))
+    v = None if st else _verdict(rec.get("vd"))
+    purpose = (" so you can see whether his contract is a bargain or an overpay."
+               if not st else "." if st == "retired"
+               else " so you can see what his next contract should be worth.")
+    offers = (", comparable contracts and predicted next deal" if st != "retired"
+              else " and comparable contracts")
     if v:
         items.append(f"<li>Verdict: {v}</li>")
-    if isinstance(rec.get("pcv"), (int, float)):
+    if isinstance(rec.get("pcv"), (int, float)) and st != "retired":
         items.append(f"<li>Projected next contract: ${rec['pcv']:.1f}M a year</li>")
 
     return (
@@ -609,10 +628,10 @@ def _player_body(rec: dict, url: str) -> str:
         f"<p>HoopsValue rates {nm} ({team_txt}) with the Barrett Score, a single "
         "value metric built from scoring, playmaking, rebounding, defense, "
         "efficiency and availability, then prices that production at the going "
-        f"rate so you can see whether his contract is a bargain or an overpay.</p>"
+        f"rate{purpose}</p>"
         f"<ul>{''.join(items)}</ul>"
         f'<p><a href="{esc(url)}">Open {nm} on HoopsValue</a> for his full season '
-        "history, comparable contracts and predicted next deal. You can also browse "
+        f"history{offers}. You can also browse "
         '<a href="/Rankings">every NBA player ranked by value</a>, run the '
         '<a href="/Contract_Predictor">contract predictor</a>, see the '
         '<a href="/Free_Agent_Class">free agent class</a>, or look through '
@@ -640,7 +659,10 @@ def _player_jsonld(rec: dict, url: str) -> dict:
         team_name = team_pages().get("teams", {}).get(rec.get("tm", ""), {}).get("name", "")
     except Exception:
         team_name = ""
-    if team_name or rec.get("tm"):
+    # No memberOf for a player the roster says no team holds ("st", see
+    # _player_body): it asserted Tony Bradley was a Utah Jazz member after Utah
+    # waived him, and 86 other free agents the same of their last team.
+    if (team_name or rec.get("tm")) and not rec.get("st"):
         person["memberOf"] = {"@type": "SportsTeam",
                               "name": team_name or rec.get("tm", "")}
     if props:

@@ -151,3 +151,123 @@ def test_both_pages_ask_the_one_rule():
     assert "_market_norms = {" not in app, "app.py builds its own market set again"
     assert "fa_now.render_available_now(" in page
     assert "fa_market(" in (ROOT / "fa_now.py").read_text(encoding="utf-8")
+
+
+# ── roster_status / FaMarket.off_roster and the player panel's two lines ─────
+# Barrett, 2026-12-07: "yes fix those as one round". Tony Bradley, waived by
+# Utah on 11-30, was still described as a Jazz player on contract by four
+# surfaces. The page side of that is these two helpers, both asking off_roster,
+# which is utils.roster_status.
+
+# Two players master_roster has NO row for, whom only unavailable_players.csv
+# places (the review's finding: Nicolas Batum and the G League/overseas players
+# kept their last team everywhere).
+NO_ROW = {"Nicolas Batum": {"reason": "retired"}, "Tyler Burton": {"reason": "g_league"}}
+
+
+@pytest.fixture
+def planted_wide(monkeypatch):
+    monkeypatch.setattr(utils, "master_roster_kinds", lambda: dict(KINDS))
+    monkeypatch.setattr(utils, "tracked_signings", lambda *a, **k: dict(SIGNINGS))
+    monkeypatch.setattr(utils, "option_decisions", lambda year: dict(DECISIONS))
+    monkeypatch.setattr(utils, "unavailable_players",
+                        lambda *a, **k: dict(UNAVAILABLE, **NO_ROW))
+    monkeypatch.setattr(utils, "on_waivers_norms", lambda today: frozenset({"russell westbrook"}))
+    return utils.fa_market(BOARD + list(NO_ROW), today="2026-12-06")
+
+
+def test_off_roster_names_who_holds_no_roster_spot(planted_wide):
+    off = planted_wide.off_roster
+    assert off("bruce brown") == "free agent"
+    assert off("haywood highsmith") == "free agent"     # tracked signing, waived later
+    assert off("russell westbrook") == "on waivers"     # claimable, not a free agent yet
+    assert off("kj simpson") == "free agent"            # G League: no NBA team holds him
+    assert off("chris paul") == "retired"               # retired outranks free agent
+    assert off("nicolas batum") == "retired"            # no roster row; the file says retired
+    assert off("tyler burton") == "free agent"          # no roster row; in the G League
+    assert off("jalen brunson") is None                 # under contract
+    assert off("javon small") is None                   # a two-way is a contract
+    assert off("kennedy chandler") is None              # no row and nobody says he left
+    assert off("james harden") is None                  # tracked signing, no roster row
+
+
+def test_a_roster_spot_outranks_the_unavailable_file(monkeypatch):
+    """A rostered player the file also lists (a G League assignment, say)
+    still holds his spot. None exists today; the order is pinned anyway."""
+    monkeypatch.setattr(utils, "master_roster_kinds",
+                        lambda: {"P.J. Hall": "standard", "Javon Small": "two_way"})
+    monkeypatch.setattr(utils, "unavailable_players", lambda *a, **k: {
+        "PJ Hall": {"reason": "g_league"}, "Javon Small": {"reason": "retired"}})
+    monkeypatch.setattr(utils, "on_waivers_norms", lambda today: frozenset())
+    assert utils.roster_status(["PJ Hall", "Javon Small"], today="2026-12-06") == {}
+
+
+def test_roster_status_reads_no_signing_file(monkeypatch):
+    """The nightly's share_meta step is fatal, and the accuracy tracker's
+    reader raises on a torn file by design: roster_status must not reach it."""
+    def boom(*a, **k):
+        raise AssertionError("roster_status read a signing/option file")
+    monkeypatch.setattr(utils, "master_roster_kinds", lambda: dict(KINDS))
+    monkeypatch.setattr(utils, "unavailable_players", lambda *a, **k: dict(UNAVAILABLE))
+    monkeypatch.setattr(utils, "on_waivers_norms", lambda today: frozenset())
+    for name in ("tracked_signings", "accuracy_tracker", "option_decisions"):
+        monkeypatch.setattr(utils, name, boom)
+    assert utils.roster_status(["Bruce Brown", "Chris Paul"]) == {
+        "bruce brown": "free agent", "chris paul": "retired"}
+
+
+@pytest.mark.parametrize("name, status, want", [
+    ("Bruce Brown", "UFA", "a free agent now"),          # NOT "hits the market in 2027"
+    ("Haywood Highsmith", "—", "a free agent now"),
+    ("Russell Westbrook", "—", "on waivers now"),
+    ("Chris Paul", "UFA", None),                         # retired: no clause, as before
+    ("KJ Simpson", "UFA", None),                         # G League: no clause, as before
+    ("Nicolas Batum", "UFA", None),                      # retired, no roster row
+    ("Tyler Burton", "UFA", None),                       # G League, no roster row
+    ("Jalen Brunson", "UFA", None),                      # under contract beats the feed
+    ("Kennedy Chandler", "UFA", "hits the market in 2027"),   # the feed decides here
+    ("Cam Johnson", "Player Option", "hits the market in 2027"),
+    ("Kennedy Chandler", "—", None),
+])
+def test_the_market_clause(planted_wide, name, status, want):
+    assert utils.hub_market_clause(planted_wide, normalize(name), status, 2027) == want
+
+
+LEFTOVER = {"end_season": "2026-27", "signing_season": "2027-28"}
+
+
+@pytest.mark.parametrize("off, signed, ce, want", [
+    # the roster first: BBRef's waived leftover must not read as a running deal
+    ("free agent", None, LEFTOVER, "Free agent · no current NBA contract."),
+    # still under contract while claimable, so not "no contract"
+    ("on waivers", None, LEFTOVER,
+     "On waivers · another team can claim his contract until he clears."),
+    ("retired", None, LEFTOVER, "Retired · no current NBA contract."),
+    ("free agent", 0.8, {}, "Free agent · no current NBA contract."),   # signed, then waived
+    # unchanged for everyone else
+    (None, 3.9, LEFTOVER, "Signed a new deal this offseason · <b>$3.9M</b> in 2026-27."),
+    (None, None, LEFTOVER,
+     "Current deal runs through <b>2026-27</b> · next contract window <b>2027-28</b>."),
+    (None, None, {"end_season": "2028-29"},
+     "Current deal runs through <b>2028-29</b> · next contract window <b>now</b>."),
+    (None, None, {}, "No future salary on the books · signing his next deal now."),
+])
+def test_the_deal_note(off, signed, ce, want):
+    assert utils.hub_deal_note(off, signed, ce) == f'<div class="hub-note">{want}</div>'
+
+
+def test_the_deal_note_escapes_what_it_prints():
+    out = utils.hub_deal_note(None, None, {"end_season": "<b>x</b>"})
+    assert "&lt;b&gt;x&lt;/b&gt;" in out and "<b><b>" not in out
+
+
+def test_the_panel_asks_the_helpers_and_keeps_no_copy():
+    """app.py's verdict and deal line come from these helpers, never a second
+    copy of the branches: the old inline deal line is how a waived player read
+    "Current deal runs through 2026-27"."""
+    app = (ROOT / "app.py").read_text(encoding="utf-8")
+    assert "hub_market_clause(_FM, _sel[\"norm\"]," in app
+    assert "_deal_line = hub_deal_note(_FM.off_roster(_n), _act_M," in app
+    # the HTML, not the words: a comment may quote the old line
+    assert 'hub-note">Current deal runs through' not in app
+    assert 'append(f"hits the market in' not in app
