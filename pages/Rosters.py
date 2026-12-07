@@ -17,7 +17,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import csv
-import datetime as _dt
 import json
 import re
 
@@ -31,7 +30,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    render_footer, render_nav,
                    display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
-                   unavailable_players)
+                   unavailable_players, today_et, trade_exception_live)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -47,8 +46,11 @@ st.caption(
 
 _ROOT = Path(__file__).parent.parent
 # Used to expire lapsed trade exceptions. A frozen literal here silently
-# resurrects TPEs that have already expired.
-_TODAY = _dt.date.today().isoformat()
+# resurrects TPEs that have already expired. Read per request and handed to
+# _payload() as an ARGUMENT: the cached _payload() used to read this global,
+# and st.cache_data never keys on globals, so the date froze at the day the
+# server process started (utils.today_et; the Trade Machine had the same bug).
+_TODAY = today_et()
 # Which season a card shows is the SITE's decision, not this page's.
 # utils.BLEND_MIN_MINUTES is the one knob that makes it (Barrett, 2026-10-29:
 # the current season everywhere, with only a player who has not played at all
@@ -118,8 +120,9 @@ def _read_csv(path: Path) -> list:
     return list(csv.DictReader(lines))
 
 
-@st.cache_data(show_spinner=False)
-def _payload() -> str:
+# Keyed on the date: each day builds its own payload once (see _TODAY).
+@st.cache_data(show_spinner=False, max_entries=2)
+def _payload(today: str) -> str:
     cfg = {k: v for k, v in json.loads(
         (_ROOT / "data" / "cba_config_2026_27.json").read_text()).items()
         if not k.startswith("_")}
@@ -471,7 +474,7 @@ def _payload() -> str:
     tpes = {}
     for r in _read_csv(_ROOT / "data" / "trade_exceptions_2026_27.csv"):
         exp = (r.get("expires") or "").strip()
-        if exp and exp < _TODAY:          # already lapsed, not capital any more
+        if not trade_exception_live(exp, today):   # lapsed, not capital any more
             continue
         if r.get("team") and r.get("amount_M"):
             tpes.setdefault(r["team"].strip(), []).append({
@@ -694,7 +697,7 @@ def _payload_with_request_state() -> str:
     """
     want = (st.query_params.get("team", "") or "").upper()
     want = _ABBR_FIX.get(want, want)
-    cached = _payload()
+    cached = _payload(_TODAY)
     if want and f'"{want}":' not in cached:      # not one of the 30 teams
         want = ""
     return cached[:-1] + ',"initial":' + json.dumps(want or None) + "}"
@@ -721,7 +724,7 @@ components.html(_html, height=760, scrolling=False)
 # Server-rendered team index. The board above lives in a component iframe, which
 # crawlers do not read and a no-JS visitor never sees, so the same 30 teams also
 # ship as plain crawlable HTML with their real payrolls.
-_wall = json.loads(_payload())
+_wall = json.loads(_payload(_TODAY))
 _rows = sorted(_wall["teams"].values(), key=lambda t: -t["payroll"])
 _cards = "".join(
     f'<a class="rw-card" href="/Rosters?team={t["abbr"]}" target="_top" '

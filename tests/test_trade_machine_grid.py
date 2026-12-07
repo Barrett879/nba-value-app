@@ -1,0 +1,211 @@
+"""The Trade Machine's first open seat is a 30-team grid.
+
+Barrett, 2026-12-06, on the empty Trade Machine: "any way to make this page
+more interesting?", then "do the bug fixes and the grid". The first open seat
+draws every team as a logo, grouped by conference and division as /Rosters'
+picker does, and one click fills the seat. Any other open seat keeps the
+compact invitation.
+
+THE JS IS RUN, NOT RE-IMPLEMENTED: gridSeat() and the helpers it calls are
+lifted verbatim out of the template and executed in JavaScriptCore through
+`osascript -l JavaScript` (the pattern of test_trade_vectors_js.py). Only
+esc() is replaced, because the page's version needs a DOM; the stand-in
+escapes the same three characters innerHTML does.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from utils import NBA_DIVISIONS, TEAM_HEX  # noqa: E402
+
+TEMPLATE = ROOT / "templates" / "trade_machine.html"
+
+NAMES = {
+    "ATL": "Atlanta Hawks", "BKN": "Brooklyn Nets", "BOS": "Boston Celtics",
+    "CHA": "Charlotte Hornets", "CHI": "Chicago Bulls", "CLE": "Cleveland Cavaliers",
+    "DAL": "Dallas Mavericks", "DEN": "Denver Nuggets", "DET": "Detroit Pistons",
+    "GSW": "Golden State Warriors", "HOU": "Houston Rockets", "IND": "Indiana Pacers",
+    "LAC": "LA Clippers", "LAL": "Los Angeles Lakers", "MEM": "Memphis Grizzlies",
+    "MIA": "Miami Heat", "MIL": "Milwaukee Bucks", "MIN": "Minnesota Timberwolves",
+    "NOP": "New Orleans Pelicans", "NYK": "New York Knicks", "OKC": "Oklahoma City Thunder",
+    "ORL": "Orlando Magic", "PHI": "Philadelphia 76ers", "PHX": "Phoenix Suns",
+    "POR": "Portland Trail Blazers", "SAC": "Sacramento Kings", "SAS": "San Antonio Spurs",
+    "TOR": "Toronto Raptors", "UTA": "Utah Jazz", "WAS": "Washington Wizards",
+}
+ORDER = [ab for divs in NBA_DIVISIONS.values() for abbrs in divs.values() for ab in abbrs]
+
+
+def _lift(src: str, start: str, end: str) -> str:
+    i = src.find(start)
+    j = src.find(end, i) if i >= 0 else -1
+    if i < 0 or j < 0:
+        pytest.fail(f"could not find {start!r} .. {end!r} in "
+                    "templates/trade_machine.html; if the code moved, repoint "
+                    "this test, never skip it")
+    return src[i:j + len(end)]
+
+
+def _data():
+    teams = {ab: {"name": NAMES[ab], "committed": 180.0, "hard_cap": None}
+             for ab in ORDER}
+    teams["GSW"].update(committed=221.024, hard_cap=221.686, hard_cap_label="2nd apron")
+    teams["MEM"].update(committed=161.133)
+    return {"teams": teams, "divs": NBA_DIVISIONS, "colors": dict(TEAM_HEX),
+            "logos": {ab: f"https://cdn.nba.com/logos/nba/{i}/global/L/logo.svg"
+                      for i, ab in enumerate(ORDER)}}
+
+
+def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
+    src = TEMPLATE.read_text(encoding="utf-8")
+    parts = [
+        _lift(src, 'const FG_DARK="#12161d"', ";"),
+        _lift(src, "function _lum(hex){", "\n}"),
+        _lift(src, "function _ratio(a,b){", "\n}"),
+        _lift(src, "function onColor(hex){", "\n}"),
+        _lift(src, "function onColorBg(hex){", "\n}"),
+        _lift(src, "function committedOf(T){", "}"),
+        _lift(src, "const fmtM=", ";"),
+        _lift(src, "function hexA(hex, a){", "\n}"),
+        _lift(src, "function divGradient(abbrs){", "\n}"),
+        _lift(src, "const picked=()=>", ";"),
+        _lift(src, "function gridSeat(i, rm){", "\n}"),
+    ]
+    js = ("const DATA = " + json.dumps(_data()) + ";\n"
+          "const TEAM_COLORS = DATA.colors || {};\n"
+          "const state = " + json.dumps({"teams": state_teams}) + ";\n"
+          'function esc(s){return String(s).replace(/&/g,"&amp;")'
+          '.replace(/</g,"&lt;").replace(/>/g,"&gt;");}\n'
+          + "\n".join(parts) + "\n"
+          + f"gridSeat({slot}, {json.dumps(rm)});\n")
+    fp = tmp_path / "grid.js"
+    fp.write_text(js, encoding="utf-8")
+    r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, f"JavaScriptCore failed:\n{r.stderr[-1500:]}"
+    return r.stdout.strip()
+
+
+class _Tiles(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tiles, self.labels, self.inputs = [], [], []
+        self._lbl = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        cls = (a.get("class") or "").split()
+        if tag == "button" and "gtile" in cls:
+            self.tiles.append(a)
+        elif tag == "div" and "gdivlbl" in cls:
+            self._lbl = []
+        elif tag == "input":
+            self.inputs.append(a)
+
+    def handle_data(self, data):
+        if self._lbl is not None:
+            self._lbl.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self._lbl is not None:
+            self.labels.append("".join(self._lbl).strip())
+            self._lbl = None
+
+
+def _parse(html: str) -> _Tiles:
+    p = _Tiles()
+    p.feed(html)
+    return p
+
+
+def test_all_thirty_teams_in_division_order_each_filling_this_seat(tmp_path):
+    p = _parse(_grid(["", ""], 0, tmp_path))
+    assert [t["data-team"] for t in p.tiles] == ORDER
+    assert {t["data-slot"] for t in p.tiles} == {"0"}
+    assert p.labels[0] == "AtlanticEast" and p.labels[-1] == "SouthwestWest"
+    assert len(p.labels) == 6
+    assert [i.get("data-gfilter") for i in p.inputs] == ["0"]
+
+
+def test_the_seat_index_is_the_one_it_was_drawn_for(tmp_path):
+    p = _parse(_grid(["LAL", ""], 1, tmp_path))
+    assert {t["data-slot"] for t in p.tiles} == {"1"}
+
+
+def test_a_team_already_in_the_trade_is_dimmed_and_disabled(tmp_path):
+    p = _parse(_grid(["LAL", "", "BOS"], 1, tmp_path))
+    off = {t["data-team"] for t in p.tiles if "disabled" in t}
+    assert off == {"LAL", "BOS"}
+    for t in p.tiles:
+        assert ("dis" in t["class"].split()) == (t["data-team"] in off)
+    lal = next(t for t in p.tiles if t["data-team"] == "LAL")
+    assert lal["title"].endswith("Already in this trade.")
+
+
+def test_the_tooltip_is_committed_salary_and_the_hard_cap(tmp_path):
+    tiles = {t["data-team"]: t for t in _parse(_grid(["", ""], 0, tmp_path)).tiles}
+    assert tiles["GSW"]["title"] == (
+        "Golden State Warriors: $221.0M committed, hard-capped at the 2nd apron")
+    assert tiles["MEM"]["title"] == "Memphis Grizzlies: $161.1M committed"
+    assert tiles["GSW"]["aria-label"] == "Golden State Warriors"
+
+
+@pytest.mark.parametrize("teams, slot, heading", [
+    (["", ""], 0, "Select a team"),
+    (["NYK", ""], 1, "Select a trade partner"),
+    (["NYK", "", ""], 1, "Select a trade partner"),
+    (["NYK", "BOS", ""], 2, "Select another team"),
+])
+def test_the_heading_moves_on_with_the_trade(teams, slot, heading, tmp_path):
+    """On a phone the grid sits above the first team's card once it is picked,
+    and an unchanged "Select a team" read as if the tap had not registered."""
+    html = _grid(teams, slot, tmp_path)
+    m = re.search(r'<div class="gridttl">([^<]*)</div>', html)
+    assert m and m.group(1) == heading
+
+
+def test_nothing_in_the_grid_is_a_card_tab(tmp_path):
+    """wire() binds every [data-tab] as a card tab, so a stray one here would
+    set state.tab[undefined] on click."""
+    html = _grid(["", ""], 0, tmp_path, rm='<button class="prm slotrm" data-rm="0">x</button>')
+    assert "data-tab" not in html
+    assert 'data-rm="0"' in html           # the remove button rides in the head
+
+
+def test_the_head_makes_room_for_the_remove_button_only_when_there_is_one(tmp_path):
+    """The x sits top-right as on every other seat (.prm.slotrm); in flow it
+    wrapped onto a line of its own at the far left in three- and four-seat
+    layouts (review, 2026-12-07)."""
+    rm = '<button class="prm slotrm" data-rm="2">x</button>'
+    assert '<div class="gridhead hasrm">' in _grid(["NYK", "BOS", ""], 2, tmp_path, rm=rm)
+    assert '<div class="gridhead">' in _grid(["", ""], 0, tmp_path)
+
+
+def test_the_search_box_is_16px_on_touch_widths():
+    """iOS zooms the page when a focused input computes under 16px and does
+    not zoom back out; the template holds every text input to 16px at 760px
+    and below, and the grid's box was the one left out (review, 2026-12-07)."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    m = re.search(r"@media\(max-width:760px\)\{\s*([^{]*)\{font-size:16px\}", src)
+    assert m, "the touch-width 16px input rule moved; repoint this test"
+    assert ".gfilter" in [x.strip() for x in m.group(1).split(",")]
+
+
+def test_the_page_draws_the_grid_in_the_first_open_seat_only():
+    """render() is DOM-bound, so its one branch is held by source: the grid
+    goes to the FIRST open seat, and the pick handler covers grid tiles."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert 'const firstOpen=state.teams.indexOf("");' in src
+    assert ("if(!a&&i===firstOpen){ html+=gridSeat(i,rmBtn(\"\",i,\" slotrm\")); continue; }"
+            in src)
+    assert re.search(r'root\.querySelectorAll\("\.topt,\.gtile"\)\.forEach', src)
+    # Enter's pick re-renders the page; the keyboard moves to the next grid
+    assert 'const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();' in src

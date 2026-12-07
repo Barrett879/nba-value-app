@@ -14,7 +14,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import csv
-import datetime as _dt
 import json
 import re
 
@@ -22,12 +21,14 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
-                   _headshot_id_map, fetch_dlebron, normalize,
+                   NBA_DIVISIONS, JAN15_RULE_CSV,
+                   _headshot_id_map, fetch_dlebron,
                    display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
                    swap_right_folds, fold_pick_debts, owed_cards,
-                   claim_cards, pick_card_order, trade_signing)
+                   claim_cards, pick_card_order, trade_signing,
+                   today_et, trade_exception_live, jan15_raises)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -38,7 +39,13 @@ _ROOT = Path(__file__).parent.parent
 # The engine's ONLY clock. A frozen literal here meant every trade was judged as
 # if it were July: the offseason roster limit (21) applied all season instead of
 # 15, sign-and-trades never closed, and the Dec-15 / Jan-15 freezes never bound.
-_TODAY = _dt.date.today().isoformat()
+# It is read per request and handed to _payload() as an ARGUMENT. Until
+# 2026-12-06 the cached _payload() read this global instead, and st.cache_data
+# keys on a function's source and arguments, never on the globals it reads, so
+# the date froze at whatever day the server process started: a night without
+# a push would have held the Dec 15 unlock back a day. Eastern, not the
+# server's UTC (utils.today_et).
+_TODAY = today_et()
 
 st.title("Trade Machine")
 st.caption(
@@ -47,8 +54,10 @@ st.caption(
 )
 
 
-@st.cache_data(show_spinner=False)
-def _payload() -> str:
+# Keyed on the date, so each day builds its own payload once; two entries hold
+# today and the day being replaced while requests straddle midnight.
+@st.cache_data(show_spinner=False, max_entries=2)
+def _payload(today: str) -> str:
     teams_raw = json.loads((_ROOT / "cache" / "team_pages.json").read_text())["teams"]
     # ONE FILE DECIDES A POSITION, AND IT IS READ HERE, NOT BAKED IN.
     #
@@ -179,6 +188,12 @@ def _payload() -> str:
     if tpe_path.exists():
         with tpe_path.open() as f:
             for r in csv.DictReader(x for x in f if not x.lstrip().startswith("#")):
+                # An expired exception is gone (utils.trade_exception_live, the
+                # rule /Rosters applies). Without this the engine absorbed salary
+                # into ATL's Bufkin exception months after it lapsed, and the
+                # team's TE tab still listed it.
+                if not trade_exception_live(r.get("expires"), today):
+                    continue
                 if r.get("team") and r.get("amount_M"):
                     created = (r.get("created") or "").strip()
                     tpes.setdefault(r["team"].strip(), []).append({
@@ -197,12 +212,32 @@ def _payload() -> str:
         v.sort(key=lambda x: -x["amt"])
     # When each offseason signing may be traded (utils.trade_signing): a
     # free-agent deal waits for Dec 15, an extension does not wait at all.
-    signings = {}
+    # NameIndex, not a bare normalize() key: the Jan 15 raise below is joined
+    # that way, and the rule needs BOTH lookups to hit, so a respelt name (a
+    # suffix added or dropped) would have dropped the date and with it every
+    # wait. NameIndex keeps the FIRST value added for a name, so the rows go in
+    # last-first: a player listed twice keeps his latest row, as the old dict
+    # did.
+    signings = NameIndex()
     with (_ROOT / "data" / "real_signings_2026.csv").open() as f:
-        for r in csv.DictReader(x for x in f if not x.lstrip().startswith("#")):
-            if r.get("player") and r.get("signed_date"):
-                date, via = trade_signing(r)
-                signings[normalize(r["player"])] = {"date": date, "via": via}
+        sign_rows = list(csv.DictReader(
+            x for x in f if x.strip() and not x.lstrip().startswith("#")))
+    for r in reversed(sign_rows):
+        if r.get("player") and r.get("signed_date"):
+            date, via = trade_signing(r)
+            signings.add(r["player"], {"date": date, "via": via})
+    # The Jan 15 rule (utils.jan15_raises): {team: NameIndex(player -> raise %)}.
+    # A listed player is a Bird re-signing whatever real_signings typed him: an
+    # RFA his own team kept (Eason, Clark, Mark Williams) is typed "rfa" there.
+    # A missing file means no Jan 15 players, like the optional files above;
+    # tests/test_trade_machine_dates.py fails if it ever drops out of git.
+    jan15 = {}
+    j15_path = _ROOT / "data" / JAN15_RULE_CSV
+    if j15_path.exists():
+        with j15_path.open() as f:
+            jan15 = jan15_raises(
+                csv.DictReader(x for x in f if x.strip() and not x.lstrip().startswith("#")),
+                sign_rows)
     # Years left + option type per contract, joined per team with NameIndex --
     # the roster carries same-surname pairs and a bare name key is how players
     # quietly lose data. On a trade card this is core information: what you
@@ -236,8 +271,8 @@ def _payload() -> str:
             # signedness is not a question this filter has to answer.
             if not p.get("real", True) or p.get("salary") is None:
                 continue
-            n = normalize(p["n"])
-            sig = signings.get(n)
+            sig = signings.get(p["n"])
+            raise_pct = (jan15.get(abbr) or NameIndex()).get(p["n"])
             pid = heads.get(p["n"])
             # master_roster decides whether a man is on a two-way, so the CHIP
             # follows master_roster and not contract_years, which is scraped
@@ -269,7 +304,10 @@ def _payload() -> str:
                 "headshot": (f"https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png"
                              if pid else None),
                 "signed_date": (sig or {}).get("date"),
-                "signed_via": (sig or {}).get("via") or "standard",
+                "signed_via": ("bird_resign" if raise_pct is not None
+                               else (sig or {}).get("via") or "standard"),
+                # only on the Jan 15 players, so 500-odd cards do not carry a null
+                **({"raise_pct": raise_pct} if raise_pct is not None else {}),
             })
         players.sort(key=lambda x: -x["salary"])
         picks = []
@@ -422,7 +460,10 @@ def _payload() -> str:
     return json.dumps({
         "abbrs": sorted(teams), "teams": teams, "cfg": cfg, "vectors": vectors,
         "conf": {ab: TEAM_CONFERENCE.get(ab, "West") for ab in teams},
-        "logos": logos, "fas": fas, "today": _TODAY,
+        "logos": logos, "fas": fas, "today": today,
+        # conference -> division -> five teams, for the open seat's team grid
+        # (the same split /Rosters' picker draws, from the same constant)
+        "divs": NBA_DIVISIONS,
         # Ship the real colour tables instead of letting the template keep its
         # own copy. The copy had drifted on 8 of 30 primaries, and on Minnesota
         # it had drifted onto the secondary -- so both ends of that team's
@@ -449,7 +490,7 @@ def _payload_with_request_state() -> str:
         token = ""
     extras = (',"initial":' + json.dumps(token or None)
               + ',"share_base":"https://hoopsvalue.com/Trade_Machine"}')
-    return _payload()[:-1] + extras
+    return _payload(_TODAY)[:-1] + extras
 
 
 _DARK = """--panel:#15171d;--card:#1b1f28;--line:#262a33;--track:#242833;

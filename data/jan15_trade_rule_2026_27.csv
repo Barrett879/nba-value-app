@@ -1,0 +1,40 @@
+# The CBA's January 15 trade rule for 2026-27 (Art. VII 8(d)(iii)). THE source
+# the Trade Machine reads for it (utils.jan15_raises).
+#
+# A player signed this offseason waits until the later of Dec 15 and three
+# months after signing. He waits until the later of Jan 15 and three months
+# instead when ALL hold: he re-signed with his previous team; that team was
+# over the cap afterwards and used Bird or Early Bird rights; his salary is
+# above the minimum; his first-year raise is more than 20%. real_signings
+# cannot see the first three, so membership comes from this list.
+#
+# Membership: Hoops Rumors, "Players Who Can't Be Traded Until January 15"
+# (Luke Adams, 2026-08-04, kept current through the season; Jalen Duren, who
+# signed 2026-10-02, is on it). All 13 rows, checked 2026-12-06:
+# https://www.hoopsrumors.com/2026/08/players-who-cant-be-traded-until-january-15-10.html
+#
+# prior_M = the player's 2025-26 salary in $M, from Basketball Reference's
+# 2025-26 salaries (ESPN's figure agrees on all 13; Dosunmu differs by $1).
+# The engine needs the raise as a number: it is computed from prior_M and
+# real_signings' yr1_M, and tests fail if any row computes 20% or less or
+# has no signing row with a date on the same team.
+#
+# Until 2026-12-06 the page sent no raise at all, so the rule never fired:
+# from Dec 15 the machine would have let all 13 be traded a month early.
+#
+# SEASON FILE: after 2027-01-15 it changes no verdict. A 2027-28 list needs a
+# new file and utils.JAN15_RULE_CSV pointed at it (docs/season_rollover.md).
+player,team,prior_M
+Coby White,CHA,12.888889
+Spencer Jones,DEN,0.623967
+Jalen Duren,DET,6.483144
+Tari Eason,HOU,5.675766
+Jordan Miller,LAC,0.712637
+Austin Reaves,LAL,13.937574
+Gary Trent Jr.,MIL,3.697105
+Jaylen Clark,MIN,2.191897
+Ayo Dosunmu,MIN,7.518518
+Landry Shamet,NYK,2.296274
+Collin Gillespie,PHX,2.296274
+Jordan Goodwin,PHX,2.349578
+Mark Williams,PHX,6.276531

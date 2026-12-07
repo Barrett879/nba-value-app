@@ -9511,6 +9511,78 @@ def trade_signing(row: dict) -> tuple:
     return (d + "-01" if len(d) == 7 else d), ("bird_resign" if t == "resign" else "standard")
 
 
+def today_et(now=None) -> str:
+    """Today on the NBA's calendar (US Eastern), as YYYY-MM-DD.
+
+    The league's dates are Eastern: the Dec 15 and Jan 15 trade dates open at
+    midnight in New York. Render runs on UTC, where the date turns over at
+    7 PM Eastern in winter, so date.today() there treats a Dec 14 evening trade
+    as a Dec 15 one. Call it per request: a module-level value read inside a
+    st.cache_data function is frozen for the life of the server process,
+    because the cache keys on the function's source and its arguments, never
+    on the globals it reads. Pass the date in as an argument instead. `now` is
+    for tests: an aware datetime.
+    """
+    from zoneinfo import ZoneInfo
+    now = now or _dt.datetime.now(_dt.timezone.utc)
+    return now.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+
+
+def trade_exception_live(expires, today: str) -> bool:
+    """Whether a traded-player exception can still be used on `today`.
+
+    An exception lasts one year from the trade that created it. The `expires`
+    column of data/trade_exceptions_2026_27.csv is that anniversary, and the
+    exception counts as usable through it; a row with no expiry is kept.
+    /Rosters always applied this. The Trade Machine applied no expiry at all
+    until 2026-12-06: ATL's $4.50M Kobe Bufkin exception expired 2026-09-16,
+    and the engine still let Atlanta absorb salary into it.
+    """
+    exp = (expires or "").strip()
+    return not exp or exp >= today
+
+
+# The CBA's January 15 trade rule, for the contract season the Trade Machine
+# runs on (see jan15_raises). A season file: data/real_signings_2026.csv's
+# counterpart.
+JAN15_RULE_CSV = "jan15_trade_rule_2026_27.csv"
+
+
+def jan15_raises(rule_rows, signing_rows) -> dict:
+    """{team: NameIndex(player -> first-year raise in percent)} for every
+    player under the CBA's January 15 trade rule (Art. VII 8(d)(iii)).
+
+    A re-signed player waits until the later of three months and Jan 15,
+    instead of Dec 15, when ALL hold: he re-signed with his previous team;
+    the team was over the cap afterwards and used Bird or Early Bird rights;
+    the salary is above the minimum; the first-year raise is above 20%.
+    real_signings cannot see the first three, so `rule_rows`
+    (data/jan15_trade_rule_2026_27.csv) is the Hoops Rumors list of who meets
+    them. Each row carries the player's 2025-26 salary (prior_M), and the raise
+    is computed from it and real_signings' yr1_M, so the engine gets a real
+    number. Until 2026-12-06 the page sent no raise at all, and
+    trade_rules.check_player_eligibility's Jan 15 branch could never fire.
+
+    A row whose player has no signing row for the same team, or whose prior
+    salary is missing, yields nothing. tests/test_trade_machine_dates.py fails
+    on that, and on any raise of 20% or less, because either means the file
+    and the signings disagree.
+    """
+    yr1: dict = {}
+    for r in signing_rows:
+        team, name = (r.get("team") or "").strip(), (r.get("player") or "").strip()
+        if team and name and (r.get("yr1_M") or "").strip():
+            yr1.setdefault(team, NameIndex()).add(name, float(r["yr1_M"]))
+    out: dict = {}
+    for r in rule_rows:
+        team, name = (r.get("team") or "").strip(), (r.get("player") or "").strip()
+        y = (yr1.get(team) or NameIndex()).get(name)
+        prior = float((r.get("prior_M") or "0").strip() or 0)
+        if y is not None and prior > 0:
+            out.setdefault(team, NameIndex()).add(name, round((y / prior - 1) * 100, 1))
+    return out
+
+
 def pick_card_order(p: dict) -> tuple:
     """Sort key for a team's tradeable pick cards on the Trade Machine: by
     year, firsts before seconds within a year, then team code. Barrett,

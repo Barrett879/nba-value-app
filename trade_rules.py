@@ -728,10 +728,12 @@ def check_player_eligibility(trade: Trade, cfg: CBAConfig):
                 else:
                     ok_from = None
                     cite = ""
+                # no signing date in the text: most are a reported MONTH, which
+                # printed as a day that never happened (the JS engine matches)
                 if ok_from and td < ok_from:
                     v.append(Violation(
                         "RECENTLY_SIGNED", t.abbr,
-                        f"{p.name} signed on {p.signed_date} and cannot be traded "
+                        f"{p.name} signed recently and cannot be traded "
                         f"until {ok_from.isoformat()}.",
                         cite))
             if p.consent_required:

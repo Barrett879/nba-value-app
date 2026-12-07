@@ -51,17 +51,28 @@ When it reports READY:
    `SALARY_CAP_M.get(_NEXT_SEASON, 165.0)` and a missing key does not raise, it
    just prices the max tier at a stale cap.
 3. Create the new free-agent class files, `data/real_signings_<year>.csv` and
-   `data/option_decisions_<year>.csv`. The loaders in `app.py` and
-   `pages/Free_Agent_Class.py` name the 2026 files LITERALLY, so they do not
-   follow `_FA_YEAR` and must be pointed at the new pair. The 2026 files then
-   become a closed historical record, as does the accuracy scorecard built from
-   them.
+   `data/option_decisions_<year>.csv`. `pages/Free_Agent_Class.py` reads them
+   through `_FA_YEAR`, so it follows on its own (`app.py` no longer reads them).
+   The 2026 files then become a closed historical record for the free-agent
+   page, as does the accuracy scorecard built from them. The Trade Machine
+   still reads `real_signings_2026.csv`: see step 4.
 4. Decide what the forward-looking contract set is. `dead_money_2026_27.csv`,
    `hard_caps_2026_27.csv`, `trade_exceptions_2026_27.csv`,
-   `contract_years_2026_27.csv`, `salary_supplement_2026_27.csv` and
-   `cba_config_2026_27.json` do not move, but their MEANING changes from "next
-   season's books" to "this season's books". The Trade Machine and Rosters want
-   the current season, which is what they will now get.
+   `contract_years_2026_27.csv`, `salary_supplement_2026_27.csv`,
+   `jan15_trade_rule_2026_27.csv` and `cba_config_2026_27.json` do not move,
+   but their MEANING changes from "next season's books" to "this season's
+   books". The Trade Machine and Rosters want the current season, which is what
+   they will now get.
+
+   These are LEAGUE-YEAR files, and the league year turns on July 1, not at
+   this flip. The Trade Machine also names `real_signings_2026.csv` literally:
+   it dates each 2026 offseason signing for the Dec 15 and Jan 15 trade rules,
+   so it keeps reading the 2026 file until the 2027-28 league year opens. Then
+   it needs `real_signings_2027.csv`, and the Jan 15 rule needs a NEW list,
+   `jan15_trade_rule_2027_28.csv` (Hoops Rumors' Jan 15 list for that season),
+   with `utils.JAN15_RULE_CSV` pointed at it. Left alone, the 2026 list keeps
+   joining 2026 signings, and every 2027 Jan 15 player reads as tradeable from
+   Dec 15: the bug fixed on 2026-12-07.
 5. Warm the new season before the first user does. `serve.py`'s boot warm and
    `_bootstrap_warm()` both reference `SEASONS[0]`, so they pick it up, but the
    first cold start after the flip has no disk cache to serve and the
@@ -151,6 +162,7 @@ verified data and some from reporting.
 | 2026-10-20 | opening night | reported |
 | 2026-10-31 | Walter Clayton Jr.'s 2027-28 club option was due | our own row, verified |
 | 2026-12-15 | most July signings become trade-eligible; the Trade Machine already applies this | engine rule |
+| 2027-01-15 | the thirteen re-signings on the Jan 15 list (`data/jan15_trade_rule_2026_27.csv`) become trade-eligible; the Trade Machine applies this since 2026-12-07 | engine rule, Hoops Rumors' list |
 | 2027-01-10 | league-wide date non-guaranteed deals become guaranteed; Jamal Cain's row turns on it | our own row, verified |
 | 2027-01-27 | Highsmith's and Bouyea's contract-specific guarantee date | reported 2026-10 |
 | 2027-02 | trade deadline. CONFIRM THE EXACT DATE before relying on it; not verified here | unverified |

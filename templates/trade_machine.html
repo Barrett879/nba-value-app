@@ -59,7 +59,11 @@ body{background:transparent;color:var(--fg1);
    because the card is now what you pick a team with. Nothing else lives in this
    grid: a dashed "add team" tile beside the cards pulled the eye away from the
    trade itself for the two-team case, which is nearly all of them. */
-.boards{display:grid;gap:12px;grid-template-rows:repeat(5,auto)}
+/* The last row is 1fr so a seat taller than the card beside it (the team grid)
+   adds its extra height to the bodies only. With five auto rows it was spread
+   over all five: a short card's header, cap bar and receive box each grew about
+   45px beside the grid (review, 2026-12-07). */
+.boards{display:grid;gap:12px;grid-template-rows:repeat(4,auto) 1fr}
 .boards.s2{grid-template-columns:1fr 1fr}
 .boards.s3{grid-template-columns:1fr 1fr 1fr}
 .boards.s4{grid-template-columns:repeat(4,1fr)}
@@ -137,6 +141,52 @@ body{background:transparent;color:var(--fg1);
 .slotpick .tmenu{top:0;left:50%;transform:translateX(calc(-50% + var(--mshift,0px)))}
 .prm.slotrm{position:absolute;top:.55rem;right:.55rem}
 .slothint{color:var(--fg5);font-size:.78rem;line-height:1.5;max-width:20rem}
+/* THE FIRST OPEN SEAT IS A TEAM GRID (Barrett, 2026-12-06, asking for a less
+   empty page: "do the bug fixes and the grid"). All thirty logos, grouped by
+   division the way /Rosters' picker draws them, so a two-team trade is two
+   clicks instead of two menus. Only the FIRST open seat gets it; any other open
+   seat keeps the compact invitation, and once this one fills, the next open
+   seat becomes the grid. It stays a dashed open seat, not a new tile beside the
+   cards (the 07-30 rule: nothing else lives in this grid). */
+.panel.unset.gridseat{align-items:stretch;justify-content:flex-start;text-align:left;
+  gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size}
+.gridhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+/* room for the remove x, which sits top-right as on every other seat */
+.gridhead.hasrm{padding-right:1.5rem}
+.gridttl{font-size:.92rem;font-weight:800;color:var(--fg1);margin-right:auto}
+.gfilter{flex:0 1 12rem;min-width:7.5rem;background:var(--card);color:var(--fg1);
+  border:1px solid var(--line);border-radius:8px;padding:.34rem .5rem;font-size:.8rem}
+/* two conferences side by side while the seat is wide enough for five legible
+   tiles in each, stacked below that (three and four seats, phones) */
+.gconfs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem .9rem}
+@container (max-width:520px){.gconfs{grid-template-columns:minmax(0,1fr)}}
+.gconf{min-width:0;display:flex;flex-direction:column;gap:.45rem}
+.gconf[hidden],.gdiv[hidden],.gtile[hidden]{display:none}
+.gdivlbl{font-size:.6rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--fg5);margin:0 0 .22rem .25rem;white-space:nowrap}
+.gdivlbl .cf{color:var(--fg4);opacity:.55;margin-left:.3rem;letter-spacing:.04em}
+/* the division pill: a weak wash of its own five team colours (divGradient) so
+   the grid reads as six neighbourhoods, as on /Rosters */
+.gpill{background:var(--dg,transparent);border:1px solid var(--line);border-radius:999px;
+  padding:.28rem .6rem;display:flex;justify-content:center;align-items:center;gap:4px}
+.gtile{position:relative;flex:1 1 0;min-width:0;max-width:52px;aspect-ratio:1;
+  display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+  background:none;border:1px solid transparent;border-radius:12px;
+  transition:background .12s,border-color .12s,transform .12s}
+@container (max-width:380px){.gtile{max-width:44px}}
+.gtile img{position:relative;width:78%;height:78%;object-fit:contain;transition:transform .12s}
+/* the abbreviation sits under the logo until the image paints, so a slow or
+   failed CDN request still leaves a readable picker (the /Rosters pattern) */
+.gtile .gabbr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:.64rem;font-weight:800;letter-spacing:.02em;color:var(--fg3)}
+.gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));
+  border-color:var(--tc);transform:translateY(-1px);outline:none}
+.gtile:hover:not(.dis) img{transform:scale(1.06)}
+.gtile:hover:not(.dis) .gabbr{color:var(--tfg,#fff)}
+.gtile.dis{opacity:.28;cursor:not-allowed}
+/* Stacked on a phone, the grid would sit below the first team's whole roster
+   once that team is picked, so it moves to the top of the column. */
+@media(max-width:900px){.panel.unset.gridseat{order:-1}}
 .prm{flex:0 0 auto;background:none;border:1px solid transparent;color:var(--fg5);
   border-radius:7px;width:22px;height:22px;line-height:1;font-size:.95rem;font-weight:700;
   cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
@@ -356,7 +406,7 @@ body{background:transparent;color:var(--fg1);
    state. 16px is the threshold, not a preference -- keep these at 16 on
    touch widths even though they read large. */
 @media(max-width:760px){
-  .tfilter,.fasal,.cashrow input,.sharerow input{font-size:16px}
+  .tfilter,.gfilter,.fasal,.cashrow input,.sharerow input{font-size:16px}
 }
     .bq{font-size:.62em;opacity:.5;margin-left:2px;cursor:help}
 </style>
@@ -703,8 +753,11 @@ function validateTrade(trade){
           const a=addMonths(p.signed_date,CFG.recently_signed_months);
           okFrom=a>dec15?a:dec15; cite="CBA Art. VII 8(d) (Dec 15 rule)";
         }
+        // No signing date in the sentence: most are recorded to the MONTH a deal
+        // was reported, so it read "signed on 2026-06-01" for players who signed
+        // in July. The date that matters is the one it can be traded from.
         if(okFrom&&td<okFrom)
-          vio("RECENTLY_SIGNED",t.abbr,`${p.name} signed on ${p.signed_date} and cannot be traded until ${okFrom}.`,cite);
+          vio("RECENTLY_SIGNED",t.abbr,`${p.name} signed recently and cannot be traded until ${okFrom}.`,cite);
       }
       if(p.consent_required)
         note("CONSENT",t.abbr,`${p.name} must consent to this trade (no-trade rights).`);
@@ -976,8 +1029,13 @@ function buildTrade(){
     if(!tt[abbr]||!tt[dest]||abbr===dest) continue;
     if(kind==="P"){
       const p=DATA.teams[abbr].players.find(x=>x.n===id); if(!p) continue;
+      // raise_pct rides in on the Jan 15 players only (utils.jan15_raises).
+      // It was hardcoded null here, so the engine's Jan 15 branch never fired
+      // and from Dec 15 thirteen re-signed players read as tradeable a month
+      // early. undefined == null, so every other player still sends null.
       const tp={name:p.n,salary:p.salary,signed_date:p.signed_date||null,
-        signed_via:p.signed_via||"standard",raise_pct:null,acquired_date:null,
+        signed_via:p.signed_via||"standard",
+        raise_pct:(p.raise_pct==null?null:Number(p.raise_pct)),acquired_date:null,
         consent_required:false,two_way:!!p.two_way,via_tpe:!!mv.tpe};
       tt[abbr].out_players.push(tp); tt[dest].in_players.push(tp);
     }else if(kind==="F"){
@@ -1048,6 +1106,64 @@ function capbar(T,after,active){
     warn:warn?`<div class="apronwarn">${warn}</div>`:""};
 }
 
+// hex -> rgba at a given alpha, and a division's five team colours laid left to
+// right as a weak gradient: the wash behind each division pill. Copied verbatim
+// from templates/rosters.html (hexA, divGradient); the two pages are separate
+// iframes and share no script.
+function hexA(hex, a){
+  const h = (hex || "").replace("#", "");
+  if (h.length !== 6) return "rgba(0,0,0,0)";
+  const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function divGradient(abbrs){
+  const cols = abbrs.map(ab => DATA.colors[ab]).filter(Boolean);
+  if (cols.length < 2) return "transparent";
+  const stops = cols.map((c, i) =>
+    `${hexA(c, .20)} ${Math.round(i / (cols.length - 1) * 100)}%`).join(", ");
+  return `linear-gradient(100deg, ${stops})`;
+}
+
+// The first open seat: every team as a logo tile, by conference and division
+// (DATA.divs, utils.NBA_DIVISIONS), with a search box. A tile carries the same
+// data-slot / data-team as a menu row, so the one pick handler in wire() fills
+// the seat either way. A team already in the trade is dimmed and disabled, as
+// in the menu. Deliberately no data-tab anywhere in here: wire() binds every
+// [data-tab] as a card tab.
+function gridSeat(i, rm){
+  const tile=x=>{
+    const T=DATA.teams[x]; if(!T) return "";
+    const taken=state.teams.includes(x), c=TEAM_COLORS[x]||"var(--teal)";
+    const tip=`${T.name}: ${fmtM(committedOf(T))} committed`
+      +(T.hard_cap!=null&&T.hard_cap_label?`, hard-capped at the ${T.hard_cap_label}`:"")
+      +(taken?". Already in this trade.":"");
+    const logo=DATA.logos&&DATA.logos[x]
+      ?`<img src="${esc(DATA.logos[x])}" alt="" loading="lazy"
+          onload="this.previousElementSibling.style.visibility='hidden'" onerror="this.remove()">`:"";
+    return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
+      style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)}"
+      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gabbr">${x}</span>${logo}</button>`;
+  };
+  // The heading moves on with the trade: on a phone the grid sits above the
+  // first team's card once it is picked, and an unchanged "Select a team"
+  // read as if the tap had not registered.
+  const n=picked().length;
+  const ttl=n===0?"Select a team":n===1?"Select a trade partner":"Select another team";
+  let h=`<div class="panel unset gridseat"><div class="gridhead${rm?" hasrm":""}">
+      <div class="gridttl">${ttl}</div>
+      <input class="gfilter" type="text" placeholder="Search teams" data-gfilter="${i}"
+        aria-label="Search teams">${rm||""}</div><div class="gconfs">`;
+  for(const [conf,divs] of Object.entries(DATA.divs||{})){
+    h+=`<div class="gconf" data-conf="${esc(conf)}">`;
+    for(const [div,abbrs] of Object.entries(divs)){
+      h+=`<div class="gdiv"><div class="gdivlbl">${esc(div)}<span class="cf">${esc(conf)}</span></div>
+        <div class="gpill" style="--dg:${divGradient(abbrs)}">${abbrs.map(tile).join("")}</div></div>`;
+    }
+    h+=`</div>`;
+  }
+  return h+`</div></div>`;
+}
+
 function render(){
   const teams=picked(), n=teams.length;
   const trade=buildTrade();
@@ -1094,8 +1210,12 @@ function render(){
   if(tools) html+=`<div class="boardtools">${tools}</div>`;
 
   html+=`<div class="boards s${slots}">`;
+  const firstOpen=state.teams.indexOf("");
   for(let i=0;i<slots;i++){
     const a=state.teams[i];
+    // The FIRST open seat is the team grid (gridSeat); any other open seat
+    // stays the compact invitation below.
+    if(!a&&i===firstOpen){ html+=gridSeat(i,rmBtn("",i," slotrm")); continue; }
     // An open seat is one centred invitation rather than an empty copy of a
     // team card. It drops the subgrid: with no cap bar or roster there is
     // nothing here to line up with the cards beside it, and the placeholder
@@ -1682,7 +1802,40 @@ function wire(){
       });
     };
   });
-  root.querySelectorAll(".topt").forEach(o=>{
+  // The open seat's team grid (gridSeat). A team matches when its name
+  // contains the query or its abbreviation starts with it. (The menu's search
+  // also matches across the name and abbreviation run together, so "kc" finds
+  // OKC there and not here.) A division or conference with no match drops out,
+  // and Enter picks the team when exactly one is left.
+  root.querySelectorAll("[data-gfilter]").forEach(inp=>{
+    const g=inp.closest(".gridseat");
+    const live=()=>[...g.querySelectorAll(".gtile")].filter(o=>!o.hidden&&!o.classList.contains("dis"));
+    inp.oninput=()=>{
+      const q=inp.value.trim().toLowerCase();
+      g.querySelectorAll(".gtile").forEach(o=>{
+        const nm=((DATA.teams[o.dataset.team]||{}).name||"").toLowerCase();
+        o.hidden=!!q&&!(nm.includes(q)||o.dataset.team.toLowerCase().startsWith(q));
+      });
+      g.querySelectorAll(".gdiv").forEach(d=>{
+        d.hidden=![...d.querySelectorAll(".gtile")].some(o=>!o.hidden);
+      });
+      g.querySelectorAll(".gconf").forEach(c=>{
+        c.hidden=![...c.querySelectorAll(".gdiv")].some(d=>!d.hidden);
+      });
+      fitFrame();
+    };
+    inp.onkeydown=e=>{
+      if(e.key!=="Enter") return;
+      const left=live();
+      if(!(inp.value.trim()&&left.length===1)) return;
+      e.preventDefault();
+      left[0].click();                    // re-renders the page
+      // ...which destroyed this box. Hand the keyboard to the next open seat's
+      // box, so "hou" Enter "bos" Enter builds a trade without the mouse.
+      const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();
+    };
+  });
+  root.querySelectorAll(".topt,.gtile").forEach(o=>{
     o.onclick=e=>{
       e.stopPropagation();
       if(o.classList.contains("dis")) return;
