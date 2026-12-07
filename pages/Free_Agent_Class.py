@@ -83,6 +83,12 @@ def _predicted_M(name: str):
 # instead of leaving the board headed with an offseason that has closed.
 _FA_YEAR = int(SEASONS[0][:4]) + 1
 
+# The Predicted column (the Contract Predictor's projection) is HIDDEN on both
+# views for now: Barrett, 2026-12-06, "remove predicted, just for now, i want to
+# bring it back after the trade deadline". Flip this to True to bring it back;
+# the column, its formatting and its hover text are all still built from here.
+_SHOW_PREDICTED = False
+
 # ── Which free agents: next summer's class, or the ones a team can sign TODAY ──
 # The nav calls this page "Current Free Agents", and until 2026-12-06 it showed
 # only the class: players under contract whose deals end this season. A player
@@ -146,7 +152,8 @@ if _fa_view == _NOW_VIEW:
                                                _now_season, contract_end_map=_now_cey),
         position_of=lambda n: (_posov_idx.get(n) or _ts_now.resolve_position(
             n, _now_bref.get(normalize(n), ""), _now_2k, _roster_pos)),
-        predicted=_predicted_M, max_norms=_max_norms, fa_year=_FA_YEAR)
+        predicted=_predicted_M, max_norms=_max_norms, fa_year=_FA_YEAR,
+        show_predicted=_SHOW_PREDICTED)
     st.stop()
 
 st.caption(
@@ -187,6 +194,14 @@ with ctrl_r:
 # build_ranked_projected is @st.cache_resource (no copy on hit) — must copy before mutating
 df = build_ranked_projected(season)
 df = df[df["total_min"] >= min_threshold].copy()
+# Nobody left (the slider runs to 1500 minutes, which nobody has in December):
+# say so and stop. Building the board from an empty frame fell over further down,
+# where a mask made with .map() on zero rows has no boolean dtype and pandas reads
+# it as a list of COLUMNS, dropping Status (KeyError, found 2026-12-06).
+if df.empty:
+    st.info(f"No player has {min_threshold:,} minutes yet this season. "
+            "Lower the minutes filter to see the class.")
+    st.stop()
 
 _bref_positions = fetch_bref_positions(season_to_espn_year(season), cache_v=3)
 import team_suitors as _ts
@@ -342,7 +357,9 @@ def _signed_through_board_year(name: str) -> bool:
 
 
 fa_df = df.copy()
-fa_df["Status"] = fa_df.apply(_fa_status, axis=1)
+# A list, not apply(axis=1), for the same reason as the outcome column below:
+# on zero rows (the minutes slider past everyone) apply returns a DataFrame.
+fa_df["Status"] = [_fa_status(_r) for _, _r in fa_df.iterrows()]
 # A tracked signing who genuinely reaches the market in the board year is kept
 # even when the feed misreads his option figure as a plain salary.
 _miss = (fa_df["Status"].isna()
@@ -394,6 +411,36 @@ try:
 except (TypeError, ValueError):
     _INFER_OPTION_CALL = False
 
+
+# Signings OF THIS CLASS. The tracker (_signed) holds the 2026 offseason, and on
+# a later class's board a 2026 signing is the deal that made him a free agent
+# AGAIN, not what happened to him this time. The Outcome column read it anyway
+# and called LeBron James "Signed" on the 2027 board for his 2026 deal (Barrett,
+# 2026-12-06: "fix the outcome"); Show -> Signed and the rail's count did the
+# same. Fourth instance of the bug class described above. So the outcome side
+# reads the class year's own file, data/real_signings_{_FA_YEAR}.csv, until the
+# tracker itself moves to this class. MEMBERSHIP keeps reading _signed
+# (_signing_status, _signed_through_board_year): a 2026 deal is exactly what
+# decides whether he is on the 2027 board at all.
+def _class_signings(path=None) -> set:
+    if _INFER_OPTION_CALL:          # the tracker IS this board's class
+        return set(_signed)
+    src = path or (_Path(__file__).resolve().parent.parent / "data"
+                   / f"real_signings_{_FA_YEAR}.csv")
+    out = set()
+    try:
+        with open(src, encoding="utf-8") as fh:
+            for r in _csv.DictReader(l for l in fh
+                                     if l.strip() and not l.lstrip().startswith("#")):
+                if (r.get("player") or "").strip():
+                    out.add(normalize(r["player"]))
+    except FileNotFoundError:
+        pass
+    return out
+
+
+_class_signed = _class_signings()
+
 # Retirement, joined through NameIndex because these are master_roster spellings
 # ("C.J. McCollum") against the board's ("CJ McCollum"). This page is a record of
 # the 2026 CLASS, so a retired player KEEPS his row -- he really did become a
@@ -406,20 +453,38 @@ _GONE_LABEL = {"retired": "Retired", "g_league": "G League",
                "overseas": "Overseas", "nba_contract": "Under contract"}
 
 
+# The class's own offseason. Anything data/unavailable_players.csv dates before
+# it happened BEFORE this class reached free agency.
+_CLASS_OFFSEASON_START = f"{_FA_YEAR}-06-01"
+
+
 def _gone_label(name: str) -> str | None:
     """What became of him, when it is not a signing: Retired / G League /
-    Overseas. This page is a record of the 2026 CLASS, so he KEEPS his row —
-    he really did reach free agency this cycle — but that is the outcome, and
-    he is not "still on the market"."""
+    Overseas / Under contract. This page is a record of its CLASS, so he KEEPS
+    his row — he really did reach free agency this cycle — but that is the
+    outcome, and he is not "still on the market".
+
+    Retirement is for good, so it counts whenever it happened. The others say
+    where he is NOW; dated before this class's offseason, they are the 2026-27
+    season's moves (a two-way or 10-day deal, a G League stint), not what
+    happened to him in this class, the same mix-up as a 2026 signing reading
+    "Signed" (Barrett, 2026-12-06: "fix the outcome")."""
     r = _gone_idx.get(name)
-    return _GONE_LABEL.get(r["reason"]) if r else None
+    if not r:
+        return None
+    if r.get("reason") != "retired" and str(r.get("since") or "") < _CLASS_OFFSEASON_START:
+        return None
+    return _GONE_LABEL.get(r["reason"])
 
 
 def _fa_outcome(name: str, status: str, next_contract_str: str) -> str:
-    """What actually happened to this free agent: their option decision and/or a
-    signing. Falls back to the pending option figure when nothing has resolved yet."""
+    """What actually happened to this free agent THIS class: an option decision,
+    a signing, or retirement / G League / overseas. "—" while nothing has. It used
+    to fall back to the pending option figure ("$62.8M PO"), which is not an
+    outcome; that figure is now shown beside the option in the Status column.
+    `next_contract_str` is kept for the callers' signature."""
     n = normalize(name)
-    signed = n in _signed
+    signed = n in _class_signed
     dec, fig = _decisions.get(n, (None, None))
     if not dec and signed and _INFER_OPTION_CALL:   # only on the signings' own board
         if status == "Player Option": dec = "po_out"
@@ -439,7 +504,7 @@ def _fa_outcome(name: str, status: str, next_contract_str: str) -> str:
     _gl = _gone_label(name)
     if _gl:
         parts.append(_gl)
-    return " · ".join(parts) if parts else next_contract_str
+    return " · ".join(parts) if parts else "—"
 
 
 
@@ -484,7 +549,7 @@ st.markdown(
 # This counts SIGNINGS, so it rose on 2026-11-21 when _signed stopped being
 # filtered to the scored subset. It is the same predicate as Show -> Signed, and
 # the two must stay equal: the rail is checkable against the filter in one click.
-_n_tracked = int(fa_df["Player"].map(lambda p: normalize(p) in _signed).sum())
+_n_tracked = int(fa_df["Player"].map(lambda p: normalize(p) in _class_signed).sum())
 
 render_rail(
     "The board", f"{_FA_YEAR} Free Agent Board",
@@ -523,12 +588,12 @@ if fa_search:
     ]
 # Availability and Status are independent, so they stack (e.g. Available + UFA).
 if fa_show == "Signed":
-    fa_display = fa_display[fa_display["Player"].map(normalize).isin(_signed)]
+    fa_display = fa_display[fa_display["Player"].map(normalize).isin(_class_signed)]
 elif fa_show == "Available":
     # Still free = hasn't signed AND hasn't opted in / been retained on an option.
     def _still_free(p):
         n = normalize(p)
-        if n in _signed:
+        if n in _class_signed:
             return False
         if _gone_label(p):          # retired, in the G League, or playing abroad
             return False
@@ -545,8 +610,13 @@ fa_display = fa_display.sort_values("barrett_score", ascending=False).reset_inde
 
 # Outcome = what actually happened to this FA's contract situation (opt in/out + signed),
 # replacing the raw next-year figure; falls back to the pending option figure when undecided.
-fa_display["outcome"] = fa_display.apply(
-    lambda r: _fa_outcome(r["Player"], r["Status"], r["next_contract"]), axis=1)
+# A list, not DataFrame.apply(axis=1): on ZERO rows apply returns an empty
+# DataFrame, and assigning that to one column raises ValueError, which took the
+# whole page down whenever the filters matched nobody (a name with no match, or
+# Show -> Signed before this class has a signing).
+fa_display["outcome"] = [
+    _fa_outcome(_p, _s, _nx) for _p, _s, _nx
+    in zip(fa_display["Player"], fa_display["Status"], fa_display["next_contract"])]
 
 fa_fmt = fa_display[[
     "Player", "Team", "position", "Status",
@@ -569,10 +639,27 @@ fa_fmt.insert(0, "#", range(1, len(fa_fmt) + 1))
 #
 # The Signed and vs Model columns were removed on 2026-11-20 at Barrett's request.
 # They are a 2026 retrospective and this board is the 2027 class: they carried a
-# figure on 61 of 286 rows and a dash on the rest. Who already has a deal is still
-# on the page, in the Outcome column and the Show filter. Bring them back when 2027
-# deals start landing, against 2027 projections.
-fa_fmt["Predicted"] = fa_fmt["Player"].map(_predicted_M)
+# figure on 61 of 286 rows and a dash on the rest. A deal signed FOR THIS CLASS
+# shows in the Outcome column and the Show filter. Bring them back when 2027 deals
+# start landing, against 2027 projections.
+if _SHOW_PREDICTED:
+    fa_fmt["Predicted"] = fa_fmt["Player"].map(_predicted_M)
+
+# A pending option's figure ("$62.8M") rides beside the option in the Status
+# column. It used to stand in the Outcome column, where it read as something that
+# had happened (Barrett, 2026-12-06: "fix the outcome"). Taken from the same
+# next-contract string the column fell back to, so it is the same number.
+_OPT_FIG = re.compile(r"^\$(\d+(?:\.\d+)?)M")
+_option_fig = {}
+for _p, _st, _nx in zip(fa_display["Player"], fa_display["Status"], fa_display["next_contract"]):
+    _m = _OPT_FIG.match(str(_nx or ""))
+    if _st in ("Player Option", "Team Option") and _m:
+        _option_fig[_p] = f"${float(_m.group(1)):.1f}M"
+
+
+def _fmt_status(v, row):
+    fig = _option_fig.get(row.get("Player"))
+    return f"{v} · {fig}" if fig else str(v)
 
 
 # Token-based cell styles for the themed HTML table (follows light/dark; the
@@ -659,17 +746,15 @@ def _sty_score(v, _row):
 _predicted_help = ("The Contract Predictor's model projection: what the model thinks "
                    "this player signs for today. “—” = not precomputed for this player.")
 if _scorecard:
-    # TWO DIFFERENT SETS, so two separate sentences. The percentage is scored over
-    # the signings the model PROJECTED and _scorecard carries that denominator;
-    # _n_tracked counts the signings on this board, scored or not. Joining them
-    # with "N of those players" was true only while _signed was the scored subset,
-    # and stopped being true on 2026-11-21.
+    # The percentage is scored over the signings the model PROJECTED, and
+    # _scorecard carries that denominator. (A second sentence used to count the
+    # 2026 signings on this board and send readers to Show -> Signed; on the 2027
+    # board that was the 2026-vs-2027 confusion the Outcome column had, so it
+    # went with that fix.)
     _predicted_help += (
         f"\n\nThe model's 2026 projections landed within $4M on "
         f"{_scorecard['within_4M']}% of the {_scorecard['n']} signings it "
-        f"projected (median miss ${_scorecard['median_err_M']}M). "
-        f"{_n_tracked} players on this board signed a 2026 deal; set Show "
-        "to Signed to see them, or Available for who's still on the market."
+        f"projected (median miss ${_scorecard['median_err_M']}M)."
     )
 
 html_table(
@@ -681,6 +766,7 @@ html_table(
         "Salary":        _fmt_salary_rs,
         "Proj. Value":   lambda v: f"${v:.2f}M",
         "Δ Market":      lambda v: f"${v:.2f}M",
+        "Status":        _fmt_status,
         "Predicted":     _fmt_predicted,
     },
     raw={"Team", "Predicted", "Salary"},
@@ -703,8 +789,8 @@ html_table(
         "Salary": "Current season salary. Purple with the RS mark = rookie-scale contract (1st-round pick, yrs 1–4).",
         "Proj. Value": "What this player would earn if paid by their Barrett Score rank, a market-rate anchor.",
         "Δ Market": "Actual − Projected. Negative (green) = underpaid; positive (red) = overpaid.",
-        "Outcome": "What happened to this free agent: PO Opt In / Opt Out (player option), TO Picked Up / Declined (team option), and/or Signed. Falls back to the pending option figure if undecided.",
-        "Status": "UFA = unrestricted · RFA = restricted (right of first refusal) · PO/TO = player/team option.",
+        "Outcome": f"What happened to this free agent in the {_FA_YEAR} offseason: PO Opt In / Opt Out (player option), TO Picked Up / Declined (team option), Signed, or Retired / G League / Overseas / Under contract. “—” = nothing has happened yet.",
+        "Status": "UFA = unrestricted · RFA = restricted (right of first refusal) · Player / Team Option, with the option year's salary.",
         "Predicted": _predicted_help,
     },
     height=min(820, max(220, len(fa_fmt) * 38 + 46)),

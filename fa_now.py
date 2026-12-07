@@ -59,8 +59,11 @@ def order_available_now(rows: pd.DataFrame, by_season: bool) -> pd.DataFrame:
 
 
 def render_available_now(board: pd.DataFrame, *, status_of, position_of, predicted,
-                         max_norms=frozenset(), fa_year: int, fm=None) -> None:
-    """Draw the view: caption, a position filter, the table, the legend."""
+                         max_norms=frozenset(), fa_year: int, fm=None,
+                         show_predicted: bool = True) -> None:
+    """Draw the view: caption, a position filter, the table, the legend.
+    `show_predicted=False` leaves the Predicted column and its legend line out
+    (hidden until after the trade deadline, Barrett 2026-12-06)."""
     rows = select_available_now(board, status_of, fm)
     rows["Pos"] = rows["Player"].map(position_of)
 
@@ -98,6 +101,8 @@ def render_available_now(board: pd.DataFrame, *, status_of, position_of, predict
                        if "projected_salary" in shown else float("nan"),
         "Predicted": [predicted(n) for n in shown["Player"]],
     })
+    if not show_predicted:
+        table = table.drop(columns=["Predicted"])
 
     hi = float(table["Barrett Score"].max()) if len(table) else 1.0
 
@@ -166,7 +171,8 @@ def render_available_now(board: pd.DataFrame, *, status_of, position_of, predict
         "**Season** = the last season he played; his Barrett Score and GP come from it.  \n"
         "**Proj. Value** = salary of the player at the same Barrett Score rank, "
         "a market-rate anchor for what he should cost.  \n"
-        "**Predicted** = the Contract Predictor's projection of his next deal.  \n"
+        + ("**Predicted** = the Contract Predictor's projection of his next deal.  \n"
+           if show_predicted else "")
         + ("**Grouped by season**: the newest season stays on top; clicking a column "
            "sorts within each season.  \n" if by_season else "")
         +

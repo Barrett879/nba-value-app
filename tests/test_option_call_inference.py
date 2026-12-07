@@ -98,11 +98,13 @@ def _flags():
 
 
 def _outcome_ns(season, decisions=None, signed=None):
-    """The page's _fa_outcome, with the tracker's season as the only variable."""
+    """The page's _fa_outcome, with the tracker's season as the only variable.
+    Its signings-of-this-class set comes from the page's own _class_signings,
+    reading the class year's real file (data/real_signings_<board year>.csv)."""
     return _lift(
-        ["_INFER_OPTION_CALL", "_fa_outcome"],
+        ["_INFER_OPTION_CALL", "_class_signings", "_class_signed", "_fa_outcome"],
         {"_acc": {"season": season}, "_FA_YEAR": BOARD_YEAR,
-         "normalize": normalize,
+         "normalize": normalize, "_Path": Path, "_csv": csv, "__file__": str(PAGE),
          "_decisions": decisions or {},
          "_signed": signed if signed is not None else utils.tracked_signings(),
          "_OUTCOME_LABEL": {"po_in": "PO Opt In", "po_out": "PO Opt Out",
@@ -177,8 +179,13 @@ def test_a_live_option_is_never_published_as_already_decided():
             f"{s['player']} holds a live {BOARD_YEAR}-{str(BOARD_YEAR+1)[2:]} "
             f"{status} in {CY.name} and no decision is recorded, but the board "
             f"publishes {got!r}")
-        assert "Signed" in got, (
-            f"{s['player']} did sign, so the outcome must still say so; got {got!r}")
+        # His 2026 signing is the deal that made him a 2027 free agent, not what
+        # happened to him in 2027 (Barrett, 2026-12-06: "fix the outcome", with
+        # LeBron James reading "Signed" on the 2027 board). Only a signing in the
+        # class year's own file may say so.
+        assert ("Signed" in got) == (normalize(s["player"]) in ns["_class_signed"]), (
+            f"{s['player']}: Outcome {got!r} does not match whether he signed for "
+            f"the {BOARD_YEAR} class")
     assert len(checked) >= 15, (
         f"only {len(checked)} tracked signings resolved to a live option flag; "
         "this test has stopped covering the rows the bug was about")
@@ -198,8 +205,60 @@ def test_a_recorded_decision_is_published_whatever_the_gate_says():
             "gate must only stop the inference, never a sourced decision.")
 
 
-def test_an_unsigned_player_still_falls_back_to_his_pending_figure():
-    """Nothing else in the column moved."""
+def test_nothing_resolved_reads_as_a_dash_not_a_pending_figure():
+    """A pending option figure is not an outcome. It used to fill this column
+    ("$62.8M PO"); it now sits beside the option in the Status column."""
     acc = utils.accuracy_tracker(refresh=True)
     ns = _outcome_ns(acc.get("season"), signed={})
-    assert ns["_fa_outcome"]("Nobody At All", "Player Option", "$7.7M") == "$7.7M"
+    assert ns["_fa_outcome"]("Nobody At All", "Player Option", "$7.7M PO") == "—"
+    assert ns["_fa_outcome"]("Nobody At All", "UFA", "—") == "—"
+
+
+def test_a_2026_signing_is_not_a_2027_outcome(tmp_path):
+    """The screenshot's case: LeBron James, on the 2027 board because his 2026
+    deal ends this season, read "Signed". With no 2027 signing for him, the
+    column must say nothing has happened."""
+    acc = utils.accuracy_tracker(refresh=True)
+    if int(acc.get("season")) == BOARD_YEAR:
+        pytest.skip("the tracker has moved to the board's class; the case no longer arises")
+    ns = _outcome_ns(acc.get("season"))
+    empty = tmp_path / "real_signings.csv"
+    empty.write_text("# planted: the class has no signings yet\nplayer,team,years\n")
+    ns["_class_signed"] = ns["_class_signings"](empty)
+    tracked = [s["player"] for s in acc["signings"]]
+    assert tracked, "no tracked signings to test with"
+    for name in tracked:
+        got = ns["_fa_outcome"](name, "Player Option", "$9.9M PO")
+        assert got == "—" or got in ("Retired", "G League", "Overseas"), (
+            f"{name}'s 2026 signing reads {got!r} on the {BOARD_YEAR} board")
+
+
+def test_a_signing_for_this_class_does_show(tmp_path):
+    """POSITIVE CONTROL for the gate above: a row in the class year's own file
+    is a real outcome and must read Signed."""
+    acc = utils.accuracy_tracker(refresh=True)
+    ns = _outcome_ns(acc.get("season"))
+    planted = tmp_path / "real_signings.csv"
+    planted.write_text("# planted\nplayer,team,years\nTest Player,NYK,2\n")
+    ns["_class_signed"] = ns["_class_signings"](planted)
+    if not ns["_INFER_OPTION_CALL"]:
+        assert ns["_class_signed"] == {normalize("Test Player")}
+    assert "Signed" in ns["_fa_outcome"]("Test Player", "UFA", "—")
+
+
+def test_only_retirement_or_this_offseason_counts_as_gone():
+    """data/unavailable_players.csv says where a player is NOW. On a later
+    class's board an October 2026 two-way deal or G League stint is not what
+    happened to him in that class's offseason; retirement is for good."""
+    entries = {
+        "Retired Guy": {"reason": "retired", "since": "2026-09-01"},
+        "Two Way Guy": {"reason": "nba_contract", "since": "2026-10-19"},
+        "G League Guy": {"reason": "g_league", "since": "2026-11-02"},
+        "Summer Guy": {"reason": "overseas", "since": f"{BOARD_YEAR}-07-15"},
+    }
+    ns = _lift(["_GONE_LABEL", "_CLASS_OFFSEASON_START", "_gone_label"],
+               {"_FA_YEAR": BOARD_YEAR, "_gone_idx": utils.NameIndex(entries)})
+    got = {n: ns["_gone_label"](n) for n in entries}
+    assert got == {"Retired Guy": "Retired", "Two Way Guy": None,
+                   "G League Guy": None, "Summer Guy": "Overseas"}, got
+    assert ns["_gone_label"]("Nobody") is None
