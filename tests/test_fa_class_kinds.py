@@ -3,8 +3,8 @@
 Barrett, 2026-12-06, on the class board:
   - remove unsigned players from the 2027 class (Tristan Enaruna, Riley Minix,
     Dalen Terry and Blake Wesley were typed 2027 UFAs while holding no contract);
-  - "just make a two way category" (the feed omits two-way deals, so all 67 on
-    the board read UFA, or a stray Team Option);
+  - "just make a two way category" (the feed omits two-way deals, so the 68 on
+    the board read UFA, RFA or a stray Team Option);
   - Moritz Wagner and Keon Ellis hold MUTUAL options and were labelled Player
     Option.
 Planted rows only: the real roster moves every week, and a test pinned to it

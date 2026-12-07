@@ -64,11 +64,11 @@ def apply_roster_kinds(rows: pd.DataFrame, kind_of, today: str, fa_year: int) ->
     players are followed.
 
     TWO-WAY IS ITS OWN STATUS. The salary feed omits two-way deals, so the
-    classifier read all 67 on the board as UFAs, or as a stray Team Option
-    (Barrett, 2026-12-06: "just make a two way category"). The LENGTH of each
-    deal is deliberately not tracked: on the Hoops Rumors tracker of 2026-11-21,
-    8 of the 67 were in year one of two, and a per-player file would need
-    upkeep with every two-way move."""
+    classifier read the 68 on the board as 59 UFAs, 7 RFAs and 2 stray Team
+    Options, Pete Nance and Cam Christie (Barrett, 2026-12-06: "just make a two
+    way category"). The LENGTH of each deal is deliberately not tracked: on the
+    Hoops Rumors tracker of 2026-11-21, 8 of the 68 were in year one of two,
+    and a per-player file would need upkeep with every two-way move."""
     kinds = [(kind_of(p) or "") for p in rows["Player"]]
     drop_unsigned = today < f"{fa_year}-06-01"
     keep = [i for i, k in enumerate(kinds) if not (drop_unsigned and k == "free_agent")]
