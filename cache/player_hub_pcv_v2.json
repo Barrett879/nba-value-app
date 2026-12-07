@@ -3931,6 +3931,14 @@
 "high_M": 5.1,
 "is_max": false,
 "max_pct": 0.25
+},
+"cam thomas": {
+"player": "Cam Thomas",
+"pcv_M": 3.7,
+"low_M": 0.6,
+"high_M": 6.8,
+"is_max": false,
+"max_pct": 0.25
 }
 },
 "contract_end": {
@@ -5936,18 +5944,18 @@
 "years_remaining": 2,
 "current_team": "NOP"
 },
+"jalen green": {
+"end_season": "2027-28",
+"last_year_type": "player_option",
+"signing_season": "2028-29",
+"years_remaining": 2,
+"current_team": "NOP"
+},
 "jordan poole": {
 "end_season": "2026-27",
 "last_year_type": "guaranteed",
 "signing_season": "2027-28",
 "years_remaining": 1,
-"current_team": "NOP"
-},
-"dejounte murray": {
-"end_season": "2027-28",
-"last_year_type": "player_option",
-"signing_season": "2028-29",
-"years_remaining": 2,
 "current_team": "NOP"
 },
 "trey murphy iii": {
@@ -6440,7 +6448,7 @@
 "years_remaining": 4,
 "current_team": "PHO"
 },
-"jalen green": {
+"dejounte murray": {
 "end_season": "2027-28",
 "last_year_type": "player_option",
 "signing_season": "2028-29",
