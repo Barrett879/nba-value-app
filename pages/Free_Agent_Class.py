@@ -160,8 +160,7 @@ if _fa_view == _NOW_VIEW:
 st.caption(
     "Every player whose contract situation makes them available this offseason: "
     "UFAs, RFAs (team holds right of first refusal), player options (they may opt out), "
-    "team options (team may decline) and two-way players. Ranked by Barrett Score. "
-    "Players with no contract today are under Available now."
+    "team options (team may decline) and two-way players. Ranked by Barrett Score."
 )
 
 
