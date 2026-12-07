@@ -1,4 +1,10 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Corrected 2026-12-07: Cam Thomas SIGNED with UTA on 2026-11-30 and UTA waived Tony
+# Bradley the same day to open the roster spot (the Jazz press releases, per Hoops Rumors;
+# BBRef /contracts/UTA.html agrees on both). Thomas had been carried here as an unsigned
+# MIL free agent, so the board deleted him for having no salary while he played for Utah.
+# UTA stays at 15 standard and 3 two-way. WHAT THIS LINE DOES NOT CLAIM: no other row
+# was re-checked today.
 # Corrected 2026-12-06: every two_way row compared with the Hoops Rumors 2026/27
 # two-way contract tracker (updated 2026-11-21). 88 of 89 agreed. Pete Nance had
 # re-signed a MIL two-way on 10/19, two days after the waiver this file recorded,
@@ -632,7 +638,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Seth Curry,0,free_agent,SG/PG,unsigned free agent; est value $3.9M
 ,HOU,Jeff Green,0,free_agent,PF/C,unsigned free agent; est value $3.9M
 ,HOU,Aaron Holiday,0,free_agent,PG/SG,unsigned free agent; est value $3.5M
-,UTA,Tony Bradley,2.45,standard,C,"CLAIMED off waivers by UTA 10/17/26 after NYK waived him 10/15; his deal is NON-GUARANTEED, so he is a week-to-week audition. Salary UNVERIFIED: $2,449,421 is the standard minimum cap hit inferred from the deal type, not a figure found in reporting. Confirm next round"
+,UTA,Tony Bradley,0,free_agent,C,"WAIVED by UTA 2026-11-30 to open the roster spot for Cam Thomas (the Jazz press release, per Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'; BBRef /contracts/UTA.html, 'Waived November 30, 2026.'). Kept as free_agent rather than deleted, like Orlando Robinson, so his nine Utah games keep their history. His deal was NON-GUARANTEED, so UTA owes only the salary he earned while on its roster; no source states that figure, and data/dead_money_2026_27.csv carries no row for it, the same as for Robinson and Dalen Terry. PRIOR: claimed off waivers by UTA 10/17/26 after NYK waived him 10/15, at $2,449,421, the figure BBRef also lists. est value $3.8M"
 ,NYK,James Wiseman,2.45,standard,C,"made the NYK roster 10/19/26 in the 14th and final spot, the last minimum slot under the $222M second apron, after entering camp on an Exhibit 9. 1yr minimum: $3,066,143 actual, $2,449,421 cap hit. NYK cut Bruce Brown to clear the spot"
 ,IND,Garrison Mathews,0,free_agent,SG/SF,unsigned free agent; est value $2.9M
 ,IND,Monte Morris,0,free_agent,PG,unsigned free agent
@@ -652,7 +658,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIA,Trevor Keels,0,free_agent,SG,unsigned free agent
 ,MIL,Thanasis Antetokounmpo,0,free_agent,SF/PF,unsigned free agent; est value $3.3M
 ,MIL,Cole Anthony,0,free_agent,PG/SG,unsigned free agent; est value $3.1M
-,MIL,Cam Thomas,0,free_agent,SG,unsigned free agent; est value $2.9M
+,UTA,Cam Thomas,2.175301,standard,SG,"SIGNED UTA 2026-11-30, OFFICIAL (the Jazz announced it in a press release; Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'): two years at the minimum. 2026-27 is NON-GUARANTEED, and the full $2,175,301 is his if he is still under contract through 2027-01-07; 2027-28 is a TEAM OPTION at $3,219,451. Terms from Hoops Rumors 2026-12-02 and BBRef /contracts/UTA.html ('Signed non-guaranteed contract November 30, 2026.', '2027-28 is a team option.'), which give the same 2026-27 figure, pro-rated from the signing date. Waived by MIL 2026-03-23 and unsigned from then until this deal. Corrected 2026-12-07: this row had called him an unsigned MIL free agent at an est $2.9M, so the board deleted him for having no salary while he played three games for Utah."
 ,MIL,Andre Jackson Jr.,0,free_agent,SG/SF,unsigned free agent; est value $2.6M
 ,MIL,Nigel Hayes-Davis,0,free_agent,SF/PF,unsigned free agent; est value $2.2M
 ,MIN,Joe Ingles,0,free_agent,SF/PF,unsigned free agent; est value $3.9M
