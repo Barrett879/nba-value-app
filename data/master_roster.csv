@@ -1,4 +1,12 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Corrected 2026-12-06: every two_way row compared with the Hoops Rumors 2026/27
+# two-way contract tracker (updated 2026-11-21). 88 of 89 agreed. Pete Nance had
+# re-signed a MIL two-way on 10/19, two days after the waiver this file recorded,
+# and read here as an unsigned free agent for seven weeks; ATL waived Keshon Gilbert
+# on 11/16 for Rafael Castro, which the 11-28 round missed. Dalen Terry's row said
+# PHI; OKC signed and waived him in November.
+# WHAT THIS LINE DOES NOT CLAIM: standard contracts were not re-swept today, and
+# the LENGTH of each two-way deal is not recorded anywhere here.
 # Re-verified 2026-11-28: SECOND IN-SEASON ROUND. Six rows from the 11-19 sweep
 # corrected (Robinson, Minix, Austin, Vincent, Bradley/Smith, Alexander/Aidoo) and
 # a SEVENTH found only because Barrett asked: Kevin Porter Jr. signed with ORL on
@@ -73,7 +81,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,DEN,Ryan Nembhard,0,two_way,PG,"ATL to CHA 9/22/26 in the Finney-Smith trade, waived by CHA, signed a DEN two-way 9/30. Two-ways are outside the team cap, so $0 here; CHA keeps his $2,150,917 as dead money"
 ,ATL,Henri Veesaar,1.36,standard,C,"2026 2nd round No.52 (drafted by LAC, rights traded to ATL); 4yr/$9,264,648 signed 7/1/2026 via 2nd-round exception; 2026-27 base $1,357,763 (prior $0 cap-hit claim was wrong); first 2 yrs fully gtd, 2029-30 team option"
 ,ATL,Jalen Wilson,0,two_way,SF/PF,two-way signed 2026; 50% gtd first day of regular season
-,ATL,Keshon Gilbert,0,two_way,SG,"two-way, 2nd year; two-way QO due 6/29/27"
+,ATL,Keshon Gilbert,0,free_agent,SG,"WAIVED by ATL 2026-11-16 from his two-way (2nd year of two) to sign Rafael Castro (Hoops Rumors, 'Hawks Waive Keshon Gilbert, Sign Rafael Castro To Two-Way Deal'); he had a knee procedure that week. MISSED BY THE 2026-11-28 ROUND; corrected 2026-12-06."
 ,ATL,RayJ Dennis,0,two_way,PG,"two-way, 2nd year; two-way QO due 6/29/27"
 ,BKN,Michael Porter Jr.,40.81,standard,SF/PF,Acquired from DEN 7/8/2025
 ,BKN,Julius Randle,33.33,standard,PF/C,Acquired via trade from MIN 7/10/2026 on new 3-yr-shape deal; 2027-28 player option $35.8M
@@ -358,11 +366,11 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIL,Ryan Rollins,4,standard,PG/SG,Year 2 of deal re-signed with MIL in 2025
 ,MIL,Kasparas Jakucionis,3.84,standard,PG/SG,Acquired 7/6/26 from MIA in Giannis trade; rookie scale yr 2
 ,MIL,Jericho Sims,2.8,standard,C,Second year of deal signed with MIL in 2025; expiring
-,MIL,Pete Nance,0,free_agent,,"WAIVED by MIL 10/17/26; the 2026-27 year was non-guaranteed so no dead money, and the cut got MIL toward the 15 limit it reached by waiving Kevin Porter Jr. on 10/19; est value $2.2M (model pcv)"
+,MIL,Pete Nance,0,two_way,PF,"MIL TWO-WAY: re-signed 2026-10-19 after clearing waivers (Hoops Rumors, 'Bucks Re-Sign Pete Nance To Two-Way Contract'), and on the Hoops Rumors two-way tracker of 2026-11-21 without an asterisk, so a one-season deal. Corrected 2026-12-06: this row had called him an unsigned free agent for seven weeks, from the 10/17 waiver of his non-guaranteed standard deal (no dead money), which got MIL toward the 15 limit it reached by waiving Kevin Porter Jr. on 10/19. $0 because two-ways sit outside the team cap."
 ,MIL,Bogoljub Markovic,1.36,standard,PF,"2025 2nd-rounder (No. 47), stashed in 2025-26; first NBA season on rookie-min deal"
 ,MIL,Kam Jones,0,two_way,PG/SG,"Traded IND-to-CHI on draft night (for No. 38 pick), waived by CHI, signed MIL two-way ~7/4/26"
 ,MIL,Cormac Ryan,0,two_way,SG,Year 2 of two-year two-way
-,LAL,Rafael Castro,0,free_agent,,"WAIVED by LAL 10/17/26; our row had him on HOU, which was stale"
+,ATL,Rafael Castro,0,two_way,C,"ATL TWO-WAY signed 2026-11-16 into the slot ATL waived Keshon Gilbert from (Hoops Rumors, 'Hawks Waive Keshon Gilbert, Sign Rafael Castro To Two-Way Deal'), and on the Hoops Rumors two-way tracker of 2026-11-21. MISSED BY THE 2026-11-28 ROUND; corrected 2026-12-06. PRIOR: waived by LAL 10/17/26; an older row had him on HOU, which was stale."
 ,MIN,Anthony Edwards,48.92,standard,SG/SF,Max extension
 ,MIN,Jonathan Kuminga,6.1,standard,PF/SF,"signed 8/26/26: 2yr $12.4M with a 2027-28 player option; ATL had declined his $24.3M option so he reached free agency unrestricted"
 ,MIN,LaMelo Ball,40.77,standard,PG/SG,Acquired with Josh Green from CHA in 4-team trade July 2026 (Naz Reid + 3 first swaps + 3 seconds out); max ext through 2028-29
@@ -655,7 +663,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHI,Kyle Lowry,0,free_agent,PG,unsigned free agent; est value $3.9M
 ,PHI,Cameron Payne,0,free_agent,PG/SG,unsigned free agent; est value $3.9M
 ,PHI,MarJon Beauchamp,0,free_agent,SG,unsigned free agent; est value $3.0M
-,PHI,Dalen Terry,0,free_agent,SG/SF,unsigned free agent; est value $2.6M
+,OKC,Dalen Terry,0,free_agent,SG/SF,"WAIVED by OKC 2026-11-08, four days after signing him (BBRef transactions; Hoops Rumors, 'Kings Trade Nique Clifford To Thunder'); back with Santa Cruz in the G League since, which data/unavailable_players.csv records. The PHI team here was stale: PHI waived him 7/26, then a GSW camp deal. est value $2.6M"
 ,PHX,Amir Coffey,0,free_agent,SG/SF,unsigned free agent; est value $2.9M
 ,PHX,Isaiah Livers,0,free_agent,SF/PF,unsigned free agent; est value $2.9M
 ,SAC,Killian Hayes,0,free_agent,PG,unsigned free agent; est value $6.2M

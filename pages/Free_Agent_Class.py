@@ -16,6 +16,7 @@ from utils import (
     build_ranked_projected,
     fetch_bref_positions, fetch_next_year_contracts, fetch_rookie_scale_players,
     _fmt_salary, fmt_next_contract, classify_fa_status, unavailable_players, NameIndex,
+    master_roster_kinds, _contract_year_flags,
     accuracy_tracker, signed_through_season, tracked_signings,
     position_layers,
     color_next_contract, style_rookie_salary, color_value_diff, render_nav, render_page_chrome,
@@ -159,7 +160,8 @@ if _fa_view == _NOW_VIEW:
 st.caption(
     "Every player whose contract situation makes them available this offseason: "
     "UFAs, RFAs (team holds right of first refusal), player options (they may opt out), "
-    "and team options (team may decline). Ranked by Barrett Score."
+    "team options (team may decline) and two-way players. Ranked by Barrett Score. "
+    "Players with no contract today are under Available now."
 )
 
 
@@ -377,10 +379,25 @@ _stayed = fa_df["Player"].map(
     lambda p: _decisions.get(normalize(p), (None, None))[0] in ("po_in", "to_in"))
 fa_df = fa_df[~_stayed].copy()
 
+# master_roster `kind`: unsigned players leave the class for Available now, and
+# two-way players get a status of their own. See fa_now.apply_roster_kinds.
+fa_df = fa_now.apply_roster_kinds(fa_df, NameIndex(master_roster_kinds()).get,
+                                  datetime.date.today().isoformat(), _FA_YEAR)
+
 n_ufa = (fa_df["Status"] == "UFA").sum()
 n_rfa = (fa_df["Status"] == "RFA").sum()
 n_po  = (fa_df["Status"] == "Player Option").sum()
 n_to  = (fa_df["Status"] == "Team Option").sum()
+n_tw  = (fa_df["Status"] == fa_now.TWO_WAY).sum()
+
+
+def _board_year_flag(name: str):
+    """data/contract_years_2026_27.csv's flag for the board year (M = mutual)."""
+    return _contract_year_flags().get(normalize(name), {}).get(str(_FA_YEAR))
+
+
+n_mutual = sum(1 for _p, _s in zip(fa_df["Player"], fa_df["Status"])
+               if _s == "Player Option" and _board_year_flag(_p) == "M")
 
 _OUTCOME_LABEL = {"po_in": "PO Opt In", "po_out": "PO Opt Out",
                   "to_in": "TO Picked Up", "to_out": "TO Declined"}
@@ -515,8 +532,13 @@ _fa_stats = [
     ("Total Free Agents", len(fa_df),  "var(--accent-teal)", "Everyone available this offseason"),
     ("Unrestricted · UFA", int(n_ufa), "var(--fg-3)",        "No strings, free to sign with any team"),
     ("Restricted · RFA",   int(n_rfa), "var(--value-good)",  "Team holds right of first refusal on any offer sheet"),
-    ("Player Options",     int(n_po),  "var(--blue)",        "Player can opt out and hit the market"),
+    ("Player Options",     int(n_po),  "var(--blue)",
+     "Player can opt out and hit the market"
+     + (f". Includes {n_mutual} mutual option{'s' if n_mutual != 1 else ''}, which both sides "
+        "must agree to keep" if n_mutual else "")),
     ("Team Options",       int(n_to),  "var(--orange)",      "Team may decline, making the player available"),
+    ("Two-Way",            int(n_tw),  "var(--purple)",
+     "On a two-way contract. When one ends, the team can almost always make him a restricted free agent"),
 ]
 _fa_cards = ""
 for _lab, _val, _c, _tip in _fa_stats:
@@ -568,7 +590,10 @@ with fa_col_show:
     )
 with fa_col_b:
     fa_status_filter = st.selectbox(
-        "Status", ["All", "UFA", "RFA", "Player Option", "Team Option"], key="fa_status"
+        "Status", ["All", "UFA", "RFA", "Player Option", "Team Option", fa_now.TWO_WAY],
+        key="fa_status",
+        help="Player Option includes mutual options, which the Status column labels "
+             "Mutual Option.",
     )
 with fa_col_c:
     fa_pos_filter = st.selectbox(
@@ -658,8 +683,8 @@ for _p, _st, _nx in zip(fa_display["Player"], fa_display["Status"], fa_display["
 
 
 def _fmt_status(v, row):
-    fig = _option_fig.get(row.get("Player"))
-    return f"{v} · {fig}" if fig else str(v)
+    p = row.get("Player")
+    return fa_now.status_label(v, _board_year_flag(p), _option_fig.get(p))
 
 
 # Token-based cell styles for the themed HTML table (follows light/dark; the
@@ -670,6 +695,7 @@ def _sty_status(v, _row):
         "RFA":           "color:var(--value-good);font-weight:700",
         "Player Option": "color:var(--blue);font-weight:700",
         "Team Option":   "color:var(--orange);font-weight:700",
+        fa_now.TWO_WAY:  "color:var(--purple);font-weight:700",
     }.get(v, "")
 
 def _sty_delta(v, _row):
@@ -790,7 +816,7 @@ html_table(
         "Proj. Value": "What this player would earn if paid by their Barrett Score rank, a market-rate anchor.",
         "Δ Market": "Actual − Projected. Negative (green) = underpaid; positive (red) = overpaid.",
         "Outcome": f"What happened to this free agent in the {_FA_YEAR} offseason: PO Opt In / Opt Out (player option), TO Picked Up / Declined (team option), Signed, or Retired / G League / Overseas / Under contract. “—” = nothing has happened yet.",
-        "Status": "UFA = unrestricted · RFA = restricted (right of first refusal) · Player / Team Option, with the option year's salary.",
+        "Status": "UFA = unrestricted · RFA = restricted (right of first refusal) · Player / Team / Mutual Option, with the option year's salary · Two-Way = on a two-way contract.",
         "Predicted": _predicted_help,
     },
     height=min(820, max(220, len(fa_fmt) * 38 + 46)),
@@ -834,8 +860,10 @@ if not fa_display.empty:
             color="Status",
             color_discrete_map={
                 "UFA":           "#aaaaaa",
+                "RFA":           "#2ecc71",
                 "Player Option": "#3498db",
                 "Team Option":   "#f39c12",
+                fa_now.TWO_WAY:  "#9b59b6",
             },
             barmode="stack",
             labels={"position": "", "count": "Players", "Status": ""},

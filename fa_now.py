@@ -46,6 +46,52 @@ def select_available_now(board: pd.DataFrame, status_of, fm=None) -> pd.DataFram
     return out.sort_values("barrett_score", ascending=False).reset_index(drop=True)
 
 
+TWO_WAY = "Two-Way"
+
+
+def apply_roster_kinds(rows: pd.DataFrame, kind_of, today: str, fa_year: int) -> pd.DataFrame:
+    """The class board's two rules from master_roster `kind`. `kind_of(name)` is
+    the caller's NameIndex lookup (standard / two_way / free_agent, or None).
+
+    UNSIGNED PLAYERS ARE NOT IN THE CLASS. The class is the contracts that END
+    this season. A player cut during it has none: he is a free agent now, and
+    Available now is where he belongs. The classifier still typed Tristan
+    Enaruna, Riley Minix, Dalen Terry and Blake Wesley as 2027 UFAs, because
+    each played this season and no feed holds a contract for him (Barrett,
+    2026-12-06: remove unsigned players from the 2027 class). This applies only
+    BEFORE the class's own offseason (June 1 of `fa_year`). From then on every
+    expired deal in the class reads free_agent, and this board is where those
+    players are followed.
+
+    TWO-WAY IS ITS OWN STATUS. The salary feed omits two-way deals, so the
+    classifier read all 67 on the board as UFAs, or as a stray Team Option
+    (Barrett, 2026-12-06: "just make a two way category"). The LENGTH of each
+    deal is deliberately not tracked: on the Hoops Rumors tracker of 2026-11-21,
+    8 of the 67 were in year one of two, and a per-player file would need
+    upkeep with every two-way move."""
+    kinds = [(kind_of(p) or "") for p in rows["Player"]]
+    drop_unsigned = today < f"{fa_year}-06-01"
+    keep = [i for i, k in enumerate(kinds) if not (drop_unsigned and k == "free_agent")]
+    out = rows.iloc[keep].copy()
+    two_way = [j for j, i in enumerate(keep) if kinds[i] == "two_way"]
+    if two_way:
+        out.iloc[two_way, out.columns.get_loc("Status")] = TWO_WAY
+    return out
+
+
+def status_label(status, board_year_flag, fig=None) -> str:
+    """The class board's Status cell text. A MUTUAL option is filed as a Player
+    Option (utils._fa_status_from_sources: the player can decline and reach the
+    market, which is what the board sorts and filters on), but it is not one,
+    and the cell said it was for Moritz Wagner and Keon Ellis (Barrett,
+    2026-12-06). `board_year_flag` is data/contract_years_2026_27.csv's flag for
+    the board year, the same flag the classifier read; `fig` the option year's
+    salary, when known."""
+    label = ("Mutual Option" if status == "Player Option" and board_year_flag == "M"
+             else str(status))
+    return f"{label} · {fig}" if fig else label
+
+
 def order_available_now(rows: pd.DataFrame, by_season: bool) -> pd.DataFrame:
     """The table's starting order. With `by_season` (the "Last played season
     matters" switch, Barrett 2026-12-06) the newest season comes first, then the
