@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-07",
+"built_at": "2026-12-09",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -3937,6 +3937,14 @@
 "pcv_M": 3.7,
 "low_M": 0.6,
 "high_M": 6.8,
+"is_max": false,
+"max_pct": 0.25
+},
+"tyler bilodeau": {
+"player": "Tyler Bilodeau",
+"pcv_M": 2.6,
+"low_M": 0.1,
+"high_M": 5.1,
 "is_max": false,
 "max_pct": 0.25
 }
