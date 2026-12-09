@@ -5,8 +5,11 @@ more interesting?", then "do the bug fixes and the grid". An open seat draws
 every team, grouped by conference and division as /Rosters' picker does, and
 one click fills the seat. At first only the FIRST open seat did and the rest
 kept a compact invitation; on 2026-12-07 he asked for the grid "on both options
-to begin with", so the page opens on two grids side by side. On 2026-12-09 the
-logos became names ("can you try using the names of teams instead of logos?").
+to begin with", so the page opened on two grids side by side. On 2026-12-09 the
+logos became names ("can you try using the names of teams instead of logos?"),
+and the page now OPENS on one list of all 30 ("make the starting page just 1
+list of all 30, then transition to the other one once one is selected"); the
+seats, each open one a grid, appear once a team is picked.
 
 THE JS IS RUN, NOT RE-IMPLEMENTED: gridSeat() and the helpers it calls are
 lifted verbatim out of the template and executed in JavaScriptCore through
@@ -66,7 +69,7 @@ def _data():
                       for i, ab in enumerate(ORDER)}}
 
 
-def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
+def _grid(state_teams: list, slot: int, tmp_path, rm: str = "", start: bool = False) -> str:
     src = TEMPLATE.read_text(encoding="utf-8")
     parts = [
         _lift(src, 'const FG_DARK="#12161d"', ";"),
@@ -78,7 +81,7 @@ def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
         _lift(src, "const fmtM=", ";"),
         _lift(src, "const picked=()=>", ";"),
         _lift(src, "const GRID_NICK=", ";"),
-        _lift(src, "function gridSeat(i, rm){", "\n}"),
+        _lift(src, "function gridSeat(i, rm, start){", "\n}"),
     ]
     js = ("const DATA = " + json.dumps(_data()) + ";\n"
           "const TEAM_COLORS = DATA.colors || {};\n"
@@ -86,7 +89,7 @@ def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
           'function esc(s){return String(s).replace(/&/g,"&amp;")'
           '.replace(/</g,"&lt;").replace(/>/g,"&gt;");}\n'
           + "\n".join(parts) + "\n"
-          + f"gridSeat({slot}, {json.dumps(rm)});\n")
+          + f"gridSeat({slot}, {json.dumps(rm)}, {json.dumps(start)});\n")
     fp = tmp_path / "grid.js"
     fp.write_text(js, encoding="utf-8")
     r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
@@ -259,3 +262,42 @@ def test_a_narrow_seat_keeps_the_nickname_and_two_columns():
     assert "@container (max-width:420px){.gtile .gcity{display:none}" in src
     assert re.search(r"@container \(max-width:250px\)\{\.gconfs\{grid-template-columns:minmax\(0,1fr\)\}\}", src)
     assert "@container (max-width:520px){.gconfs" not in src
+
+
+def test_the_starting_list_is_one_grid_of_all_thirty(tmp_path):
+    """The start view (no team picked): ONE list, marked .gstart, filling the
+    first seat, headed "Select a team", with no remove button."""
+    html = _grid(["", ""], 0, tmp_path, start=True)
+    assert '<div class="panel unset gridseat gstart">' in html
+    p = _parse(html)
+    assert [t["data-team"] for t in p.tiles] == ORDER
+    assert {t["data-slot"] for t in p.tiles} == {"0"}
+    assert re.search(r'<div class="gridttl">Select a team</div>', html)
+    assert "data-rm" not in html and "hasrm" not in html
+    # a seat's grid is unchanged by the start flag
+    assert "gstart" not in _grid(["NYK", ""], 1, tmp_path)
+
+
+def test_the_page_opens_on_the_list_and_switches_to_the_seats():
+    """render() is DOM-bound, so the switch is held by source: no team picked
+    draws only the start list (and returns before any seat), "+ Add team"
+    waits for a pick, and the view that appears after a switch fades in once."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert "const start=n===0;" in src
+    assert "canAdd=slots<4&&!start;" in src
+    assert ('html+=`<div class="startpick${enter?" enter":""}">${gridSeat(first,"",true)}</div>`;'
+            in src)
+    i = src.index('${gridSeat(first,"",true)}')
+    assert "root.innerHTML=html; wire(); fitFrame(); syncParentURL(); return;" in src[i:i + 200]
+    assert 'html+=`<div class="boards s${slots}${enter?" enter":""}">`;' in src
+    assert "window.__tmStart!==undefined&&window.__tmStart!==start" in src
+
+
+def test_the_starting_list_is_laid_out_as_standings():
+    """East row of three divisions over a West row; below 640px the seat layout
+    (conferences side by side, divisions stacked); reduced motion skips the fade."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert ".gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))" in src
+    assert re.search(r"@container \(max-width:640px\)\{\s*\.gstart \.gconfs\{grid-template-columns:"
+                     r"minmax\(0,1fr\) minmax\(0,1fr\)", src)
+    assert "@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}" in src

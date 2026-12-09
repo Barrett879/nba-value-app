@@ -128,7 +128,23 @@ body{background:transparent;color:var(--fg1);
    tile beside the cards (the 07-30 rule: nothing else lives in this grid).
    NAMES, NOT LOGOS (2026-12-09, Barrett: "can you try using the names of teams
    instead of logos?"): each division is a standings-style list of five team
-   names, each with its team colour as a dot. */
+   names, each with its team colour as a dot.
+   ONE LIST TO START (2026-12-09, Barrett: "make the starting page just 1 list of
+   all 30, then transition to the other one once one is selected"): with no team
+   picked the seats are not drawn; one full-width list (.gstart) fills the first
+   seat, and the page then switches to the seats above. */
+/* the starting list: an East row of three divisions over a West row, as
+   standings print them; below 640px of panel it falls back to the seat layout
+   (conferences side by side, divisions stacked) */
+.gstart .gconfs{grid-template-columns:minmax(0,1fr);gap:.7rem}
+.gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem .9rem}
+@container (max-width:640px){
+  .gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem .9rem}
+  .gstart .gconf{display:flex;flex-direction:column;gap:.45rem}}
+/* the switch between the one list and the seats fades in, once per switch */
+.startpick.enter,.boards.enter{animation:tmEnter .22s ease-out}
+@keyframes tmEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}
 .panel.unset.gridseat{align-items:stretch;justify-content:flex-start;text-align:left;
   gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size}
 .gridhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -1095,7 +1111,7 @@ function capbar(T,after,active){
 // in the menu. Deliberately no data-tab anywhere in here: wire() binds every
 // [data-tab] as a card tab.
 const GRID_NICK={POR:"Trail Blazers"};
-function gridSeat(i, rm){
+function gridSeat(i, rm, start){
   const tile=x=>{
     const T=DATA.teams[x]; if(!T) return "";
     const taken=state.teams.includes(x), c=TEAM_COLORS[x]||"var(--teal)";
@@ -1115,12 +1131,11 @@ function gridSeat(i, rm){
   // The heading moves on with the trade: on a phone the grid sits above the
   // first team's card once it is picked, and an unchanged "Select a team"
   // read as if the tap had not registered. It counts the teams already picked
-  // AND the open seats before this one, so the two grids the page opens on
-  // read "Select a team" and "Select a trade partner" rather than one line
-  // twice.
+  // AND the open seats before this one, so two open grids (three and four
+  // seats) never read the same line twice.
   const n=picked().length+state.teams.slice(0,i).filter(x=>!x).length;
   const ttl=n===0?"Select a team":n===1?"Select a trade partner":"Select another team";
-  let h=`<div class="panel unset gridseat"><div class="gridhead${rm?" hasrm":""}">
+  let h=`<div class="panel unset gridseat${start?" gstart":""}"><div class="gridhead${rm?" hasrm":""}">
       <div class="gridttl">${ttl}</div>
       <input class="gfilter" type="text" placeholder="Search teams" data-gfilter="${i}"
         aria-label="Search teams">${rm||""}</div><div class="gconfs">`;
@@ -1174,18 +1189,31 @@ function render(){
   const rmBtn=(a,i,extra="")=>state.teams.length>2
     ?`<button class="prm${extra}" data-rm="${i}" title="${a?"Remove "+esc(DATA.teams[a].name)+" from this trade":"Remove this slot"}">&times;</button>`:"";
 
-  const slots=state.teams.length, canAdd=slots<4;
+  // ONE LIST TO START (Barrett, 2026-12-09: "make the starting page just 1 list
+  // of all 30, then transition to the other one once one is selected"). With no
+  // team picked the seats are not drawn: one full-width list fills the first
+  // open seat, and "+ Add team" waits until a team is picked. `enter` marks the
+  // render that switches between the two views, so the new one fades in once
+  // rather than on every move.
+  const start=n===0;
+  const enter=window.__tmStart!==undefined&&window.__tmStart!==start;
+  window.__tmStart=start;
+  const slots=state.teams.length, canAdd=slots<4&&!start;
   const tools=(canAdd?`<button class="addbtn" id="addteam" title="Bring a third or fourth team into this trade">+ Add team</button>`:"")
     +((anyMove||Object.keys(state.order).length)
       ?`<button class="reset" id="resetbtn" title="Clear every move, cash amount, and arranged order; keeps the selected teams">Reset trade</button>`:"");
   if(tools) html+=`<div class="boardtools">${tools}</div>`;
 
-  html+=`<div class="boards s${slots}">`;
+  if(start){
+    const first=Math.max(0,state.teams.indexOf(""));
+    html+=`<div class="startpick${enter?" enter":""}">${gridSeat(first,"",true)}</div>`;
+    root.innerHTML=html; wire(); fitFrame(); syncParentURL(); return;
+  }
+  html+=`<div class="boards s${slots}${enter?" enter":""}">`;
   for(let i=0;i<slots;i++){
     const a=state.teams[i];
-    // Every open seat is the team grid (gridSeat), so a two-team trade opens
-    // on two grids side by side (Barrett, 2026-12-07: "show up on both
-    // options to begin with").
+    // Once a team is picked, every open seat is the team grid (gridSeat); before
+    // that, the one-list start view above stands in for all of them.
     if(!a){ html+=gridSeat(i,rmBtn("",i," slotrm")); continue; }
     const T=DATA.teams[a];
     const tt=trade.teams.find(x=>x.abbr===a);
