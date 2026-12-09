@@ -867,7 +867,7 @@ def main() -> int:
            f"{len(new['teams'])} teams, nobody dropped.\n\n"
            f"per_game v{after['per_game']}, defense_blend v{after['defense_blend']}, "
            f"DATA_REV r{after['DATA_REV']}. Built by scripts/nightly.py; all checks pass.\n\n"
-           f"Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>\n")
+           f"Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n")
     subprocess.run(["git", "commit", "-q", "-m", msg], cwd=ROOT, check=True)
     print("  committed")
     if args.push:
