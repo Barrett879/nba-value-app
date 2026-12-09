@@ -71,7 +71,7 @@ BKN,Tyler Bilodeau,1,0,two_way,2026-27,2026:W,Tyler Bilodeau
 BOS,Neemias Queta,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Neemias Queta
 BOS,Chris Cenac Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Chris Cenac Jr.
 BOS,Jayson Tatum,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Jayson Tatum
-BOS,Jordan Walsh,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jordan Walsh
+BOS,Jordan Walsh,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,Jordan Walsh
 BOS,Ron Harper Jr.,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Ron Harper Jr.
 BOS,Derrick White,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Derrick White
 BOS,Hugo Gonzalez,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Hugo Gonzalez
@@ -229,7 +229,7 @@ IND,T.J. McConnell,3,1,team_option,2028-29,2026:G|2027:N|2028:T,T.J. McConnell
 IND,Tyrese Haliburton,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Tyrese Haliburton
 IND,Andrew Nembhard,2,2,guaranteed,2027-28,2026:G|2027:G,Andrew Nembhard
 IND,Ivica Zubac,2,2,guaranteed,2027-28,2026:G|2027:G,Ivica Zubac
-IND,Jay Huff,2,0,non_guaranteed,2027-28,2026:Q|2027:N,Jay Huff
+IND,Jay Huff,2,0,team_option,2027-28,2026:Q|2027:T,Jay Huff
 IND,Johnny Furphy,2,1,team_option,2027-28,2026:G|2027:T,Johnny Furphy
 IND,Kelly Oubre Jr.,2,2,guaranteed,2027-28,2026:G|2027:G,Kelly Oubre Jr.
 IND,Obi Toppin,2,2,guaranteed,2027-28,2026:G|2027:G,Obi Toppin
@@ -279,13 +279,13 @@ MEM,Cameron Boozer,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Cameron B
 MEM,Karim Lopez,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Karim Lopez
 MEM,Cam Spencer,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Cam Spencer
 MEM,Cedric Coward,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Cedric Coward
-MEM,Quinten Post,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,Quinten Post
+MEM,Quinten Post,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Quinten Post
 DAL,Walter Clayton Jr.,1,0,two_way,2026-27,2026:W,Walter Clayton Jr.
 NOP,AJ Johnson,2,1,team_option,2027-28,2026:G|2027:T,AJ Johnson
 MEM,Isaiah Stewart,2,1,team_option,2027-28,2026:G|2027:T,Isaiah Stewart
 MEM,Jaylen Wells,2,0,team_option,2027-28,2026:Q|2027:T,Jaylen Wells
 MEM,Jerami Grant,2,1,player_option,2027-28,2026:G|2027:P,Jerami Grant
-MEM,Scotty Pippen Jr.,2,1,non_guaranteed,2027-28,2026:G|2027:N,Scotty Pippen Jr.
+MEM,Scotty Pippen Jr.,2,1,team_option,2027-28,2026:G|2027:T,Scotty Pippen Jr.
 MEM,Ty Jerome,2,1,player_option,2027-28,2026:G|2027:P,Ty Jerome
 MEM,Zach Edey,2,0,team_option,2027-28,2026:N|2027:T,Zach Edey
 MEM,D'Angelo Russell,1,1,guaranteed,2026-27,2026:G,D'Angelo Russell
@@ -361,9 +361,9 @@ CHI,Jordan Hawkins,1,0,two_way,2026-27,2026:W,Jordan Hawkins
 NOP,Jordan Poole,1,1,guaranteed,2026-27,2026:G,Jordan Poole
 NOP,Karlo Matkovic,1,1,guaranteed,2026-27,2026:G,Karlo Matkovic
 NOP,Saddiq Bey,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Saddiq Bey
-NYK,Landry Shamet,4,2,guaranteed,2029-30,2026:G|2027:G|2028:N|2029:G,Landry Shamet
+NYK,Landry Shamet,4,2,player_option,2029-30,2026:G|2027:G|2028:N|2029:P,Landry Shamet
 NYK,Mikal Bridges,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Mikal Bridges
-NYK,Mohamed Diawara,4,2,guaranteed,2029-30,2026:G|2027:G|2028:N|2029:G,Mohamed Diawara
+NYK,Mohamed Diawara,4,2,team_option,2029-30,2026:G|2027:G|2028:N|2029:T,Mohamed Diawara
 NYK,Jalen Brunson,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Jalen Brunson
 NYK,Jose Alvarado,3,2,non_guaranteed,2028-29,2026:G|2027:G|2028:N,Jose Alvarado
 NYK,OG Anunoby,3,2,player_option,2028-29,2026:G|2027:G|2028:P,OG Anunoby
@@ -394,7 +394,7 @@ OKC,Kenrich Williams,1,1,guaranteed,2026-27,2026:G,Kenrich Williams
 OKC,Otega Oweh,1,0,two_way,2026-27,2026:W,Otega Oweh
 ORL,Paolo Banchero,5,4,player_option,2030-31,2026:G|2027:G|2028:G|2029:G|2030:P,Paolo Banchero
 ORL,Franz Wagner,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Franz Wagner
-ORL,Jalen Suggs,4,3,team_option,2029-30,2026:G|2027:G|2028:G|2029:T,Jalen Suggs
+ORL,Jalen Suggs,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Jalen Suggs
 ORL,Desmond Bane,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Desmond Bane
 ORL,Jase Richardson,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Jase Richardson
 ORL,Noah Penda,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Noah Penda

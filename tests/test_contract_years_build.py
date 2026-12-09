@@ -166,6 +166,19 @@ ADJUDICATED = [
     # OKC DECLINED the rookie option on 2026-10-31, so one year is CORRECT here
     # and must not be "fixed" back to two by a rule that distrusts shrinking.
     ("Nikola Topic", "OKC", "1", "guaranteed", "2026:G"),
+    # Option sweep 2026-12-09, after Barrett asked why Suggs showed a TO: the
+    # source switch to Basketball Reference on 2026-12-01 changed eight option
+    # marks, and Hoops Rumors settled each one. BBRef INVENTED Suggs' option
+    # ("fully guaranteed, with no options", Fischer and Beede) and DROPPED the
+    # next six; it was right on Kobe Sanders, whose old N was wrong.
+    ("Jalen Suggs", "ORL", "4", "guaranteed", "2026:G|2027:G|2028:G|2029:G"),
+    ("Jordan Walsh", "BOS", "4", "team_option", "2026:G|2027:G|2028:G|2029:T"),
+    ("Landry Shamet", "NYK", "4", "player_option", "2026:G|2027:G|2028:N|2029:P"),
+    ("Mohamed Diawara", "NYK", "4", "team_option", "2026:G|2027:G|2028:N|2029:T"),
+    ("Jay Huff", "IND", "2", "team_option", "2026:Q|2027:T"),
+    ("Scotty Pippen Jr.", "MEM", "2", "team_option", "2026:G|2027:T"),
+    ("Quinten Post", "MEM", "3", "team_option", "2026:G|2027:N|2028:T"),
+    ("Kobe Sanders", "LAC", "4", "team_option", "2026:G|2027:G|2028:N|2029:T"),
 ]
 
 
@@ -621,3 +634,24 @@ def test_contract_years_are_rebuilt_before_next_contracts():
 def test_the_check_is_wired_into_the_refresh_pipeline():
     src = (ROOT / "scripts" / "refresh_live_season.py").read_text()
     assert "scripts/check_contract_years.py" in src
+
+
+def test_every_override_row_is_in_the_committed_file(committed, bcy):
+    """An override reaches the Trade Machine chip and the free-agent class only
+    through data/contract_years_<season>.csv, which takes it at the nightly's
+    step 3d. Next $ reads the overrides file directly on every request. So a row
+    added between nightlies has to be byte-edited into the committed file in the
+    same push (the overrides file's header says so), or the two surfaces
+    disagree until the next nightly. This makes forgetting that a failure."""
+    bad = []
+    for o in bcy._commented_csv(bcy.OVERRIDES):
+        if not (o.get("player") or "").strip():
+            continue
+        r = committed.get(bcy.normalize(o["player"]))
+        fields = [f for f in bcy.FIELDS if f not in ("player", "spotrac_player")
+                  and (o.get(f) or "").strip()]
+        diff = {f: (o[f].strip(), (r or {}).get(f)) for f in fields
+                if r is None or o[f].strip() != r.get(f)}
+        if diff:
+            bad.append((o["player"], diff))
+    assert not bad, f"override rows missing from the committed file: {bad}"
