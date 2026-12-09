@@ -192,13 +192,12 @@ body{background:transparent;color:var(--fg1);
 @container (max-width:420px){
   .gtile{font-size:.7rem;padding:.3rem .3rem .3rem .28rem;gap:.28rem}
   .glogo{width:18px;height:18px}.glogo::before{font-size:.36rem}}
-/* Container queries measure the card's INNER width (after its padding). On a
-   375px phone a seat is 260px inside and an 18px disc leaves "Timberwolves",
-   the longest nickname, 10px; a 360px phone (245px) would leave ~2px, so at
-   250px and below the disc steps aside. Scoped to seats: the start card has
-   its own, lower line below. */
-@container (max-width:250px){.gridseat:not(.gstart) .glogo{display:none}
-  .gridseat:not(.gstart) .gtile{gap:0}}
+/* A seat never hides its logos. Container queries read the card's INNER width:
+   above 250px a seat has two columns, and at 251px each tile still leaves
+   "Timberwolves", the longest nickname, ~6px beside the 18px disc (10px on a
+   375px phone, 260px inside); at 250px and below the seat stacks into ONE
+   column (.gconfs, above), so every tile is the seat's full width (132px to
+   spare on a 360px phone). */
 /* hover and focus lift the tile, with a shadow in its own colour */
 .gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);
   box-shadow:0 10px 20px -11px var(--tc);filter:brightness(1.06)}
@@ -264,6 +263,13 @@ body{background:transparent;color:var(--fg1);
 /* the start card is 247px inside on a 375px phone (~6px to spare with the
    disc) and 232px on a 360px one (it would cut), so 240px is its line */
 @container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}
+/* below 200px inside (phones narrower than ~330px: a 320px phone is 192px,
+   a folding phone's 280px cover screen 152px) two columns cannot hold
+   "Timberwolves" even without the disc (1.1px to spare at 320px, cut by 19px
+   at 280px), so the list goes to one column and the logos come back. Must
+   stay after the phone block and the 240px rule, which it overrides. */
+@container (max-width:200px){.gstart .gconfs{grid-template-columns:minmax(0,1fr)}
+  .gstart .glogo{display:grid}.gstart .gtile{gap:.28rem}}
 /* Stacked on a phone, the grid would sit below the first team's whole roster
    once that team is picked, so it moves to the top of the column. */
 @media(max-width:900px){.panel.unset.gridseat{order:-1}}

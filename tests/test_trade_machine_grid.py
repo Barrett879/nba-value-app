@@ -369,15 +369,30 @@ def test_every_tile_carries_its_logo_on_a_disc(tmp_path):
     assert "background:#fff" in src[src.index(".glogo{"):src.index(".glogo{") + 200]
 
 
-def test_a_too_narrow_card_drops_the_logo_before_the_name():
-    """Measured against the card's INNER width, which is what a container query
-    reads: on a 375px phone the 18px disc fits beside "Timberwolves", the
-    longest nickname (seat 260px inside, 10px spare; start card 247px, ~6px);
-    on a 360px phone it would cut, so the disc steps aside at 250px (seats) and
-    240px (start card). The seat rule is scoped off the start card, which would
-    otherwise lose its logos at 247px."""
+def test_a_seat_never_hides_its_logos():
+    """At 250px inside and below a seat stacks into one column, so each tile is
+    the seat's full width; above it, two columns still leave "Timberwolves" ~6px
+    beside the 18px disc. A 12-09 rule hid seat logos at 250px on the belief the
+    seat was still two columns there, which took the logos off the partner list
+    of every 360px phone with 132px to spare. Measured on the live site."""
     src = TEMPLATE.read_text(encoding="utf-8")
-    assert ("@container (max-width:250px){.gridseat:not(.gstart) .glogo{display:none}\n"
-            "  .gridseat:not(.gstart) .gtile{gap:0}}") in src
-    assert "@container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}" in src
-    assert "@container (max-width:280px)" not in src
+    assert "@container (max-width:250px){.gconfs{grid-template-columns:minmax(0,1fr)}}" in src
+    assert ".gridseat:not(.gstart) .glogo{display:none}" not in src
+    css = src.split("<style>", 1)[1].split("</style>", 1)[0]
+    hiders = [ln for ln in css.splitlines() if ".glogo{display:none}" in ln]
+    assert hiders == ["@container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}"], hiders
+
+
+def test_the_start_card_drops_the_logo_then_goes_to_one_column():
+    """The start card keeps two columns on a phone. At 240px inside (a 360px
+    phone is 232px) the disc steps aside so "Timberwolves" fits; below 200px (a
+    320px phone is 192px, with 1.1px to spare; a 280px cover screen cuts it by
+    19px) the list goes to one column and the logos come back. The one-column
+    rule must follow the phone block and the 240px rule, or it loses to them."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    one_col = ("@container (max-width:200px){.gstart .gconfs{grid-template-columns:minmax(0,1fr)}\n"
+               "  .gstart .glogo{display:grid}.gstart .gtile{gap:.28rem}}")
+    assert one_col in src
+    i560 = src.index("@container (max-width:560px){")
+    i240 = src.index("@container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}")
+    assert i560 < i240 < src.index(one_col)
