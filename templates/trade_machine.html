@@ -133,20 +133,14 @@ body{background:transparent;color:var(--fg1);
    all 30, then transition to the other one once one is selected"): with no team
    picked the seats are not drawn; one full-width list (.gstart) fills the first
    seat, and the page then switches to the seats above. */
-/* the starting list: an East row of three divisions over a West row, as
-   standings print them; below 640px of panel it falls back to the seat layout
-   (conferences side by side, divisions stacked) */
-.gstart .gconfs{grid-template-columns:minmax(0,1fr);gap:.7rem}
-.gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem .9rem}
-@container (max-width:640px){
-  .gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem .9rem}
-  .gstart .gconf{display:flex;flex-direction:column;gap:.45rem}}
 /* the switch between the one list and the seats fades in, once per switch */
 .startpick.enter,.boards.enter{animation:tmEnter .22s ease-out}
 @keyframes tmEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}
 .panel.unset.gridseat{align-items:stretch;justify-content:flex-start;text-align:left;
-  gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size}
+  gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size;
+  border:1px solid var(--line);background:var(--panel);
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 14px 34px -20px rgba(0,0,0,.28)}
 .gridhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 /* room for the remove x, which sits top-right as on every other seat */
 .gridhead.hasrm{padding-right:1.5rem}
@@ -162,30 +156,88 @@ body{background:transparent;color:var(--fg1);
 .gconf[hidden],.gdiv[hidden],.gtile[hidden]{display:none}
 .gdivlbl{font-size:.6rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
   color:var(--fg5);margin:0 0 .22rem .25rem;white-space:nowrap}
-.gdivlbl .cf{color:var(--fg4);opacity:.55;margin-left:.3rem;letter-spacing:.04em}
+.gdivlbl .cf{display:none}   /* each grid titles its conferences (.gconfhd) */
 /* the division: five names in a list, as standings print them. COLOUR
    (2026-12-09, Barrett: "give some color to the teams"): each row is washed in
    its own team colour (the 7% card wash's recipe, stronger) with a solid bar of
    it down the left edge, and hovering fills the row with the full colour. The
    wash mixes into --card, so it follows the light and dark themes. */
-.glist{display:flex;flex-direction:column;gap:3px;padding:3px;background:var(--card);
-  border:1px solid var(--line);border-radius:10px}
-.gtile{display:flex;align-items:center;width:100%;min-width:0;cursor:pointer;
-  padding:.34rem .55rem .34rem .85rem;border:1px solid transparent;border-radius:7px;
-  background:var(--card);background:color-mix(in srgb,var(--tc) 16%,var(--card));
-  box-shadow:inset 4px 0 0 var(--tc);
-  font:inherit;font-size:.8rem;font-weight:700;line-height:1.25;color:var(--fg1);
-  text-align:left;transition:background .12s,border-color .12s,color .12s}
+.glist{display:flex;flex-direction:column;gap:5px}
+.gtile{position:relative;overflow:hidden;display:flex;align-items:center;width:100%;min-width:0;
+  cursor:pointer;padding:.42rem .7rem;border:0;border-radius:8px;
+  background-color:var(--tcb,var(--tc));
+  background-image:linear-gradient(135deg,rgba(255,255,255,.13),rgba(0,0,0,.16));
+  font:inherit;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--tfg,#fff);
+  text-align:left;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .gtile .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gtile .gcity{font-weight:600;opacity:.85}
 /* below 420px of seat (phones, three and four seats) the city drops and the row
    tightens: measured at a 375px phone, a 122px column holds "Timberwolves", the
    longest nickname, with ~10px to spare (it overflowed by 12px at the wide size) */
 @container (max-width:420px){.gtile .gcity{display:none}
-  .gtile{font-size:.72rem;padding:.3rem .3rem .3rem .6rem}}
-/* hover and focus fill the row with the team colour, as the logo tile did */
-.gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));
-  border-color:var(--tc);color:var(--tfg,#fff);outline:none}
-.gtile.dis{opacity:.32;cursor:not-allowed}
+  .gtile{font-size:.74rem;padding:.38rem .5rem}}
+/* hover and focus lift the tile, with a shadow in its own colour */
+.gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);
+  box-shadow:0 10px 20px -11px var(--tc);filter:brightness(1.06)}
+.gtile:focus-visible{outline:2px solid var(--fg1);outline-offset:2px}
+.gtile.dis{opacity:.3;cursor:not-allowed}
+/* a seat's grid titles its conferences in the short form */
+.gridseat:not(.gstart) .gconfhd .gcfl{display:none}
+.gridseat:not(.gstart) .gconfhd .gcfs{display:inline}
+/* THE START SCREEN (2026-12-09, Barrett: "make the starting page look better, it
+   looks amateur and boring"). A clean card instead of the dashed empty seat, a
+   real header, and the league as a board: a header per conference, the six
+   divisions side by side, and every team a solid tile in its own colour (the
+   AA-safe --tcb, under a faint light-to-shade sheen) with the city over the
+   nickname and its abbreviation as an oversized watermark. Tiles lift on hover
+   with a shadow in their own colour and fade in one after another on load.
+   Under 1100px of card the conferences stack (East board, then West); under
+   560px (phones) every tile becomes a compact solid row of the nickname. */
+.panel.unset.gridseat.gstart{border:1px solid var(--line);background:var(--panel);
+  box-shadow:0 1px 2px rgba(0,0,0,.05),0 14px 34px -20px rgba(0,0,0,.28);
+  padding:1.15rem 1.3rem 1.35rem;gap:1.05rem}
+.gstart .ghero{align-items:flex-end;gap:.8rem 1.2rem}
+.gstart .gherotxt{margin-right:auto;min-width:0}
+.gstart .gridttl{font-size:1.4rem;letter-spacing:-.015em;line-height:1.15;margin:0}
+.gstart .gsub{font-size:.84rem;color:var(--fg4);margin-top:.25rem}
+.gsearch{position:relative;display:flex;align-items:center;flex:0 1 16rem;min-width:9rem}
+.gsearch svg{position:absolute;left:.75rem;width:15px;height:15px;color:var(--fg4);pointer-events:none}
+.gsearch .gfilter{flex:1 1 auto;width:100%;min-width:0;border-radius:999px;
+  padding:.52rem .9rem .52rem 2.1rem;font-size:.86rem}
+.gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem 1.7rem}
+.gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem .75rem;
+  align-content:start}
+.gconfhd{grid-column:1/-1;display:flex;align-items:center;gap:.7rem;font-size:.68rem;
+  font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--fg2)}
+.gconfhd::after{content:"";flex:1;height:1px;background:var(--line)}
+.gconfhd .gcfs{display:none}
+.gstart .gdivlbl{font-size:.62rem;letter-spacing:.14em;color:var(--fg4);margin:0 0 .4rem .1rem}
+.gstart .glist{gap:6px}
+.gstart .gtile{min-height:56px;padding:.55rem .8rem;border-radius:10px;font-weight:700;
+  animation:gtIn .38s ease-out backwards;animation-delay:calc(var(--i,0)*14ms)}
+.gstart .gtile .gname{position:relative;z-index:1;display:flex;flex-direction:column;line-height:1.15}
+.gstart .gtile .gcity{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  opacity:.82}
+.gstart .gtile .gname{white-space:normal}
+.gstart .gtile .gnick{font-size:1rem;font-weight:800;letter-spacing:-.005em}
+.gstart .gtile::after{content:attr(data-team);position:absolute;right:-.2rem;bottom:-.6rem;
+  font-size:2.6rem;font-weight:900;letter-spacing:-.05em;line-height:1;opacity:.15;
+  pointer-events:none}
+.gstart .gtile:hover:not(.dis),.gstart .gtile:focus-visible{transform:translateY(-2px);
+  box-shadow:0 12px 24px -12px var(--tc)}
+/* search hides a conference with no match; .gstart .gconf's display above would
+   otherwise outrank the generic [hidden] rule and leave its empty board showing */
+.gstart .gconf[hidden]{display:none}
+@keyframes gtIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gstart .gtile{animation:none;transition:none}}
+@container (max-width:1100px){.gstart .gconfs{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:560px){
+  .gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.8rem .7rem}
+  .gstart .gconf{display:flex;flex-direction:column;gap:.55rem}
+  .gconfhd{letter-spacing:.12em}.gconfhd .gcfl{display:none}.gconfhd .gcfs{display:inline}
+  .gstart .gtile{min-height:0;padding:.42rem .55rem}
+  .gstart .gtile .gcity{display:none}.gstart .gtile .gnick{font-size:.78rem}
+  .gstart .gtile::after{display:none}}
 /* Stacked on a phone, the grid would sit below the first team's whole roster
    once that team is picked, so it moves to the top of the column. */
 @media(max-width:900px){.panel.unset.gridseat{order:-1}}
@@ -1116,6 +1168,7 @@ function capbar(T,after,active){
 // [data-tab] as a card tab.
 const GRID_NICK={POR:"Trail Blazers"};
 function gridSeat(i, rm, start){
+  let k=0;                                   // tile order, for the start screen's staggered fade-in
   const tile=x=>{
     const T=DATA.teams[x]; if(!T) return "";
     const taken=state.teams.includes(x), c=TEAM_COLORS[x]||"var(--teal)";
@@ -1128,9 +1181,9 @@ function gridSeat(i, rm, start){
     const nick=GRID_NICK[x]||T.name.split(" ").pop();
     const city=T.name.endsWith(nick)?T.name.slice(0,T.name.length-nick.length):"";
     return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
-      style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)}"
+      style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)};--i:${k++}"
       title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gname">${
-        city?`<span class="gcity">${esc(city)}</span>`:""}${esc(nick)}</span></button>`;
+        city?`<span class="gcity">${esc(city)}</span>`:""}<span class="gnick">${esc(nick)}</span></span></button>`;
   };
   // The heading moves on with the trade: on a phone the grid sits above the
   // first team's card once it is picked, and an unchanged "Select a team"
@@ -1139,12 +1192,21 @@ function gridSeat(i, rm, start){
   // seats) never read the same line twice.
   const n=picked().length+state.teams.slice(0,i).filter(x=>!x).length;
   const ttl=n===0?"Select a team":n===1?"Select a trade partner":"Select another team";
-  let h=`<div class="panel unset gridseat${start?" gstart":""}"><div class="gridhead${rm?" hasrm":""}">
-      <div class="gridttl">${ttl}</div>
-      <input class="gfilter" type="text" placeholder="Search teams" data-gfilter="${i}"
-        aria-label="Search teams">${rm||""}</div><div class="gconfs">`;
+  const search=`<input class="gfilter" type="text" placeholder="Search teams" data-gfilter="${i}"
+        aria-label="Search teams">`;
+  let h=start
+    ?`<div class="panel unset gridseat gstart"><div class="gridhead ghero">
+      <div class="gherotxt"><div class="gridttl">${ttl}</div>
+        <div class="gsub">Its roster, picks and cap sheet open next, then you pick a trade partner.</div></div>
+      <label class="gsearch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/>
+        <path d="M11 11l3.5 3.5"/></svg>${search}</label></div><div class="gconfs">`
+    :`<div class="panel unset gridseat"><div class="gridhead${rm?" hasrm":""}">
+      <div class="gridttl">${ttl}</div>${search}${rm||""}</div><div class="gconfs">`;
   for(const [conf,divs] of Object.entries(DATA.divs||{})){
     h+=`<div class="gconf" data-conf="${esc(conf)}">`;
+    h+=`<div class="gconfhd"><span class="gcfl">${esc(conf)}ern Conference</span><span
+      class="gcfs">${esc(conf)}</span></div>`;
     for(const [div,abbrs] of Object.entries(divs)){
       h+=`<div class="gdiv"><div class="gdivlbl">${esc(div)}<span class="cf">${esc(conf)}</span></div>
         <div class="glist">${abbrs.map(tile).join("")}</div></div>`;

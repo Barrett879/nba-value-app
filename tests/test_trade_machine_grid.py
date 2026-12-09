@@ -274,8 +274,22 @@ def test_the_starting_list_is_one_grid_of_all_thirty(tmp_path):
     assert {t["data-slot"] for t in p.tiles} == {"0"}
     assert re.search(r'<div class="gridttl">Select a team</div>', html)
     assert "data-rm" not in html and "hasrm" not in html
-    # a seat's grid is unchanged by the start flag
-    assert "gstart" not in _grid(["NYK", ""], 1, tmp_path)
+    # the header says what happens next, the search has its icon, and each
+    # conference is titled (short form for phones alongside)
+    assert "Its roster, picks and cap sheet open next, then you pick a trade partner." in html
+    assert '<label class="gsearch"><svg' in html
+    assert html.count('class="gconfhd"') == 2
+    assert '<span class="gcfl">Eastern Conference</span>' in html
+    assert '<span class="gcfl">Western Conference</span>' in html
+    # tiles are numbered for the staggered fade-in, 0..29 in board order
+    assert [int(re.search(r"--i:(\d+)", t["style"]).group(1)) for t in p.tiles] == list(range(30))
+    # a seat's grid has no start header; it titles its conferences too, in the
+    # short form (CSS), and keeps the plain heading and search box
+    seat = _grid(["NYK", ""], 1, tmp_path)
+    assert "gstart" not in seat and "gsub" not in seat and "gsearch" not in seat
+    assert seat.count('class="gconfhd"') == 2
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert ".gridseat:not(.gstart) .gconfhd .gcfl{display:none}" in src
 
 
 def test_the_page_opens_on_the_list_and_switches_to_the_seats():
@@ -293,27 +307,46 @@ def test_the_page_opens_on_the_list_and_switches_to_the_seats():
     assert "window.__tmStart!==undefined&&window.__tmStart!==start" in src
 
 
-def test_the_starting_list_is_laid_out_as_standings():
-    """East row of three divisions over a West row; below 640px the seat layout
-    (conferences side by side, divisions stacked); reduced motion skips the fade."""
+def test_the_start_screen_is_a_board_of_team_tiles():
+    """Barrett, 2026-12-09: "make the starting page look better, it looks
+    amateur and boring". The start screen is a card, not the dashed empty seat;
+    two conference boards side by side with three division columns each,
+    stacking under 1100px and turning into compact rows under 560px; every team
+    a solid tile in its AA-safe colour with its abbreviation as a watermark;
+    tiles fade in one after another, never under reduced motion; and a
+    conference search hides stays hidden."""
     src = TEMPLATE.read_text(encoding="utf-8")
-    assert ".gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))" in src
-    assert re.search(r"@container \(max-width:640px\)\{\s*\.gstart \.gconfs\{grid-template-columns:"
-                     r"minmax\(0,1fr\) minmax\(0,1fr\)", src)
+    assert ".panel.unset.gridseat.gstart{border:1px solid var(--line);background:var(--panel);" in src
+    assert ".gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);" in src
+    assert ".gstart .gconf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));" in src
+    assert "@container (max-width:1100px){.gstart .gconfs{grid-template-columns:minmax(0,1fr)}}" in src
+    phone = src[src.index("@container (max-width:560px){"):]
+    phone = phone[:phone.index("}}") + 2]
+    for rule in (".gstart .gconf{display:flex;flex-direction:column;", ".gstart .gtile .gcity{display:none}",
+                 ".gstart .gtile::after{display:none}"):
+        assert rule in phone, rule
+    tile = src[src.index(".gstart .gtile{min-height:56px;"):]
+    tile = tile[:tile.index("}")]
+    assert "animation:gtIn .38s ease-out backwards" in tile      # backwards: hover can still lift it
+    assert ".panel.unset.gridseat{" in src and "border:1px solid var(--line);background:var(--panel);" in src
+    assert ".gstart .gtile::after{content:attr(data-team);" in src
+    assert "@media (prefers-reduced-motion:reduce){.gstart .gtile{animation:none;transition:none}}" in src
+    assert ".gstart .gconf[hidden]{display:none}" in src
     assert "@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}" in src
 
 
 def test_each_team_row_carries_its_colour():
-    """Barrett, 2026-12-09: "give some color to the teams". A row is washed in
-    its own team colour (mixed into --card, so both themes follow) with a solid
-    bar of it down the left edge; hover fills it, as before. The tile carries
-    the colour as --tc, which gridSeat sets per team."""
+    """Barrett, 2026-12-09: "give some color to the teams", then "make the
+    starting page look better, it looks amateur and boring". Every team tile,
+    in the start screen and in a seat's partner list, is solid in its own
+    colour: the AA-safe --tcb under a faint sheen, its label in --tfg, which
+    gridSeat sets per team. Hover lifts it with a shadow in its own colour."""
     src = TEMPLATE.read_text(encoding="utf-8")
-    rule = src[src.index(".gtile{display:flex;align-items:center;width:100%"):]
+    rule = src[src.index(".gtile{position:relative;overflow:hidden;display:flex;"):]
     rule = rule[:rule.index("}")]
-    assert "background:color-mix(in srgb,var(--tc) 16%,var(--card))" in rule
-    assert "box-shadow:inset 4px 0 0 var(--tc)" in rule
-    # a plain --card background first, for a browser without color-mix
-    assert rule.index("background:var(--card)") < rule.index("color-mix")
-    assert ".gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));" in src
-    assert "gdot" not in src
+    assert "background-color:var(--tcb,var(--tc))" in rule
+    assert "background-image:linear-gradient(135deg," in rule
+    assert "color:var(--tfg,#fff)" in rule
+    assert ".gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);" in src
+    assert "box-shadow:0 10px 20px -11px var(--tc)" in src
+    assert "gdot" not in src and "inset 4px 0 0 var(--tc)" not in src
