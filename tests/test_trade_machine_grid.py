@@ -313,9 +313,9 @@ def test_the_start_screen_is_a_board_of_team_tiles():
     amateur and boring". The start screen is a card, not the dashed empty seat;
     two conference boards side by side with three division columns each,
     stacking under 1100px and turning into compact rows under 560px; every team
-    a solid tile in its AA-safe colour with its abbreviation as a watermark;
-    tiles fade in one after another, never under reduced motion; and a
-    conference search hides stays hidden."""
+    a tile tinted in its own colour, with its logo (see the tests below); tiles
+    fade in one after another, never under reduced motion; and a conference
+    search hides stays hidden."""
     src = TEMPLATE.read_text(encoding="utf-8")
     assert ".panel.unset.gridseat.gstart{border:1px solid var(--line);background:var(--panel);" in src
     assert ".gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);" in src
@@ -336,21 +336,104 @@ def test_the_start_screen_is_a_board_of_team_tiles():
     assert "@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}" in src
 
 
-def test_each_team_row_carries_its_colour():
-    """Barrett, 2026-12-09: "give some color to the teams", then "make the
-    starting page look better, it looks amateur and boring". Every team tile,
-    in the start screen and in a seat's partner list, is solid in its own
-    colour: the AA-safe --tcb under a faint sheen, its label in --tfg, which
-    gridSeat sets per team. Hover lifts it with a shadow in its own colour."""
-    src = TEMPLATE.read_text(encoding="utf-8")
+def _tile_rule(src: str) -> str:
     rule = src[src.index(".gtile{position:relative;overflow:hidden;display:flex;"):]
-    rule = rule[:rule.index("}")]
-    assert "background-color:var(--tcb,var(--tc))" in rule
-    assert "background-image:linear-gradient(135deg," in rule
-    assert "color:var(--tfg,#fff)" in rule
-    assert ".gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);" in src
-    assert "box-shadow:0 10px 20px -11px var(--tc)" in src
+    return rule[:rule.index("}")]
+
+
+def test_each_team_tile_is_tinted_in_its_colour(tmp_path):
+    """Barrett, 2026-12-09: "give some color to the teams" (a 16% wash with a
+    left bar), "it looks amateur and boring" (solid tiles followed), then of the
+    solid tiles "this feel a little too harsh, any way to soften?". Every tile,
+    on the start screen and in a seat's partner list, is a TINT of its team
+    colour into the panel, 28% at the logo end fading to 10%, inside a hairline
+    of the colour, with ink that leans toward the team; hover deepens it with
+    an inset wash (so it animates) and lifts it, with no brightness flash.
+    The hairline is an inset ring, NOT a border: a 1px border took 2px from
+    every tile and left "Timberwolves" 0.6px at 369px (measured), where all
+    the phone fits were set border-free. gridSeat gives each tile only its
+    colour and its stagger index."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    rule = _tile_rule(src)
+    assert ("background:linear-gradient(100deg,color-mix(in srgb,var(--tc) 28%,var(--panel)),\n"
+            "    color-mix(in srgb,var(--tc) 10%,var(--panel)))") in rule
+    assert "border:0;" in rule and "border:1px" not in rule
+    assert "box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 30%,transparent)," in rule
+    assert "color:color-mix(in srgb,var(--tc) 35%,var(--fg1))" in rule
+    for gone in ("--tcb", "--tfg", "rgba(0,0,0,.16)"):
+        assert gone not in rule, gone
+    assert ".gtile .gcity{font-weight:600;color:color-mix(in srgb,var(--tc) 30%,var(--fg2))}" in src
+    assert "opacity" not in src[src.index(".gstart .gtile .gcity{"):][:120]
+    hover = src[src.index(".gtile:hover:not(.dis),.gtile:focus-visible{"):][:400]
+    assert "filter:brightness" not in hover
+    assert src.count("inset 0 0 0 999px color-mix(in srgb,var(--tc) 8%,transparent)") == 2
+    assert src.count("box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 55%,transparent),") == 2
+    assert "border-color" not in hover
+    html = _grid(["", ""], 0, tmp_path, start=True)
+    styles = re.findall(r'<button class="gtile[^"]*"[^>]*?style="([^"]*)"', html)
+    assert len(styles) == 30
+    for i, (ab, st) in enumerate(zip(ORDER, styles)):
+        assert st == f"--tc:{TEAM_HEX[ab]};--i:{i}", (ab, st)
     assert "gdot" not in src and "inset 4px 0 0 var(--tc)" not in src
+
+
+def _rgb(h: str) -> list:
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def _mix(a: list, b: list, p: float) -> list:
+    """color-mix(in srgb, a p, b): straight interpolation of the encoded channels,
+    which is also how a translucent layer composites over a colour."""
+    return [p * x + (1 - p) * y for x, y in zip(a, b)]
+
+
+def _ratio(a: list, b: list) -> float:
+    def lum(c):
+        f = [(v / 255) / 12.92 if v / 255 <= .04045 else (((v / 255) + .055) / 1.055) ** 2.4 for v in c]
+        return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def test_every_tile_reads_at_aa():
+    """The tint and the ink are both mixes of the team colour, so readability
+    is a property of all 30 colours in both themes, not of one screenshot.
+    Recomputed from the numbers the CSS ships and the theme tokens
+    Trade_Machine.py injects: the nickname and the city clear WCAG AA (4.5:1)
+    for every team, light and dark, along the whole tint (sampled), resting and
+    hovered. Worst case when written: Denver's gold, city 4.53 in dark mode,
+    nickname 5.62. Dimming the city with opacity instead (.82) fell to 3.85."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    rule = _tile_rule(src)
+    stops = [int(p) / 100 for p in re.findall(r"color-mix\(in srgb,var\(--tc\) (\d+)%,var\(--panel\)\)", rule)]
+    assert len(stops) == 2, stops
+    ink_p, ink_tok = re.search(r";\s*color:color-mix\(in srgb,var\(--tc\) (\d+)%,var\(--(fg\d)\)\)", rule).groups()
+    city = src[src.index(".gtile .gcity{"):]
+    city = city[:city.index("}")]
+    city_p, city_tok = re.search(r"color:color-mix\(in srgb,var\(--tc\) (\d+)%,var\(--(fg\d)\)\)", city).groups()
+    hovers = [int(p) / 100 for p in re.findall(
+        r"inset 0 0 0 999px color-mix\(in srgb,var\(--tc\) (\d+)%,transparent\)", src)]
+    assert hovers, "no hover wash found"
+    page = (ROOT / "pages" / "Trade_Machine.py").read_text(encoding="utf-8")
+    seen = []
+    for theme in ("_DARK", "_LIGHT"):
+        block = page.split(f'{theme} = """', 1)[1].split('"""', 1)[0]
+        tok = dict(re.findall(r"--([a-z0-9]+):(#[0-9a-fA-F]{6})", block))
+        panel = _rgb(tok["panel"])
+        for ab, h in TEAM_HEX.items():
+            tc = _rgb(h)
+            nick = _mix(tc, _rgb(tok[ink_tok]), int(ink_p) / 100)
+            cty = _mix(tc, _rgb(tok[city_tok]), int(city_p) / 100)
+            for i in range(11):
+                stop = stops[0] + (stops[1] - stops[0]) * i / 10
+                for hv in [0.0] + hovers:
+                    bg = _mix(tc, _mix(tc, panel, stop), hv)
+                    seen.append((round(_ratio(nick, bg), 2), "nickname", theme, ab, round(stop, 3), hv))
+                    seen.append((round(_ratio(cty, bg), 2), "city", theme, ab, round(stop, 3), hv))
+    assert len(seen) == 2 * 30 * 11 * (1 + len(hovers)) * 2
+    worst = min(seen)
+    assert worst[0] >= 4.5, worst
 
 
 def test_every_tile_carries_its_logo_on_a_disc(tmp_path):

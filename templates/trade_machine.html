@@ -157,27 +157,38 @@ body{background:transparent;color:var(--fg1);
 .gdivlbl{font-size:.6rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
   color:var(--fg5);margin:0 0 .22rem .25rem;white-space:nowrap}
 .gdivlbl .cf{display:none}   /* each grid titles its conferences (.gconfhd) */
-/* the division: five names in a list, as standings print them. COLOUR
-   (2026-12-09, Barrett: "give some color to the teams"): each row is washed in
-   its own team colour (the 7% card wash's recipe, stronger) with a solid bar of
-   it down the left edge, and hovering fills the row with the full colour. The
-   wash mixes into --card, so it follows the light and dark themes. */
+/* the division: five teams in a list, as standings print them. COLOUR, SOFT
+   (2026-12-09, Barrett on the solid tiles: "this feel a little too harsh, any
+   way to soften?"): each tile is a TINT of its team colour, 28% at the logo end
+   fading to 10%, inside a hairline of the colour; the text is the theme's ink
+   leaning 35% toward the team (the city 30% into the softer --fg2), and hover
+   deepens the tint (an inset wash, so it animates) and lifts it. Mixed into
+   --panel, so it follows light and dark. Every team clears AA in both themes,
+   on both ends and on hover; test_every_tile_reads_at_aa recomputes it from
+   these numbers. (A plain 16% wash with a left bar was tried earlier on 12-09
+   and called "amateur and boring"; solid fills were "too harsh".) The hairline
+   is an INSET RING, not a border: a 1px border took 2px from every tile and left
+   "Timberwolves" 0.6px at 369px, where every phone fit was measured border-free. */
 .glist{display:flex;flex-direction:column;gap:5px}
 .gtile{position:relative;overflow:hidden;display:flex;align-items:center;gap:.5rem;width:100%;
   min-width:0;cursor:pointer;padding:.38rem .65rem .38rem .45rem;border:0;border-radius:8px;
-  background-color:var(--tcb,var(--tc));
-  background-image:linear-gradient(135deg,rgba(255,255,255,.13),rgba(0,0,0,.16));
-  font:inherit;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--tfg,#fff);
-  text-align:left;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+  background:linear-gradient(100deg,color-mix(in srgb,var(--tc) 28%,var(--panel)),
+    color-mix(in srgb,var(--tc) 10%,var(--panel)));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 30%,transparent),
+    inset 0 0 0 999px transparent,0 1px 2px rgba(0,0,0,.05);
+  font:inherit;font-size:.8rem;font-weight:800;line-height:1.25;
+  color:color-mix(in srgb,var(--tc) 35%,var(--fg1));
+  text-align:left;transition:transform .15s ease,box-shadow .15s ease}
 .gtile .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gtile .gcity{font-weight:600;opacity:.85}
+.gtile .gcity{font-weight:600;color:color-mix(in srgb,var(--tc) 30%,var(--fg2))}
 /* LOGOS TOO (2026-12-09, Barrett: "is there a way to also throw the logos in
    there?"). A logo laid straight on its own colour can vanish (the Bulls' red on
    red), so each sits on a small white disc, in full colour. Until it paints, or
    if the CDN fails it, the disc shows the abbreviation (::before, hidden once
    the image loads and marks the disc .ok). */
 .glogo{position:relative;flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:#fff;
-  display:grid;place-items:center;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.18)}
+  display:grid;place-items:center;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--tc) 22%,transparent),0 1px 2px rgba(0,0,0,.10)}
 .glogo img{width:78%;height:78%;object-fit:contain}
 .glogo::before{content:attr(data-ab);position:absolute;inset:0;display:grid;place-items:center;
   font-size:.42rem;font-weight:800;letter-spacing:.02em;color:#12161d}
@@ -198,9 +209,10 @@ body{background:transparent;color:var(--fg1);
    375px phone, 260px inside); at 250px and below the seat stacks into ONE
    column (.gconfs, above), so every tile is the seat's full width (132px to
    spare on a 360px phone). */
-/* hover and focus lift the tile, with a shadow in its own colour */
+/* hover and focus deepen the tint and lift the tile, with a shadow in its colour */
 .gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);
-  box-shadow:0 10px 20px -11px var(--tc);filter:brightness(1.06)}
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 55%,transparent),
+    inset 0 0 0 999px color-mix(in srgb,var(--tc) 8%,transparent),0 8px 18px -12px var(--tc)}
 .gtile:focus-visible{outline:2px solid var(--fg1);outline-offset:2px}
 .gtile.dis{opacity:.3;cursor:not-allowed}
 /* a seat's grid titles its conferences in the short form */
@@ -209,9 +221,9 @@ body{background:transparent;color:var(--fg1);
 /* THE START SCREEN (2026-12-09, Barrett: "make the starting page look better, it
    looks amateur and boring"). A clean card instead of the dashed empty seat, a
    real header, and the league as a board: a header per conference, the six
-   divisions side by side, and every team a solid tile in its own colour (the
-   AA-safe --tcb, under a faint light-to-shade sheen) with the city over the
-   nickname and its logo on a white disc (see .glogo). Tiles lift on hover
+   divisions side by side, and every team a tile tinted in its own colour (see
+   .gtile) with the city over the nickname and its logo on a white disc (see
+   .glogo). Tiles lift on hover
    with a shadow in their own colour and fade in one after another on load.
    Under 1100px of card the conferences stack (East board, then West); under
    560px (phones) every tile becomes a compact solid row of the nickname. */
@@ -239,14 +251,14 @@ body{background:transparent;color:var(--fg1);
   font-weight:700;
   animation:gtIn .38s ease-out backwards;animation-delay:calc(var(--i,0)*14ms)}
 .gstart .gtile .gname{position:relative;z-index:1;display:flex;flex-direction:column;line-height:1.15}
-.gstart .gtile .gcity{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
-  opacity:.82}
+.gstart .gtile .gcity{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .gstart .gtile .gname{white-space:normal}
 .gstart .gtile .gnick{font-size:1rem;font-weight:800;letter-spacing:-.005em}
 .gstart .glogo{width:40px;height:40px}
 .gstart .glogo::before{font-size:.6rem}
 .gstart .gtile:hover:not(.dis),.gstart .gtile:focus-visible{transform:translateY(-2px);
-  box-shadow:0 12px 24px -12px var(--tc)}
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tc) 55%,transparent),
+    inset 0 0 0 999px color-mix(in srgb,var(--tc) 8%,transparent),0 12px 24px -14px var(--tc)}
 /* search hides a conference with no match; .gstart .gconf's display above would
    otherwise outrank the generic [hidden] rule and leave its empty board showing */
 .gstart .gconf[hidden]{display:none}
@@ -1216,7 +1228,7 @@ function gridSeat(i, rm, start){
       ?`<img src="${esc(DATA.logos[x])}" alt="" loading="lazy"
           onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:""}</span>`;
     return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
-      style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)};--i:${k++}"
+      style="--tc:${c};--i:${k++}"
       title="${esc(tip)}" aria-label="${esc(T.name)}">${logo}<span class="gname">${
         city?`<span class="gcity">${esc(city)}</span>`:""}<span class="gnick">${esc(nick)}</span></span></button>`;
   };
