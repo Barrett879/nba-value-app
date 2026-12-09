@@ -301,3 +301,19 @@ def test_the_starting_list_is_laid_out_as_standings():
     assert re.search(r"@container \(max-width:640px\)\{\s*\.gstart \.gconfs\{grid-template-columns:"
                      r"minmax\(0,1fr\) minmax\(0,1fr\)", src)
     assert "@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}" in src
+
+
+def test_each_team_row_carries_its_colour():
+    """Barrett, 2026-12-09: "give some color to the teams". A row is washed in
+    its own team colour (mixed into --card, so both themes follow) with a solid
+    bar of it down the left edge; hover fills it, as before. The tile carries
+    the colour as --tc, which gridSeat sets per team."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    rule = src[src.index(".gtile{display:flex;align-items:center;width:100%"):]
+    rule = rule[:rule.index("}")]
+    assert "background:color-mix(in srgb,var(--tc) 16%,var(--card))" in rule
+    assert "box-shadow:inset 4px 0 0 var(--tc)" in rule
+    # a plain --card background first, for a browser without color-mix
+    assert rule.index("background:var(--card)") < rule.index("color-mix")
+    assert ".gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));" in src
+    assert "gdot" not in src

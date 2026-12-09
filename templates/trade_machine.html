@@ -128,7 +128,7 @@ body{background:transparent;color:var(--fg1);
    tile beside the cards (the 07-30 rule: nothing else lives in this grid).
    NAMES, NOT LOGOS (2026-12-09, Barrett: "can you try using the names of teams
    instead of logos?"): each division is a standings-style list of five team
-   names, each with its team colour as a dot.
+   names, each row washed in its team colour (see .gtile).
    ONE LIST TO START (2026-12-09, Barrett: "make the starting page just 1 list of
    all 30, then transition to the other one once one is selected"): with no team
    picked the seats are not drawn; one full-width list (.gstart) fills the first
@@ -163,24 +163,28 @@ body{background:transparent;color:var(--fg1);
 .gdivlbl{font-size:.6rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
   color:var(--fg5);margin:0 0 .22rem .25rem;white-space:nowrap}
 .gdivlbl .cf{color:var(--fg4);opacity:.55;margin-left:.3rem;letter-spacing:.04em}
-/* the division: five names in a list, as standings print them */
-.glist{display:flex;flex-direction:column;gap:1px;padding:3px;background:var(--card);
+/* the division: five names in a list, as standings print them. COLOUR
+   (2026-12-09, Barrett: "give some color to the teams"): each row is washed in
+   its own team colour (the 7% card wash's recipe, stronger) with a solid bar of
+   it down the left edge, and hovering fills the row with the full colour. The
+   wash mixes into --card, so it follows the light and dark themes. */
+.glist{display:flex;flex-direction:column;gap:3px;padding:3px;background:var(--card);
   border:1px solid var(--line);border-radius:10px}
-.gtile{display:flex;align-items:center;gap:.5rem;width:100%;min-width:0;cursor:pointer;
-  padding:.32rem .55rem;background:none;border:1px solid transparent;border-radius:7px;
+.gtile{display:flex;align-items:center;width:100%;min-width:0;cursor:pointer;
+  padding:.34rem .55rem .34rem .85rem;border:1px solid transparent;border-radius:7px;
+  background:var(--card);background:color-mix(in srgb,var(--tc) 16%,var(--card));
+  box-shadow:inset 4px 0 0 var(--tc);
   font:inherit;font-size:.8rem;font-weight:700;line-height:1.25;color:var(--fg1);
   text-align:left;transition:background .12s,border-color .12s,color .12s}
-.gtile .gdot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--tc)}
 .gtile .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* below 420px of seat (phones, three and four seats) the city drops and the row
    tightens: measured at a 375px phone, a 122px column holds "Timberwolves", the
    longest nickname, with ~10px to spare (it overflowed by 12px at the wide size) */
 @container (max-width:420px){.gtile .gcity{display:none}
-  .gtile{font-size:.72rem;gap:.3rem;padding:.3rem .3rem}.gtile .gdot{width:7px;height:7px}}
+  .gtile{font-size:.72rem;padding:.3rem .3rem .3rem .6rem}}
 /* hover and focus fill the row with the team colour, as the logo tile did */
 .gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));
   border-color:var(--tc);color:var(--tfg,#fff);outline:none}
-.gtile:hover:not(.dis) .gdot,.gtile:focus-visible .gdot{background:var(--tfg,#fff)}
 .gtile.dis{opacity:.32;cursor:not-allowed}
 /* Stacked on a phone, the grid would sit below the first team's whole roster
    once that team is picked, so it moves to the top of the column. */
@@ -1125,7 +1129,7 @@ function gridSeat(i, rm, start){
     const city=T.name.endsWith(nick)?T.name.slice(0,T.name.length-nick.length):"";
     return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
       style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)}"
-      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gdot"></span><span class="gname">${
+      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gname">${
         city?`<span class="gcity">${esc(city)}</span>`:""}${esc(nick)}</span></button>`;
   };
   // The heading moves on with the trade: on a phone the grid sits above the
