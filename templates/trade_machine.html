@@ -125,7 +125,10 @@ body{background:transparent;color:var(--fg1);
    kept a compact "Select a team" invitation; on 2026-12-07 he asked for it "on
    both options to begin with", so the page now opens on two grids side by side
    and the compact invitation is gone. It stays a dashed open seat, not a new
-   tile beside the cards (the 07-30 rule: nothing else lives in this grid). */
+   tile beside the cards (the 07-30 rule: nothing else lives in this grid).
+   NAMES, NOT LOGOS (2026-12-09, Barrett: "can you try using the names of teams
+   instead of logos?"): each division is a standings-style list of five team
+   names, each with its team colour as a dot. */
 .panel.unset.gridseat{align-items:stretch;justify-content:flex-start;text-align:left;
   gap:.6rem;padding:.8rem .9rem .95rem;container-type:inline-size}
 .gridhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -134,34 +137,35 @@ body{background:transparent;color:var(--fg1);
 .gridttl{font-size:.92rem;font-weight:800;color:var(--fg1);margin-right:auto}
 .gfilter{flex:0 1 12rem;min-width:7.5rem;background:var(--card);color:var(--fg1);
   border:1px solid var(--line);border-radius:8px;padding:.34rem .5rem;font-size:.8rem}
-/* two conferences side by side while the seat is wide enough for five legible
-   tiles in each, stacked below that (three and four seats, phones) */
+/* two conferences side by side down to phone width: below 420px of seat the
+   city drops (.gcity) so "Timberwolves" still fits a column, and only a seat
+   too narrow for even that stacks them */
 .gconfs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem .9rem}
-@container (max-width:520px){.gconfs{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:250px){.gconfs{grid-template-columns:minmax(0,1fr)}}
 .gconf{min-width:0;display:flex;flex-direction:column;gap:.45rem}
 .gconf[hidden],.gdiv[hidden],.gtile[hidden]{display:none}
 .gdivlbl{font-size:.6rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
   color:var(--fg5);margin:0 0 .22rem .25rem;white-space:nowrap}
 .gdivlbl .cf{color:var(--fg4);opacity:.55;margin-left:.3rem;letter-spacing:.04em}
-/* the division pill: a weak wash of its own five team colours (divGradient) so
-   the grid reads as six neighbourhoods, as on /Rosters */
-.gpill{background:var(--dg,transparent);border:1px solid var(--line);border-radius:999px;
-  padding:.28rem .6rem;display:flex;justify-content:center;align-items:center;gap:4px}
-.gtile{position:relative;flex:1 1 0;min-width:0;max-width:52px;aspect-ratio:1;
-  display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
-  background:none;border:1px solid transparent;border-radius:12px;
-  transition:background .12s,border-color .12s,transform .12s}
-@container (max-width:380px){.gtile{max-width:44px}}
-.gtile img{position:relative;width:78%;height:78%;object-fit:contain;transition:transform .12s}
-/* the abbreviation sits under the logo until the image paints, so a slow or
-   failed CDN request still leaves a readable picker (the /Rosters pattern) */
-.gtile .gabbr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:.64rem;font-weight:800;letter-spacing:.02em;color:var(--fg3)}
+/* the division: five names in a list, as standings print them */
+.glist{display:flex;flex-direction:column;gap:1px;padding:3px;background:var(--card);
+  border:1px solid var(--line);border-radius:10px}
+.gtile{display:flex;align-items:center;gap:.5rem;width:100%;min-width:0;cursor:pointer;
+  padding:.32rem .55rem;background:none;border:1px solid transparent;border-radius:7px;
+  font:inherit;font-size:.8rem;font-weight:700;line-height:1.25;color:var(--fg1);
+  text-align:left;transition:background .12s,border-color .12s,color .12s}
+.gtile .gdot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--tc)}
+.gtile .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* below 420px of seat (phones, three and four seats) the city drops and the row
+   tightens: measured at a 375px phone, a 122px column holds "Timberwolves", the
+   longest nickname, with ~10px to spare (it overflowed by 12px at the wide size) */
+@container (max-width:420px){.gtile .gcity{display:none}
+  .gtile{font-size:.72rem;gap:.3rem;padding:.3rem .3rem}.gtile .gdot{width:7px;height:7px}}
+/* hover and focus fill the row with the team colour, as the logo tile did */
 .gtile:hover:not(.dis),.gtile:focus-visible{background:var(--tcb,var(--tc));
-  border-color:var(--tc);transform:translateY(-1px);outline:none}
-.gtile:hover:not(.dis) img{transform:scale(1.06)}
-.gtile:hover:not(.dis) .gabbr{color:var(--tfg,#fff)}
-.gtile.dis{opacity:.28;cursor:not-allowed}
+  border-color:var(--tc);color:var(--tfg,#fff);outline:none}
+.gtile:hover:not(.dis) .gdot,.gtile:focus-visible .gdot{background:var(--tfg,#fff)}
+.gtile.dis{opacity:.32;cursor:not-allowed}
 /* Stacked on a phone, the grid would sit below the first team's whole roster
    once that team is picked, so it moves to the top of the column. */
 @media(max-width:900px){.panel.unset.gridseat{order:-1}}
@@ -1084,30 +1088,13 @@ function capbar(T,after,active){
     warn:warn?`<div class="apronwarn">${warn}</div>`:""};
 }
 
-// hex -> rgba at a given alpha, and a division's five team colours laid left to
-// right as a weak gradient: the wash behind each division pill. Copied verbatim
-// from templates/rosters.html (hexA, divGradient); the two pages are separate
-// iframes and share no script.
-function hexA(hex, a){
-  const h = (hex || "").replace("#", "");
-  if (h.length !== 6) return "rgba(0,0,0,0)";
-  const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
-  return `rgba(${r},${g},${b},${a})`;
-}
-function divGradient(abbrs){
-  const cols = abbrs.map(ab => DATA.colors[ab]).filter(Boolean);
-  if (cols.length < 2) return "transparent";
-  const stops = cols.map((c, i) =>
-    `${hexA(c, .20)} ${Math.round(i / (cols.length - 1) * 100)}%`).join(", ");
-  return `linear-gradient(100deg, ${stops})`;
-}
-
-// An open seat: every team as a logo tile, by conference and division
+// An open seat: every team by name, by conference and division
 // (DATA.divs, utils.NBA_DIVISIONS), with a search box. A tile carries the same
 // data-slot / data-team as a menu row, so the one pick handler in wire() fills
 // the seat either way. A team already in the trade is dimmed and disabled, as
 // in the menu. Deliberately no data-tab anywhere in here: wire() binds every
 // [data-tab] as a card tab.
+const GRID_NICK={POR:"Trail Blazers"};
 function gridSeat(i, rm){
   const tile=x=>{
     const T=DATA.teams[x]; if(!T) return "";
@@ -1115,12 +1102,15 @@ function gridSeat(i, rm){
     const tip=`${T.name}: ${fmtM(committedOf(T))} committed`
       +(T.hard_cap!=null&&T.hard_cap_label?`, hard-capped at the ${T.hard_cap_label}`:"")
       +(taken?". Already in this trade.":"");
-    const logo=DATA.logos&&DATA.logos[x]
-      ?`<img src="${esc(DATA.logos[x])}" alt="" loading="lazy"
-          onload="this.previousElementSibling.style.visibility='hidden'" onerror="this.remove()">`:"";
+    // The city and the nickname are separate spans so a narrow seat can drop
+    // the city ("Timberwolves"); the nickname is the last word of the name
+    // except for Portland's.
+    const nick=GRID_NICK[x]||T.name.split(" ").pop();
+    const city=T.name.endsWith(nick)?T.name.slice(0,T.name.length-nick.length):"";
     return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
       style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)}"
-      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gabbr">${x}</span>${logo}</button>`;
+      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gdot"></span><span class="gname">${
+        city?`<span class="gcity">${esc(city)}</span>`:""}${esc(nick)}</span></button>`;
   };
   // The heading moves on with the trade: on a phone the grid sits above the
   // first team's card once it is picked, and an unchanged "Select a team"
@@ -1138,7 +1128,7 @@ function gridSeat(i, rm){
     h+=`<div class="gconf" data-conf="${esc(conf)}">`;
     for(const [div,abbrs] of Object.entries(divs)){
       h+=`<div class="gdiv"><div class="gdivlbl">${esc(div)}<span class="cf">${esc(conf)}</span></div>
-        <div class="gpill" style="--dg:${divGradient(abbrs)}">${abbrs.map(tile).join("")}</div></div>`;
+        <div class="glist">${abbrs.map(tile).join("")}</div></div>`;
     }
     h+=`</div>`;
   }

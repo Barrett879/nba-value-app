@@ -2,10 +2,11 @@
 
 Barrett, 2026-12-06, on the empty Trade Machine: "any way to make this page
 more interesting?", then "do the bug fixes and the grid". An open seat draws
-every team as a logo, grouped by conference and division as /Rosters' picker
-does, and one click fills the seat. At first only the FIRST open seat did and
-the rest kept a compact invitation; on 2026-12-07 he asked for the grid "on
-both options to begin with", so the page opens on two grids side by side.
+every team, grouped by conference and division as /Rosters' picker does, and
+one click fills the seat. At first only the FIRST open seat did and the rest
+kept a compact invitation; on 2026-12-07 he asked for the grid "on both options
+to begin with", so the page opens on two grids side by side. On 2026-12-09 the
+logos became names ("can you try using the names of teams instead of logos?").
 
 THE JS IS RUN, NOT RE-IMPLEMENTED: gridSeat() and the helpers it calls are
 lifted verbatim out of the template and executed in JavaScriptCore through
@@ -75,9 +76,8 @@ def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
         _lift(src, "function onColorBg(hex){", "\n}"),
         _lift(src, "function committedOf(T){", "}"),
         _lift(src, "const fmtM=", ";"),
-        _lift(src, "function hexA(hex, a){", "\n}"),
-        _lift(src, "function divGradient(abbrs){", "\n}"),
         _lift(src, "const picked=()=>", ";"),
+        _lift(src, "const GRID_NICK=", ";"),
         _lift(src, "function gridSeat(i, rm){", "\n}"),
     ]
     js = ("const DATA = " + json.dumps(_data()) + ";\n"
@@ -98,27 +98,43 @@ def _grid(state_teams: list, slot: int, tmp_path, rm: str = "") -> str:
 class _Tiles(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.tiles, self.labels, self.inputs = [], [], []
-        self._lbl = None
+        self.tiles, self.labels, self.inputs, self.imgs = [], [], [], 0
+        self.texts, self.cities = [], []
+        self._lbl = self._txt = self._city = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         cls = (a.get("class") or "").split()
         if tag == "button" and "gtile" in cls:
             self.tiles.append(a)
+            self._txt = []
+        elif tag == "span" and "gcity" in cls:
+            self._city = []
         elif tag == "div" and "gdivlbl" in cls:
             self._lbl = []
         elif tag == "input":
             self.inputs.append(a)
+        elif tag == "img":
+            self.imgs += 1
 
     def handle_data(self, data):
         if self._lbl is not None:
             self._lbl.append(data)
+        if self._txt is not None:
+            self._txt.append(data)
+        if self._city is not None:
+            self._city.append(data)
 
     def handle_endtag(self, tag):
         if tag == "div" and self._lbl is not None:
             self.labels.append("".join(self._lbl).strip())
             self._lbl = None
+        elif tag == "span" and self._city is not None:
+            self.cities.append("".join(self._city))
+            self._city = None
+        elif tag == "button" and self._txt is not None:
+            self.texts.append("".join(self._txt).strip())
+            self._txt = None
 
 
 def _parse(html: str) -> _Tiles:
@@ -218,3 +234,28 @@ def test_the_page_draws_the_grid_in_every_open_seat():
     assert re.search(r'root\.querySelectorAll\("\.topt,\.gtile"\)\.forEach', src)
     # Enter's pick re-renders the page; the keyboard moves to the next grid
     assert 'const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();' in src
+
+
+def test_every_team_is_shown_by_its_name(tmp_path):
+    """Barrett, 2026-12-09: "can you try using the names of teams instead of
+    logos?" Each tile reads the team's full name, with no logo image, and the
+    city sits in its own span so a narrow seat can drop it and keep the
+    nickname (.gcity, hidden by a container query)."""
+    p = _parse(_grid(["", ""], 0, tmp_path))
+    assert p.imgs == 0
+    assert p.texts == [NAMES[ab] for ab in ORDER]
+    by = dict(zip(ORDER, zip(p.texts, p.cities)))
+    assert by["POR"] == ("Portland Trail Blazers", "Portland ")      # two-word nickname
+    assert by["MIN"] == ("Minnesota Timberwolves", "Minnesota ")
+    assert by["LAC"] == ("LA Clippers", "LA ")
+    assert by["PHI"] == ("Philadelphia 76ers", "Philadelphia ")
+    assert len(p.cities) == 30
+
+
+def test_a_narrow_seat_keeps_the_nickname_and_two_columns():
+    """The rules that make names fit: the city drops below 420px of seat, and
+    only a seat narrower than 250px stacks the two conferences."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert "@container (max-width:420px){.gtile .gcity{display:none}" in src
+    assert re.search(r"@container \(max-width:250px\)\{\.gconfs\{grid-template-columns:minmax\(0,1fr\)\}\}", src)
+    assert "@container (max-width:520px){.gconfs" not in src
