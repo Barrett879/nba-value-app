@@ -241,11 +241,12 @@ def test_the_page_draws_the_grid_in_every_open_seat():
 
 def test_every_team_is_shown_by_its_name(tmp_path):
     """Barrett, 2026-12-09: "can you try using the names of teams instead of
-    logos?" Each tile reads the team's full name, with no logo image, and the
-    city sits in its own span so a narrow seat can drop it and keep the
-    nickname (.gcity, hidden by a container query)."""
+    logos?", and later "is there a way to also throw the logos in there?".
+    Each tile reads the team's full name beside its logo, and the city sits in
+    its own span so a narrow seat can drop it and keep the nickname (.gcity,
+    hidden by a container query)."""
     p = _parse(_grid(["", ""], 0, tmp_path))
-    assert p.imgs == 0
+    assert p.imgs == 30
     assert p.texts == [NAMES[ab] for ab in ORDER]
     by = dict(zip(ORDER, zip(p.texts, p.cities)))
     assert by["POR"] == ("Portland Trail Blazers", "Portland ")      # two-word nickname
@@ -259,7 +260,7 @@ def test_a_narrow_seat_keeps_the_nickname_and_two_columns():
     """The rules that make names fit: the city drops below 420px of seat, and
     only a seat narrower than 250px stacks the two conferences."""
     src = TEMPLATE.read_text(encoding="utf-8")
-    assert "@container (max-width:420px){.gtile .gcity{display:none}" in src
+    assert "@container (max-width:520px){.gtile .gcity{display:none}}" in src
     assert re.search(r"@container \(max-width:250px\)\{\.gconfs\{grid-template-columns:minmax\(0,1fr\)\}\}", src)
     assert "@container (max-width:520px){.gconfs" not in src
 
@@ -323,13 +324,13 @@ def test_the_start_screen_is_a_board_of_team_tiles():
     phone = src[src.index("@container (max-width:560px){"):]
     phone = phone[:phone.index("}}") + 2]
     for rule in (".gstart .gconf{display:flex;flex-direction:column;", ".gstart .gtile .gcity{display:none}",
-                 ".gstart .gtile::after{display:none}"):
+                 ".gstart .glogo{width:18px;height:18px}"):
         assert rule in phone, rule
     tile = src[src.index(".gstart .gtile{min-height:56px;"):]
     tile = tile[:tile.index("}")]
     assert "animation:gtIn .38s ease-out backwards" in tile      # backwards: hover can still lift it
     assert ".panel.unset.gridseat{" in src and "border:1px solid var(--line);background:var(--panel);" in src
-    assert ".gstart .gtile::after{content:attr(data-team);" in src
+    assert ".gstart .glogo{width:40px;height:40px}" in src
     assert "@media (prefers-reduced-motion:reduce){.gstart .gtile{animation:none;transition:none}}" in src
     assert ".gstart .gconf[hidden]{display:none}" in src
     assert "@media (prefers-reduced-motion:reduce){.startpick.enter,.boards.enter{animation:none}}" in src
@@ -350,3 +351,33 @@ def test_each_team_row_carries_its_colour():
     assert ".gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);" in src
     assert "box-shadow:0 10px 20px -11px var(--tc)" in src
     assert "gdot" not in src and "inset 4px 0 0 var(--tc)" not in src
+
+
+def test_every_tile_carries_its_logo_on_a_disc(tmp_path):
+    """The logo sits on a white disc (a logo on its own colour can vanish). It
+    is decorative (the button has the team's name as its label), marks its disc
+    .ok when it paints, and removes itself if the CDN fails, leaving the
+    disc's abbreviation (::before) as the fallback."""
+    html = _grid(["", ""], 0, tmp_path, start=True)
+    discs = re.findall(r'<span class="glogo" data-ab="([A-Z]{3})" aria-hidden="true"><img src="([^"]+)" alt=""', html)
+    assert [ab for ab, _ in discs] == ORDER
+    assert all(src == _data()["logos"][ab] for ab, src in discs)
+    assert html.count("onload=\"this.parentNode.classList.add('ok')\"") == 30
+    assert html.count('onerror="this.remove()"') == 30
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert ".glogo::before{content:attr(data-ab);" in src and ".glogo.ok::before{display:none}" in src
+    assert "background:#fff" in src[src.index(".glogo{"):src.index(".glogo{") + 200]
+
+
+def test_a_too_narrow_card_drops_the_logo_before_the_name():
+    """Measured against the card's INNER width, which is what a container query
+    reads: on a 375px phone the 18px disc fits beside "Timberwolves", the
+    longest nickname (seat 260px inside, 10px spare; start card 247px, ~6px);
+    on a 360px phone it would cut, so the disc steps aside at 250px (seats) and
+    240px (start card). The seat rule is scoped off the start card, which would
+    otherwise lose its logos at 247px."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert ("@container (max-width:250px){.gridseat:not(.gstart) .glogo{display:none}\n"
+            "  .gridseat:not(.gstart) .gtile{gap:0}}") in src
+    assert "@container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}" in src
+    assert "@container (max-width:280px)" not in src

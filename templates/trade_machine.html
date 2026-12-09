@@ -163,19 +163,42 @@ body{background:transparent;color:var(--fg1);
    it down the left edge, and hovering fills the row with the full colour. The
    wash mixes into --card, so it follows the light and dark themes. */
 .glist{display:flex;flex-direction:column;gap:5px}
-.gtile{position:relative;overflow:hidden;display:flex;align-items:center;width:100%;min-width:0;
-  cursor:pointer;padding:.42rem .7rem;border:0;border-radius:8px;
+.gtile{position:relative;overflow:hidden;display:flex;align-items:center;gap:.5rem;width:100%;
+  min-width:0;cursor:pointer;padding:.38rem .65rem .38rem .45rem;border:0;border-radius:8px;
   background-color:var(--tcb,var(--tc));
   background-image:linear-gradient(135deg,rgba(255,255,255,.13),rgba(0,0,0,.16));
   font:inherit;font-size:.8rem;font-weight:800;line-height:1.25;color:var(--tfg,#fff);
   text-align:left;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
 .gtile .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gtile .gcity{font-weight:600;opacity:.85}
+/* LOGOS TOO (2026-12-09, Barrett: "is there a way to also throw the logos in
+   there?"). A logo laid straight on its own colour can vanish (the Bulls' red on
+   red), so each sits on a small white disc, in full colour. Until it paints, or
+   if the CDN fails it, the disc shows the abbreviation (::before, hidden once
+   the image loads and marks the disc .ok). */
+.glogo{position:relative;flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:#fff;
+  display:grid;place-items:center;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.18)}
+.glogo img{width:78%;height:78%;object-fit:contain}
+.glogo::before{content:attr(data-ab);position:absolute;inset:0;display:grid;place-items:center;
+  font-size:.42rem;font-weight:800;letter-spacing:.02em;color:#12161d}
+.glogo.ok::before{display:none}
 /* below 420px of seat (phones, three and four seats) the city drops and the row
    tightens: measured at a 375px phone, a 122px column holds "Timberwolves", the
    longest nickname, with ~10px to spare (it overflowed by 12px at the wide size) */
-@container (max-width:420px){.gtile .gcity{display:none}
-  .gtile{font-size:.74rem;padding:.38rem .5rem}}
+/* the city drops below 520px of seat (the disc takes ~30px, and "Minnesota
+   Timberwolves" stopped fitting a column at ~500px), and below 420px the row
+   and its disc tighten for phones */
+@container (max-width:520px){.gtile .gcity{display:none}}
+@container (max-width:420px){
+  .gtile{font-size:.7rem;padding:.3rem .3rem .3rem .28rem;gap:.28rem}
+  .glogo{width:18px;height:18px}.glogo::before{font-size:.36rem}}
+/* Container queries measure the card's INNER width (after its padding). On a
+   375px phone a seat is 260px inside and an 18px disc leaves "Timberwolves",
+   the longest nickname, 10px; a 360px phone (245px) would leave ~2px, so at
+   250px and below the disc steps aside. Scoped to seats: the start card has
+   its own, lower line below. */
+@container (max-width:250px){.gridseat:not(.gstart) .glogo{display:none}
+  .gridseat:not(.gstart) .gtile{gap:0}}
 /* hover and focus lift the tile, with a shadow in its own colour */
 .gtile:hover:not(.dis),.gtile:focus-visible{transform:translateY(-1px);
   box-shadow:0 10px 20px -11px var(--tc);filter:brightness(1.06)}
@@ -189,7 +212,7 @@ body{background:transparent;color:var(--fg1);
    real header, and the league as a board: a header per conference, the six
    divisions side by side, and every team a solid tile in its own colour (the
    AA-safe --tcb, under a faint light-to-shade sheen) with the city over the
-   nickname and its abbreviation as an oversized watermark. Tiles lift on hover
+   nickname and its logo on a white disc (see .glogo). Tiles lift on hover
    with a shadow in their own colour and fade in one after another on load.
    Under 1100px of card the conferences stack (East board, then West); under
    560px (phones) every tile becomes a compact solid row of the nickname. */
@@ -213,16 +236,16 @@ body{background:transparent;color:var(--fg1);
 .gconfhd .gcfs{display:none}
 .gstart .gdivlbl{font-size:.62rem;letter-spacing:.14em;color:var(--fg4);margin:0 0 .4rem .1rem}
 .gstart .glist{gap:6px}
-.gstart .gtile{min-height:56px;padding:.55rem .8rem;border-radius:10px;font-weight:700;
+.gstart .gtile{min-height:56px;padding:.5rem .8rem .5rem .55rem;gap:.7rem;border-radius:10px;
+  font-weight:700;
   animation:gtIn .38s ease-out backwards;animation-delay:calc(var(--i,0)*14ms)}
 .gstart .gtile .gname{position:relative;z-index:1;display:flex;flex-direction:column;line-height:1.15}
 .gstart .gtile .gcity{font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
   opacity:.82}
 .gstart .gtile .gname{white-space:normal}
 .gstart .gtile .gnick{font-size:1rem;font-weight:800;letter-spacing:-.005em}
-.gstart .gtile::after{content:attr(data-team);position:absolute;right:-.2rem;bottom:-.6rem;
-  font-size:2.6rem;font-weight:900;letter-spacing:-.05em;line-height:1;opacity:.15;
-  pointer-events:none}
+.gstart .glogo{width:40px;height:40px}
+.gstart .glogo::before{font-size:.6rem}
 .gstart .gtile:hover:not(.dis),.gstart .gtile:focus-visible{transform:translateY(-2px);
   box-shadow:0 12px 24px -12px var(--tc)}
 /* search hides a conference with no match; .gstart .gconf's display above would
@@ -235,9 +258,12 @@ body{background:transparent;color:var(--fg1);
   .gstart .gconfs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.8rem .7rem}
   .gstart .gconf{display:flex;flex-direction:column;gap:.55rem}
   .gconfhd{letter-spacing:.12em}.gconfhd .gcfl{display:none}.gconfhd .gcfs{display:inline}
-  .gstart .gtile{min-height:0;padding:.42rem .55rem}
-  .gstart .gtile .gcity{display:none}.gstart .gtile .gnick{font-size:.78rem}
-  .gstart .gtile::after{display:none}}
+  .gstart .gtile{min-height:0;padding:.3rem .3rem .3rem .28rem;gap:.28rem}
+  .gstart .glogo{width:18px;height:18px}.gstart .glogo::before{font-size:.36rem}
+  .gstart .gtile .gcity{display:none}.gstart .gtile .gnick{font-size:.7rem}}
+/* the start card is 247px inside on a 375px phone (~6px to spare with the
+   disc) and 232px on a 360px one (it would cut), so 240px is its line */
+@container (max-width:240px){.gstart .glogo{display:none}.gstart .gtile{gap:0}}
 /* Stacked on a phone, the grid would sit below the first team's whole roster
    once that team is picked, so it moves to the top of the column. */
 @media(max-width:900px){.panel.unset.gridseat{order:-1}}
@@ -1180,9 +1206,12 @@ function gridSeat(i, rm, start){
     // except for Portland's.
     const nick=GRID_NICK[x]||T.name.split(" ").pop();
     const city=T.name.endsWith(nick)?T.name.slice(0,T.name.length-nick.length):"";
+    const logo=`<span class="glogo" data-ab="${x}" aria-hidden="true">${DATA.logos&&DATA.logos[x]
+      ?`<img src="${esc(DATA.logos[x])}" alt="" loading="lazy"
+          onload="this.parentNode.classList.add('ok')" onerror="this.remove()">`:""}</span>`;
     return `<button class="gtile${taken?" dis":""}" data-slot="${i}" data-team="${x}"${taken?" disabled":""}
       style="--tc:${c};--tcb:${onColorBg(c)||c};--tfg:${onColor(c)};--i:${k++}"
-      title="${esc(tip)}" aria-label="${esc(T.name)}"><span class="gname">${
+      title="${esc(tip)}" aria-label="${esc(T.name)}">${logo}<span class="gname">${
         city?`<span class="gcity">${esc(city)}</span>`:""}<span class="gnick">${esc(nick)}</span></span></button>`;
   };
   // The heading moves on with the trade: on a phone the grid sits above the
