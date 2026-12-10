@@ -1270,6 +1270,12 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     tint = re.search(r"\.tsteam\{[^}]*color-mix\(in srgb,var\(--tc,var\(--teal\)\) (\d+)%,var\(--panel\)\)",
                      src)
     assert tint, "the team card lost its tint"
+    # the WHOLE card is tinted (Barrett, 2026-12-10: "maybe tint the whole box
+    # with the teams primary"), so everything on it is measured on the tint
+    card_rule = src[src.index(".tsteam{"):src.index("}", src.index(".tsteam{"))]
+    assert "linear-gradient" not in card_rule, "a fading band, not the whole card"
+    dt_ink = re.search(r"\.tsnums dt\{color:var\(--(\w+)\)", src)
+    assert dt_ink, "the figure labels lost their ink"
     # Copy trade link and the pick badges the summary shows (white on teal was
     # 1.9:1 dark, 2.8:1 light; white on grey and blue 3.2:1 dark)
     share = re.search(r"\.sharerow button\{background:var\(--teal\);color:(#[0-9a-fA-F]{6})", src)
@@ -1307,7 +1313,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "verdict soft": (ink(".tsverdict.soft .tsvt"), tinted["soft"]),
             "soft icon": (_rgb(wicon.group(1)), tok["amberc"]),
             "button": (_rgb(btn.group(1)), tok["teal"]),
-            "figures label": (tok["fg4"], panel),
+            "figures label": (tok[dt_ink.group(1)], panel),
             "item line": (tok["fg2"], tok["card"]),
             "citation": (tok["fg4"], panel),
             "copy link": (_rgb(share.group(1)), tok["teal"]),
@@ -1323,8 +1329,12 @@ def test_every_colour_the_summary_adds_reads_at_aa():
                 pairs[f"item name on {ab} {end}"] = (tok["fg1"], bg)
                 pairs[f"item line on {ab} {end}"] = (tok["fg2"], bg)
         for ab, h in TEAM_HEX.items():
-            top = _mix(_rgb(h), panel, int(tint.group(1)) / 100)   # the tint at its strongest
+            top = _mix(_rgb(h), panel, int(tint.group(1)) / 100)   # the card's tint
             pairs[f"label on {ab}"] = (tok["fg3"], top)
+            pairs[f"figure label on {ab}"] = (tok[dt_ink.group(1)], top)
+            pairs[f"figure on {ab}"] = (tok["fg1"], top)
+            pairs[f"value up on {ab}"] = (ink(".tsum .gd"), top)
+            pairs[f"value down on {ab}"] = (ink(".tsum .bd"), top)
             pairs[f"issue chip on {ab}"] = (
                 _mix(tok[bad_chip.group(1)], tok[bad_chip.group(3)], int(bad_chip.group(2)) / 100), top)
         for what, (fg, bg) in pairs.items():

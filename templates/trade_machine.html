@@ -562,10 +562,16 @@ body{background:transparent;color:var(--fg1);
    the band, and Barrett preferred this order anyway (2026-12-10: "i like it
    better the other way round, still not sure about what to do with the empty
    space though"); the band now carries the team's faint logo (.tsfill). */
+/* The whole card in a soft tint of the team's primary (Barrett, 2026-12-10:
+   "maybe tint the whole box with the teams primary"), the strength of the
+   start screen's team tiles (10%); it was a 7% band fading out by 120px. Every
+   ink that sits on it is checked at AA for all 30 teams in both themes
+   (test_every_colour_the_summary_adds_reads_at_aa): that is why the figure
+   labels are --fg3, not --fg4 (4.05:1 on the Lakers' tint), and the green is
+   65% --good, not 70% (4.36:1). */
 .tsteam{min-width:0;border:1px solid var(--line);border-top:3px solid var(--tc,var(--teal));
   border-radius:14px;padding:.8rem .85rem .85rem;display:flex;flex-direction:column;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--teal)) 7%,var(--panel)) 0,
-    var(--panel) 120px)}
+  background:color-mix(in srgb,var(--tc,var(--teal)) 10%,var(--panel))}
 .tstop{min-width:0}
 /* teamFillHTML: the band under a shorter card's Sends, with its team's logo */
 .tsfill{flex:1 1 auto;position:relative;container-type:size;min-height:0}
@@ -605,9 +611,9 @@ body{background:transparent;color:var(--fg1);
 .tssend b{font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;margin-right:.4rem}
 .tsnums{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:.7rem 0 0;padding-top:.6rem;
   border-top:1px solid var(--line);font-size:.78rem;font-variant-numeric:tabular-nums}
-.tsnums dt{color:var(--fg4);white-space:nowrap}
+.tsnums dt{color:var(--fg3);white-space:nowrap}
 .tsnums dd{margin:0;text-align:right;color:var(--fg1);min-width:0}
-.tsum .gd{color:color-mix(in srgb,var(--good) 70%,var(--fg1))}
+.tsum .gd{color:color-mix(in srgb,var(--good) 65%,var(--fg1))}
 .tsum .bd{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsum .winline{margin-top:.8rem;font-size:.84rem;color:var(--fg2)}
 /* the way back, again at the bottom: on a phone a three-team summary runs
