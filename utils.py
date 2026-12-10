@@ -5743,7 +5743,7 @@ def fetch_bref_player_stats(season: str, playoffs: bool = False) -> pd.DataFrame
         if len(rows) > 1 and team_col:
             # Combined-team rows historically labeled TOT, but newer BBRef uses
             # 2TM / 3TM / 4TM tags depending on stints.
-            mask = rows[team_col].astype(str).str.match(r"^(TOT|\dTM)$", na=False)
+            mask = rows[team_col].astype(str).str.match(COMBINED_TEAM_RE, na=False)
             combined = rows[mask]
             keep.append(combined.iloc[0] if not combined.empty else rows.iloc[0])
         else:
@@ -9200,6 +9200,24 @@ _BBREF_TEAMS = [
 # showed 5 games played on a night it had played 3.
 BBREF_TO_NBA = {"PHO": "PHX", "CHO": "CHA", "BRK": "BKN", "NOH": "NOP"}
 NBA_TO_BBREF = {v: k for k, v in BBREF_TO_NBA.items()}
+
+# A traded player's COMBINED season row: TOT in older BBRef pulls, 2TM / 3TM /
+# 4TM in newer ones. The scraper keeps that row, so the pooled seasons carry
+# these codes in the Team column, and they are not teams. One pattern for the
+# scraper and every franchise picker.
+COMBINED_TEAM_RE = r"^(TOT|\dTM)$"
+
+
+def is_combined_team_code(code) -> bool:
+    """True for a traded player's combined-season tag (TOT, 2TM, 3TM, ...)."""
+    return re.match(COMBINED_TEAM_RE, str(code)) is not None
+
+
+def franchise_codes(teams) -> list:
+    """The distinct team codes in `teams` that name a franchise, sorted: no
+    blanks, no combined-season tags. For any picker that asks for a team."""
+    return sorted(t for t in pd.Series(teams).dropna().astype(str).unique()
+                  if t.strip() and not is_combined_team_code(t))
 
 
 def resolve_team_code(team: str, known) -> str:

@@ -17,7 +17,7 @@ from utils import (
     render_nav, render_page_chrome, html_table, stat_cards,
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     tier_color, gradient_points,
-    render_rail, face_img, TEAM_HEX, spark_svg, is_phone,
+    render_rail, face_img, TEAM_HEX, spark_svg, is_phone, franchise_codes,
 )
 
 
@@ -710,7 +710,10 @@ with tab_team:
         "Note: team abbreviations reflect the season they were played (e.g. NJN = Brooklyn)."
     )
 
-    teams_list = sorted(all_df["Team"].unique().tolist())
+    # Franchises only. The pooled seasons keep a traded player's combined row,
+    # tagged 2TM / 3TM / 4TM, and sorted first the tab opened on "2TM": the top
+    # seasons of players traded mid-year, as if that were a team (2026-12-10).
+    teams_list = franchise_codes(all_df["Team"])
     rush_team  = st.selectbox("Select franchise", teams_list, key="rush_team")
 
     rush_df = (
