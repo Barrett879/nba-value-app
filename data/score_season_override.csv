@@ -16,5 +16,10 @@
 #
 #   player = must match the roster spelling; season = 2024-25 or 2025-26
 #
+# 2026-12-10: Keegan Murray's row (2024-25) REMOVED at Barrett's direction: "why does
+# Keegan Murray's stats only show for 24-25 as he has played a good chunk of 26-27".
+# The row was right when it was written (23 games in 2025-26) and was never
+# revisited once he played this season: 15 games and 471 minutes by the r63
+# board, 11.2. Without it his card shows the current season like everyone else's.
+# The file has no rows now; the mechanism stays for the next such case.
 player,season,note
-Keegan Murray,2024-25,"played 23 games in 2025-26; 794 minutes clears the floor but is a fifth of a season, and the 12.0 it produced sat him behind a bench big on his own depth chart. 2024-25 is 17.8 over 2607 minutes"

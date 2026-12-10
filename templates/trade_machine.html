@@ -520,7 +520,6 @@ body{background:transparent;color:var(--fg1);
 .tsback{background:var(--panel);color:var(--fg2);border:1px solid var(--line);border-radius:9px;
   padding:.42rem .85rem;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer}
 .tsback:hover{border-color:var(--teal);color:var(--fg1)}
-.tsdate{font-size:.72rem;color:var(--fg3)}
 .tsverdict{display:flex;align-items:center;gap:.85rem;padding:1rem 1.15rem;border-radius:14px;
   border:1px solid var(--line)}
 .tsverdict.ok{background:linear-gradient(var(--tintg),var(--tintg)),var(--panel);
@@ -1398,10 +1397,6 @@ const ICON_OK=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.8 10.6l3.
 const ICON_NO=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const MONTHS=["January","February","March","April","May","June","July","August",
   "September","October","November","December"];
-function longDate(iso){
-  const [y,m,d]=String(iso).split("-").map(Number);
-  return m>=1&&m<=12&&d?`${MONTHS[m-1]} ${d}, ${y}`:String(iso);
-}
 // "December 15" / "Dec 15", with the year only when it is not the reference's
 function dayLabel(iso,ref,long){
   const [y,m,d]=String(iso).split("-").map(Number);
@@ -1767,8 +1762,8 @@ function summaryHTML(S,url,enter){
   // what holds a soft trade up: only waits, only roster moves, or both
   const roster=soft&&S.plan.waive.length>0, waits=soft&&!!S.plan.from;
   let h=`<div class="tsum${enter?" enter":""}" role="region" aria-labelledby="tsumttl">`
-    +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button>`
-    +`<span class="tsdate">Rules checked as of ${esc(longDate(S.date))}</span></div>`
+    // (no "Rules checked as of" date here: Barrett had it removed, 2026-12-10)
+    +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button></div>`
     +`<div class="tsverdict ${tone}"><span class="tsicon">${S.legal?ICON_OK:soft?ICON_WAIT:ICON_NO}</span>`
     +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works"
       :soft?esc(planTitle(S.plan,S.date,true)):"This trade doesn't work"}</h2>`

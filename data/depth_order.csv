@@ -138,6 +138,28 @@
 # A player with no printed score stays unpinned, as in every batch: Tyler
 # Bilodeau, BKN PF, two-way, who has no score and no 2026-27 games, so both
 # the automatic rule and the new one already put him last.
+#
+# 2026-12-10 batch at Barrett's direction: 5 new pins, 2 revisions, 1 renote.
+# His words, each read off the live render that morning:
+#   "Queta over Mitch"     BOS C   Robinson's 10/24 force start at C1 moves
+#                                  to 2 and Neemias Queta takes C1 (two pins
+#                                  on one slot otherwise).
+#   "Hart over Shamet"     NYK SF  Josh Hart SF1; Landry Shamet (15.3) then
+#                                  fills SF2 on score.
+#   "Dieng above Nance"    MIL PF  Ousmane Dieng 4 -> 3. Pete Nance (two-way,
+#                                  unpinned) had filled the free slot 3 above
+#                                  him; he now fills 4.
+#   "start Jake over Mamu" LAL PF  Jake LaRavia PF1; Sandro Mamukelashvili
+#                                  fills 2. LAL PF had no pin.
+#   "EDEY OVER STEWART"    MEM C   Zach Edey C1; Isaiah Stewart fills 2. The
+#                                  11-23 round removed an earlier Edey pin at
+#                                  Barrett's request; this one is new.
+#   "Bey over Mathurin"    NOP SF  Saddiq Bey SF2, so Trey Murphy III keeps
+#                                  SF1 on score and Bennedict Mathurin falls
+#                                  to 3. Rank 1 would have started Bey over
+#                                  Murphy, which was not asked.
+# Renote: Keegan Murray SAC PF1 is unchanged, but his card no longer prints a
+# 2024-25 score (score_season_override.csv lost its only row the same day).
 team,player,rank,note
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so orderD places him at the end meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
@@ -162,7 +184,7 @@ PHI,Labaron Philon Jr.,3,force third PG 2026-10-20
 BKN,Ben Saraf,3,force third SG 2026-10-20
 LAL,Ziaire Williams,2,"second SF as of 2026-11-30. position_overrides moves him PF -> SF the same round and a pin follows the player, not the column -- but Matisse Thybulle is ALREADY force-started at SF1, so rank 1 would have been two pins on one slot. The SF-specific force start keeps the slot and this one is revised to 2; Barrett asked for the position, not the start. LAL PF now has no pin at all"
 BOS,Jordan Walsh,1,"force start at SG, 2026-10-24"
-BOS,Mitchell Robinson,1,"force start at C, 2026-10-24"
+BOS,Mitchell Robinson,2,"C2 as of 2026-12-10 at Barrett's direction ('Queta over Mitch'); was a force start at C1 from 2026-10-24"
 BKN,Egor Demin,2,"second PG as of 2026-11-30, moved down from the 2026-10-24 force start because Barrett asked for Mikel Brown Jr. to start ahead of him"
 BKN,Nolan Traore,3,"third PG as of 2026-11-30, moved down one when Brown took PG1. He is OUT, so orderD places him at the end meanwhile and this rank asserts itself on his return"
 ATL,Dorian Finney-Smith,3,"third SF, 2026-10-24"
@@ -233,7 +255,7 @@ MIL,Gary Trent Jr.,4,"SG4 as of 2026-11-23, set by printed Barrett Score (-1.7);
 MIL,Kyle Kuzma,1,"PF1 as of 2026-11-23, set by printed Barrett Score (13.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIL,Nate Ament,2,"PF2 as of 2026-11-23, set by printed Barrett Score (4.3); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIL,Bogoljub Markovic,99,"force LAST at PF, 2026-11-30 at Barrett's request. 99 is the convention: orderD fills every unpinned slot before placing a pin, so a rank past the end of the column drains the rest first. Was PF3 on 11-23 at -0.3; he now prints -0.3 against Dieng 3.9, so this agrees with score order as well"
-MIL,Ousmane Dieng,4,"PF4 as of 2026-11-23, set by printed Barrett Score (-0.4); the column is frozen in score order because cmpD sorts on ord, not the printed score"
+MIL,Ousmane Dieng,3,"PF3 as of 2026-12-10 at Barrett's direction ('Dieng above Nance'): Pete Nance, two-way and unpinned, had filled the free slot 3 above him. Before: PF4 as of 2026-11-23, set by printed Barrett Score (-0.4); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 DET,Duncan Robinson,1,"SG1 as of 2026-11-23, set by printed Barrett Score (21.3); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 DET,Javonte Green,3,"SG3 as of 2026-11-30 (10.5); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was SG2 on 11-23 at 10.3; Isaiah Joe has since passed him"
 DET,Isaiah Joe,2,"SG2 as of 2026-11-30 (11.2); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was SG3 on 11-23 at 7.1"
@@ -291,7 +313,7 @@ SAC,Emanuel Sharp,2,"SG2 as of 2026-11-30 (2.5); set by printed Barrett Score as
 SAC,Daeqwon Plowden,3,"SG3 as of 2026-11-30 (1.4); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score."
 SAC,De'Andre Hunter,1,"SF1 as of 2026-11-30 (17.1); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score."
 SAC,Leaky Black,2,"SF2 as of 2026-11-30 (6.5); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. Two-way"
-SAC,Keegan Murray,1,"PF1 as of 2026-11-30 (17.8 (24-25)); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. NOTE: 17.8 is a 2024-25 score, so this slot compares a prior season against current ones. He HAS played in 2026-27, so the no-games rule does not touch him; the tag is score_of falling back below the minutes floor"
+SAC,Keegan Murray,1,"PF1, unchanged. As of 2026-12-10 his card prints his 2026-27 score (11.2 over 471 minutes on the r63 board), not 17.8 (24-25): the season override was removed at Barrett's direction. Before: PF1 as of 2026-11-30 (17.8 (24-25)); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. NOTE: 17.8 is a 2024-25 score, so this slot compares a prior season against current ones. He HAS played in 2026-27, so the no-games rule does not touch him; the tag is score_of falling back below the minutes floor"
 SAC,Precious Achiuwa,2,"PF2 as of 2026-11-30 (13.4); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score."
 SAC,Jonathan Mogbo,3,"PF3 as of 2026-11-30 (-0.2); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. Two-way"
 SAC,Alex Karaban,4,"PF4 as of 2026-11-30 (-1.8); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score."
@@ -314,3 +336,8 @@ UTA,Jaxson Hayes,2,"second C as of 2026-11-30 at Barrett's request. UTA C had no
 LAC,Brandon Ingram,1,"force start at SG, 2026-11-30 at Barrett's request. position_overrides moves him SF -> SG the same round, so this is a new column for him, and Kris Dunn moves from SG1 to 2"
 PHX,Oso Ighodaro,1,"force start at C, 2026-11-30 at Barrett's request. Khaman Maluach moves from the 10/24 C1 force start to 2"
 OKC,Ajay Mitchell,1,"force start at SG, 2026-12-01 at Barrett's request. position_overrides moved him PG -> SG on 2026-11-30, so this is a new column for him. He prints 22.9, the highest in it, so the resort would have put him first anyway -- but the automatic rule sorts on ord, where he also leads at 22.9, and he was only third on arrival because McCain and Wallace were already pinned above him. Jared McCain moves to 2 and Cason Wallace to 3"
+BOS,Neemias Queta,1,"C1, 2026-12-10 at Barrett's direction ('Queta over Mitch'). Mitchell Robinson's 10/24 force start moves to 2"
+NYK,Josh Hart,1,"SF1, 2026-12-10 at Barrett's direction ('Hart over Shamet'); Landry Shamet fills SF2 on score"
+LAL,Jake LaRavia,1,"start at PF, 2026-12-10 at Barrett's direction ('start Jake over Mamu'); Sandro Mamukelashvili fills PF2"
+MEM,Zach Edey,1,"C1, 2026-12-10 at Barrett's direction ('EDEY OVER STEWART'); Isaiah Stewart fills C2. New pin: the 11-23 round had removed an earlier Edey C pin at Barrett's request"
+NOP,Saddiq Bey,2,"SF2, 2026-12-10 at Barrett's direction ('Bey over Mathurin'): Trey Murphy III keeps SF1 on score and Bennedict Mathurin falls to SF3"

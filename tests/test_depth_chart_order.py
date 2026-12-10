@@ -450,3 +450,76 @@ def test_every_pinned_player_is_on_that_roster(pins):
     missing = [f"{t} {n}" for (t, n) in pins
                if t in by_team and by_team[t].get(n) is None]
     assert not missing, f"pinned but not on that roster: {missing}"
+
+
+# ── the 2026-12-10 batch ─────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("team,player,rank,said", [
+    ("BOS", "Neemias Queta", 1, "Queta over Mitch"),
+    ("BOS", "Mitchell Robinson", 2, "Queta over Mitch: his 10/24 force start moves down"),
+    ("NYK", "Josh Hart", 1, "Hart over Shamet"),
+    ("MIL", "Ousmane Dieng", 3, "Dieng above Nance"),
+    ("LAL", "Jake LaRavia", 1, "start Jake over Mamu"),
+    ("MEM", "Zach Edey", 1, "EDEY OVER STEWART"),
+    ("NOP", "Saddiq Bey", 2, "Bey over Mathurin, still below Trey Murphy III"),
+])
+def test_the_december_10_pins(pins, team, player, rank, said):
+    assert pins.get((team, player)) == rank, (
+        f"{team} {player} ({said}): {pins.get((team, player))}")
+
+
+def test_the_men_they_pass_stay_unpinned(pins):
+    """Each instruction was "X over Y". Y fills in behind X on score, so no pin
+    freezes a player nobody asked about."""
+    for key in (("NYK", "Landry Shamet"), ("MIL", "Pete Nance"),
+                ("LAL", "Sandro Mamukelashvili"), ("MEM", "Isaiah Stewart"),
+                ("NOP", "Bennedict Mathurin"), ("NOP", "Trey Murphy III")):
+        assert key not in pins, key
+
+
+# Each column as the live render showed it on 2026-12-10 BEFORE this batch:
+# `ord` values chosen to reproduce that order (the sort key is not the printed
+# score, which is why Mamukelashvili led LaRavia at 10.9 against 11.3), the
+# pins read from the REAL file. The page's own orderD must give Barrett's order.
+DEC10 = [
+    ("BOS", [("Mitchell Robinson", 7.4), ("Neemias Queta", 17.5), ("Luka Garza", 3.8),
+             ("Amari Williams", 1.1)],
+     ["Neemias Queta", "Mitchell Robinson", "Luka Garza", "Amari Williams"]),
+    ("NYK", [("Landry Shamet", 15.3), ("Josh Hart", 14.4), ("Pacome Dadiet", 0.8),
+             ("Tyler Nickel", -0.8)],
+     ["Josh Hart", "Landry Shamet", "Pacome Dadiet", "Tyler Nickel"]),
+    ("MIL", [("Kyle Kuzma", 13.8), ("Nate Ament", 1.8), ("Pete Nance", 3.9),
+             ("Ousmane Dieng", 6.4), ("Bogoljub Markovic", -0.3)],
+     ["Kyle Kuzma", "Nate Ament", "Ousmane Dieng", "Pete Nance", "Bogoljub Markovic"]),
+    ("LAL", [("Sandro Mamukelashvili", 12.0), ("Jake LaRavia", 9.0), ("Adou Thiero", 1.2),
+             ("Arthur Kaluma", None)],
+     ["Jake LaRavia", "Sandro Mamukelashvili", "Adou Thiero", "Arthur Kaluma"]),
+    ("MEM", [("Isaiah Stewart", 12.0), ("Zach Edey", 9.0), ("Quinten Post", -0.3)],
+     ["Zach Edey", "Isaiah Stewart", "Quinten Post"]),
+    ("NOP", [("Trey Murphy III", 22.1), ("Bennedict Mathurin", 9.0), ("Saddiq Bey", 5.0)],
+     ["Trey Murphy III", "Saddiq Bey", "Bennedict Mathurin"]),
+]
+
+
+@pytest.mark.parametrize("team,col,want", DEC10, ids=[c[0] for c in DEC10])
+def test_the_december_10_columns_come_out_as_asked(pins, tmp_path, team, col, want):
+    players = [P(n, bs=o, ord=o, dord=pins.get((team, n)), gp=10) for n, o in col]
+    assert run_order(players, tmp_path) == want
+
+
+def test_barlow_plays_small_forward_while_jaylen_brown_is_out():
+    """"when Jaylen Brown is injured make Barlow a SF/PF": conditional on the
+    injury feed, so it reverts the day Brown is back."""
+    row = {r["player"]: r for r in _commented(POSOV)}["Dominick Barlow"]
+    assert (row["pos"], row["alt_pos"], row["alt_when_out"]) == (
+        "PF/C", "SF/PF", "Jaylen Brown")
+    from utils import position_overrides
+    assert "Dominick Barlow" in position_overrides(), "the row did not survive the loader"
+
+
+def test_keegan_murray_shows_this_season():
+    """"why does Keegan Murray's stats only show for 24-25": a 2024-25 season
+    override written when he had 23 games in 2025-26. It is gone, so his card
+    shows the current season like everyone else's."""
+    rows = list(_commented(ROOT / "data" / "score_season_override.csv"))
+    assert not [r for r in rows if (r.get("player") or "").strip() == "Keegan Murray"]

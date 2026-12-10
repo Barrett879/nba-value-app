@@ -469,7 +469,8 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     # AAA takes the sign-and-trade, which hard-caps it at the first apron
     assert cards[0]["Hard cap"].startswith("$209.0M (1st apron, from this trade), ")
     assert [c["Hard cap"] for c in cards[1:]] == ["None", "None"]
-    assert "Rules checked as of December 9, 2026" in text
+    # Barrett had the "Rules checked as of" date removed (2026-12-10)
+    assert "Rules checked" not in text
     for v in res["violations"]:
         assert " ".join(v["message"].split()) in text
     for x in res["notes"]:

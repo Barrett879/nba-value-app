@@ -49,6 +49,10 @@
 # reads MIA SF1. Barrett did not ask for that pin to move or go, and MIA was
 # not one of the columns he asked to resort, so it is left exactly as it was
 # and the consequence is recorded here and in depth_order.csv.
+# 2026-12-10 at Barrett's direction: 1 new conditional row. "when Jaylen Brown
+# is injured make Barlow a SF/PF": Dominick Barlow plays SF/PF (the SF column)
+# only while Jaylen Brown is listed OUT, and returns to his scraped PF/C the day
+# Brown is back. Brown is OUT today (hamstring), so it takes effect now.
 player,pos,alt_pos,alt_when_out,note
 Collin Murray-Boyles,C/PF,,,moves from the PF column to C
 Corey Kispert,SG/SF,,,was SF/SG
@@ -142,3 +146,4 @@ Kobe Sanders,SF/SG,,,"2026-11-30 at Barrett's direction: master_roster has him a
 Max Strus,PF/SF,,,"2026-11-30 at Barrett's direction: moves from the SF column to PF. He is a Clipper, not a Cavalier; the contract rebuild earlier the same day caught that trade"
 Jake LaRavia,PF/SF,,,"2026-11-30 at Barrett's direction: moves from the SF column to PF"
 Ziaire Williams,SF/PF,,,"2026-11-30 at Barrett's direction: moves from the PF column to SF. His LAL force start follows him into a column where Matisse Thybulle is ALREADY force-started first, so it is revised to 2 rather than left to clash"
+Dominick Barlow,PF/C,SF/PF,Jaylen Brown,"small forward only while Jaylen Brown is out (2026-12-10, Barrett's direction: 'when Jaylen Brown is injured make Barlow a SF/PF'); reverts to PF/C on his return. Brown is listed OUT today (hamstring), so this is active now"
