@@ -399,3 +399,18 @@ def test_every_name_filter_uses_the_forgiving_search():
         src = (pages / name).read_text(encoding="utf-8")
         assert '["Player"].str.contains(' not in src, name
         assert "name_search_mask(" in src, name
+
+
+# ------------------------------------------ fourth pass (the skeptic) ----
+
+def test_the_nav_search_folds_a_curly_apostrophe():
+    # iOS Smart Punctuation types U+2019; the phone's search button must find "De'Aaron"
+    handler = utils._NAV_SEARCH_HANDLER
+    line = handler[handler.index("const fold = s =>"):handler.index(".toLowerCase();", handler.index("const fold = s =>"))]
+    assert "u2019" in line and "u2018" in line
+
+
+def test_a_stray_tap_does_not_wipe_a_trade_or_a_redraft():
+    assert 'if(tapMode()&&!rst.dataset.armed){' in TM and 'rst.textContent="Tap again to reset";' in TM
+    assert 'matchMedia("(hover: none)").matches && !rs.dataset.armed' in RD
+    assert 'rs.textContent = "Tap again to start over";' in RD

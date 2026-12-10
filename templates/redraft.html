@@ -856,7 +856,16 @@ function wire(){
   // seasons the user chose: an expansion is a transient look at a player, a
   // chosen season is a decision about him, and throwing away a curated board
   // of seasons because someone wanted a fresh draft would be the wrong trade.
-  if (rs) rs.onclick = () => { resetRosters(state.teams); state.open = {}; render(); };
+  // A stray tap beside "Auto-fill the rest" wiped every roster on a phone: a
+  // touch screen asks for a second tap within three seconds.
+  if (rs) rs.onclick = () => {
+    if (window.matchMedia && matchMedia("(hover: none)").matches && !rs.dataset.armed){
+      const was = rs.textContent; rs.dataset.armed = "1"; rs.textContent = "Tap again to start over";
+      setTimeout(() => { if (rs.isConnected){ delete rs.dataset.armed; rs.textContent = was; } }, 3000);
+      return;
+    }
+    resetRosters(state.teams); state.open = {}; render();
+  };
 }
 
 /* ── drag ───────────────────────────────────────────────────────────────

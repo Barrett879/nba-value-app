@@ -2657,7 +2657,17 @@ function wire(){
     state.teams.push(""); render();
   };
   const rst=document.getElementById("resetbtn");
-  if(rst) rst.onclick=()=>{state.moves={}; state.cash={}; state.order={}; render();};
+  // One stray tap beside Make trade wiped the whole trade on a phone: on touch
+  // the first tap arms Reset for three seconds, the second clears. A mouse
+  // click still resets at once.
+  if(rst) rst.onclick=()=>{
+    if(tapMode()&&!rst.dataset.armed){
+      const was=rst.textContent; rst.dataset.armed="1"; rst.textContent="Tap again to reset";
+      setTimeout(()=>{ if(rst.isConnected){ delete rst.dataset.armed; rst.textContent=was; } },3000);
+      return;
+    }
+    state.moves={}; state.cash={}; state.order={}; render();
+  };
   root.querySelectorAll("[data-rm]").forEach(b=>{
     b.onclick=()=>{
       if(state.teams.length<=2) return;          // a trade needs two slots

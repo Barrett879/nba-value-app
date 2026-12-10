@@ -3325,7 +3325,10 @@ _NAV_SEARCH_HANDLER = """
     window.location.href = d.url;
   });
   const P = __ROWS__, MAX = 7;
-  const fold = s => s.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  // iOS Smart Punctuation types a curly apostrophe: fold it, or "De\'Aaron" and
+  // "O\'Neale" find nobody on an iPhone (utils.name_search_mask does the same)
+  const fold = s => s.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\\u2018\\u2019\\u02bc]/g, "\'").toLowerCase();
   for (const p of P) p._k = fold(p.n);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
     c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
