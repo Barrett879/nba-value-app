@@ -768,8 +768,7 @@ function headerBlock(t){
       <div style="min-width:0">
         <div class="thname">${esc(t.name)}</div>
         <div class="thsub">${esc(t.conf)} conference, ${esc(t.div)} division
-          &middot; ${payrollRank(t)} highest payroll
-          &middot; ${esc(DATA.season)} books as of ${esc(DATA.asof)}</div>
+          &middot; ${payrollRank(t)} highest payroll</div>
       </div>
       <div class="thpay">
         <div class="lbl">Committed salary</div>
@@ -1055,13 +1054,13 @@ function rosterPanel(t){
         <div class="roster">${other.sort(cmpD).map(playerCard).join("")}</div>`;
     }
     const fas = group("free_agent");
-    h += sec("Own free agents", fas, "unsigned, model value shown");
+    h += sec("Own free agents", fas);
     return h + `</div>`;
   }
   const std = group("standard"), tw = group("two_way"), fa = group("free_agent");
   h += sec("Under contract", std);
   h += sec("Two-way", tw, "does not count against the cap");
-  h += sec("Own free agents", fa, "unsigned, model value shown");
+  h += sec("Own free agents", fa);
   // dead money reads as a roster section because that is how it spends: these
   // names are off the team and still on its cap
   const dead = (t.dead || {rows: []}).rows.filter(d => !q || d.n.toLowerCase().includes(q));
@@ -1097,9 +1096,7 @@ function railPanel(t){
       Positive means the team is paying under market for its production.${up.n
         ? ` ${up.n} player${up.n > 1 ? "s" : ""} worth ${fmtM(up.salary)} ${up.n > 1 ? "are" : "is"}
           left out of both sides: the model has no 2026-27 value for a player with no minutes
-          last season.` : ""}${dead.total
-        ? ` Dead money is in committed salary but not in the surplus: nobody is playing for it,
-          so there is no production to price it against.` : ""}</div>
+          last season.` : ""}</div>
   </div>`;
 
   if (dead.total){
@@ -1149,8 +1146,7 @@ function railPanel(t){
       <span class="cnt">${seconds.length}</span></div>`;
     h += seconds.map(pickRow).join("");
   }
-  h += `<div class="note">Picks the team controls through ${CFG.next_draft_year + 6}.
-    Swap tags mean the year carries swap rights.</div></div>`;
+  h += `<div class="note">Picks the team controls through ${CFG.next_draft_year + 6}.</div></div>`;
   return h;
 }
 

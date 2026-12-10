@@ -23,7 +23,6 @@ import re
 import streamlit as st
 import streamlit.components.v1 as components
 
-from utils import verified_as_of as _verified_as_of
 from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CONFERENCE,
                    TEAM_HEX, TEAM_HEX_2,
                    _headshot_id_map, fetch_dlebron, fetch_injuries, injury_is_out,
@@ -780,18 +779,10 @@ st.markdown(
 # (One footer, after the freshness stamp below. A second render_footer() here
 # printed the whole footer twice on this page, desktop included, until
 # 2026-12-10.)
-# Freshness stamp. This page's spine IS data/master_roster.csv, so the roster
-# date is the one that matters most here; the cap figures it also shows (dead
-# money, hard caps, exceptions, picks) are verified on a separate and older
-# clock, so they get their own clause rather than borrowing the roster's.
-_ros_of = _verified_as_of("roster")
-_cap_of = _verified_as_of("cap")
-_fresh = []
-if _ros_of:
-    _fresh.append(f"Rosters re-verified {_ros_of}.")
-if _cap_of:
-    _fresh.append(f"Cap sheet, exceptions, dead money and picks verified as of {_cap_of}.")
-if _fresh:
-    st.caption(" ".join(_fresh))
+# The page carried a freshness caption here ("Rosters re-verified <date>. Cap
+# sheet, exceptions, dead money and picks verified as of <date>.") until
+# 2026-12-10, when Barrett asked for it removed, as he did the homepage board's
+# on 2026-11-28. Recorded so nobody restores it as a tidy-up;
+# utils.verified_as_of is untouched.
 
 render_footer()
