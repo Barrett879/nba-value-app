@@ -1292,6 +1292,10 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     # with the teams primary"), so everything on it is measured on the tint
     card_rule = src[src.index(".tsteam{"):src.index("}", src.index(".tsteam{"))]
     assert "linear-gradient" not in card_rule, "a fading band, not the whole card"
+    # the team colour frames the whole card (Barrett, 2026-12-10: "make the
+    # border around the top go all the way around the box")
+    assert "border:3px solid var(--tc,var(--teal))" in card_rule
+    assert "border-top" not in card_rule and "var(--line)" not in card_rule
     dt_ink = re.search(r"\.tsnums dt\{color:var\(--(\w+)\)", src)
     assert dt_ink, "the figure labels lost their ink"
     chip = re.search(r"\.poschip\{[^}]*background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
