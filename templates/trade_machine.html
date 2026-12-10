@@ -292,7 +292,7 @@ body{background:transparent;color:var(--fg1);
 /* Board tools sit above and right of the cards as quiet text, out of the way of
    a straight two-team trade. Borderless on purpose: a dashed box here reads as
    another slot to fill. */
-.boardtools{display:flex;justify-content:flex-end;align-items:center;gap:.9rem;
+.boardtools{display:flex;justify-content:flex-end;align-items:center;gap:.5rem .9rem;flex-wrap:wrap;
   margin-bottom:8px;min-height:1.2rem}
 .boardtools button{background:none;border:none;padding:0;cursor:pointer;
   font-size:.78rem;font-weight:700;color:var(--fg5);transition:color .12s}
@@ -469,27 +469,118 @@ body{background:transparent;color:var(--fg1);
 .terow b{font-variant-numeric:tabular-nums;flex:0 0 auto}
 .terow span{color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .terow .texp{margin-left:auto;font-size:.66rem;color:var(--fg5);flex:0 0 auto}
-.verdict{margin-top:14px}
-.vband{border-radius:12px;padding:.85rem 1.1rem;font-weight:800;font-size:1.05rem;border:1px solid;
-  box-shadow:0 2px 10px rgba(0,0,0,.05)}
-.vband.ok{color:var(--teal);border-color:var(--teal);background:var(--tintg)}
-.vband.no{color:var(--bad);border-color:var(--bad);background:var(--tintb)}
-.vband.idle{color:var(--fg4);border-color:var(--line);background:var(--panel)}
 .vio{border-left:3px solid var(--bad);background:var(--panel);border-radius:0 9px 9px 0;
   padding:.45rem .75rem;margin:.35rem 0;font-size:.84rem}
 .vio .cite{color:var(--fg5);font-size:.68rem;margin-top:.1rem}
 .note{border-left:3px solid var(--amberc);background:var(--panel);border-radius:0 9px 9px 0;
   padding:.42rem .75rem;margin:.35rem 0;font-size:.8rem;color:var(--fg2)}
-.impacts{display:grid;gap:10px;margin-top:10px}
-.impacts.n2{grid-template-columns:1fr 1fr}.impacts.n3{grid-template-columns:1fr 1fr 1fr}
-.impacts.n4{grid-template-columns:1fr 1fr 1fr 1fr}
-@media(max-width:900px){.impacts{grid-template-columns:1fr !important}}
-.icard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem}
-.icard .h{font-weight:800;font-size:.8rem;margin-bottom:.3rem}
-.icard .r{display:flex;justify-content:space-between;font-size:.78rem;padding:.1rem 0;
-  font-variant-numeric:tabular-nums}
-.icard .lab{color:var(--fg4)} .gd{color:var(--good);font-weight:700} .bd{color:var(--bad);font-weight:700}
+.gd{color:var(--good);font-weight:700} .bd{color:var(--bad);font-weight:700}
 .winline{margin-top:.5rem;font-size:.8rem;color:var(--fg3)}
+/* ── MAKE TRADE AND THE SUMMARY (2026-12-09, Barrett: "on the trade machine, i
+   want there to be a trade button or something that shows a summary of the
+   trade and if its possible and stuff, like a normal trade machine"). The
+   verdict used to sit under both full rosters, about two screens down on a
+   laptop, where it was easy never to see. A live status and a "Make trade"
+   button now sit above the boards and again under them; the button swaps the
+   boards for a summary (the verdict, why it fails with the closest salary fix,
+   what to know, then each team's side) and "Edit trade" swaps them back.
+   Status colours are MIXED into --fg1 for text: plain --teal text is 2.8:1 on
+   white and plain --bad 4.4, both under AA. The button carries dark ink on
+   teal for the same reason (white on teal is 1.8 dark, 2.8 light).
+   tests/test_trade_machine_summary.py recomputes every pair at AA. */
+.tstat{display:inline-flex;align-items:center;gap:.35rem;font-weight:800;font-size:.84rem}
+.tstat svg{width:16px;height:16px;flex:0 0 16px}
+.tstat.ok{color:color-mix(in srgb,var(--teal) 55%,var(--fg1))}
+.tstat.no{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
+.boardtools .tbstat{margin-right:auto;min-width:0}
+.maketrade,.boardtools .maketrade{background:var(--teal);color:#062320;border:0;border-radius:9px;
+  padding:.45rem 1.05rem;font:inherit;font-size:.84rem;font-weight:800;line-height:1.3;
+  cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.08);
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.maketrade:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.05);
+  box-shadow:0 6px 16px -8px var(--teal)}
+.maketrade:disabled,.boardtools .maketrade:disabled{opacity:.4;cursor:not-allowed}
+.maketrade:focus-visible,.tsback:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.tradebar{display:flex;align-items:center;justify-content:space-between;gap:.6rem .9rem;flex-wrap:wrap;
+  margin-top:14px;padding:.75rem .9rem .75rem 1.1rem;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.tradebar.ok{background:linear-gradient(var(--tintg),var(--tintg)),var(--panel);
+  border-color:color-mix(in srgb,var(--teal) 45%,var(--line))}
+.tradebar.no{background:linear-gradient(var(--tintb),var(--tintb)),var(--panel);
+  border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.tradebar .tstat{font-size:.95rem}
+.tsum.enter{animation:tmEnter .22s ease-out}
+@media (prefers-reduced-motion:reduce){.tsum.enter{animation:none}}
+.tsumtop{display:flex;align-items:center;justify-content:space-between;gap:.5rem .8rem;
+  flex-wrap:wrap;margin-bottom:10px}
+.tsback{background:var(--panel);color:var(--fg2);border:1px solid var(--line);border-radius:9px;
+  padding:.42rem .85rem;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer}
+.tsback:hover{border-color:var(--teal);color:var(--fg1)}
+.tsdate{font-size:.72rem;color:var(--fg3)}
+.tsverdict{display:flex;align-items:center;gap:.85rem;padding:1rem 1.15rem;border-radius:14px;
+  border:1px solid var(--line)}
+.tsverdict.ok{background:linear-gradient(var(--tintg),var(--tintg)),var(--panel);
+  border-color:color-mix(in srgb,var(--teal) 45%,var(--line))}
+.tsverdict.no{background:linear-gradient(var(--tintb),var(--tintb)),var(--panel);
+  border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.tsicon{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+.tsverdict.ok .tsicon{background:var(--teal);color:#062320}
+.tsverdict.no .tsicon{background:var(--bad);color:#fff}
+.tsicon svg{width:22px;height:22px}
+.tsvt{font-size:1.3rem;font-weight:800;line-height:1.2;margin:0}
+.tsverdict.ok .tsvt{color:color-mix(in srgb,var(--teal) 55%,var(--fg1))}
+.tsverdict.no .tsvt{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
+.tsvt:focus{outline:none}
+.tsvs{font-size:.84rem;color:var(--fg2);margin-top:.15rem}
+.tsh{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--fg3);margin:1rem 0 .3rem}
+.tsum .vio .cite{color:var(--fg4)}
+.vio .fix{margin-top:.25rem;font-weight:700;color:var(--fg1)}
+.tsteams{display:grid;gap:12px;margin-top:14px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.tsteam{min-width:0;border:1px solid var(--line);border-top:3px solid var(--tc,var(--teal));
+  border-radius:14px;padding:.8rem .85rem .85rem;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--teal)) 7%,var(--panel)) 0,
+    var(--panel) 120px)}
+.tsth{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1rem;min-width:0}
+.tslogo{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
+.tsname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsbad{margin-left:auto;flex:0 0 auto;font-size:.66rem;font-weight:800;padding:.08rem .45rem;
+  border-radius:99px;border:1px solid currentColor;color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
+.tslbl{font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--fg3);margin:.7rem 0 .35rem}
+.tsget{display:flex;flex-direction:column;gap:.35rem}
+.tsi{display:flex;align-items:center;gap:.6rem;min-width:0;background:var(--card);
+  border:1px solid var(--line);border-radius:10px;padding:.4rem .55rem}
+.tsav{position:relative;flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center}
+.tsav>img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;
+  background:var(--track)}
+.tsav>.noimg{width:34px;height:34px;border-radius:50%;background:var(--track);display:grid;
+  place-items:center;font-size:.68rem;font-weight:800;color:var(--fg3)}
+.tsi.pick .tsav>img{border-radius:0;object-fit:contain;background:none}
+.tsav .pkrnd{bottom:-4px;right:-6px}
+.tsi.cash .tsav{border-radius:50%;background:var(--track);font-weight:800;color:var(--fg2)}
+.tst{flex:1;min-width:0}
+.tsin{font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
+.tsis{font-size:.72rem;color:var(--fg2);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tsnone{font-size:.78rem;color:var(--fg3);padding:.2rem 0}
+.tssend{font-size:.74rem;color:var(--fg3);margin-top:.55rem;overflow-wrap:anywhere}
+.tssend b{font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;margin-right:.4rem}
+.tsnums{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:.7rem 0 0;padding-top:.6rem;
+  border-top:1px solid var(--line);font-size:.78rem;font-variant-numeric:tabular-nums}
+.tsnums dt{color:var(--fg4);white-space:nowrap}
+.tsnums dd{margin:0;text-align:right;color:var(--fg1);min-width:0}
+.tsum .gd{color:color-mix(in srgb,var(--good) 70%,var(--fg1))}
+.tsum .bd{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
+.tsum .winline{margin-top:.8rem;font-size:.84rem;color:var(--fg2)}
+@media(max-width:560px){
+  .boardtools .tbstat{flex:1 0 100%}
+  .tradebar{padding:.7rem .75rem}
+  .tradebar .maketrade{flex:1 0 100%;padding:.6rem 1rem;font-size:.9rem}
+  .tsverdict{padding:.85rem .9rem;gap:.7rem}
+  .tsicon{flex-basis:34px;width:34px;height:34px}
+  .tsvt{font-size:1.12rem}
+}
 .parity-fail{background:var(--tintb);color:var(--bad);border:1px solid var(--bad);
   border-radius:10px;padding:.6rem .9rem;font-weight:700;font-size:.82rem;margin-bottom:10px}
 .sharerow{display:flex;gap:.5rem;align-items:center;margin-top:.7rem;flex-wrap:wrap}
@@ -913,6 +1004,11 @@ const state={teams:["",""],moves:{},cash:{},order:{},tab:{}};
 const picked=()=>state.teams.filter(Boolean);
 // moves: playerKey/pickKey -> {to,swap,...} (absence = stays home)
 // order: abbr -> display order of roster card keys (cosmetic, user-arranged)
+// The view, deliberately OUTSIDE state: state is what a share link carries, and
+// a link opens the builder. "build" draws the boards, "summary" the Make trade
+// summary; tmEnter fades the next view in once; tmScroll is the page's scroll
+// position when the summary opened, so Edit trade lands where you were.
+let tmView="build", tmEnter=false, tmScroll=null, tmOpener="top";
 
 function displayOrder(a){
   // the roster shows the team's own remaining players PLUS incoming players
@@ -1162,6 +1258,7 @@ function buildTrade(){
     if(c>0){
       const dest=picked().find(x=>x!==a);
       tt[a].cash_out+=c; tt[dest].cash_in+=c;
+      tt[a].cash_to=dest;            // the summary names the receiver from here, not a copy of the rule
     }
   }
   return {trade_date:DATA.today,teams:picked().map(a=>tt[a])};
@@ -1263,6 +1360,262 @@ function gridSeat(i, rm, start){
   return h+`</div></div>`;
 }
 
+// ── the trade summary ────────────────────────────────────────────────────────
+// Barrett, 2026-12-09: "i want there to be a trade button or something that
+// shows a summary of the trade and if its possible and stuff, like a normal
+// trade machine". "Make trade" swaps the boards for this summary.
+// ONE TRADE, ONE VERDICT: every figure here comes from the engine's own
+// functions (salIn, salOut, payAfter, validateTrade) on the trade buildTrade
+// built, and every asset from state.moves through buildTrade's own filter, so
+// the summary cannot describe a different trade from the one the verdict
+// judged. Pure functions over state, DATA, CFG and the engine (no DOM): the
+// tests run this whole block, markers to markers, under JavaScriptCore.
+const ICON_OK=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.8 10.6l3.4 3.4 7-7.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_NO=`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const MONTHS=["January","February","March","April","May","June","July","August",
+  "September","October","November","December"];
+function longDate(iso){
+  const [y,m,d]=String(iso).split("-").map(Number);
+  return m>=1&&m<=12&&d?`${MONTHS[m-1]} ${d}, ${y}`:String(iso);
+}
+// "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
+function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
+// Where a payroll lands against the CBA lines, on the engine's comparisons:
+// strictly above a line is over it (validateTrade tests after>CFG.apron1).
+function capStatus(after){
+  const m=v=>fmtM(Math.max(0,v));
+  if(after<=CFG.cap) return `Under the cap, ${m(CFG.cap-after)} of room`;
+  if(after<=CFG.tax_line) return `Over the cap, ${m(CFG.tax_line-after)} under the tax`;
+  if(after<=CFG.apron1) return `Over the tax, ${m(CFG.apron1-after)} under the first apron`;
+  if(after<=CFG.apron2) return `Over the first apron, ${m(CFG.apron2-after)} under the second`;
+  return `Over the second apron by ${m(after-CFG.apron2)}`;
+}
+const BASIS_NOTE="Measured on TAX-basis team salary, like every figure on this page. The CBA "
+  +"tests the aprons on APRON-basis salary, which also counts unlikely incentives, so a team "
+  +"carrying them has a little less room than this shows.";
+// A pick's second line, the same words its card shows (pickHTML reads this
+// too): a pick staged as a new swap spells out both sides (stagedSwapLine),
+// otherwise the ledger's card terms, or "draft pick". Plain text.
+function pickLine(pk,asSwap,dest){
+  if(asSwap&&dest){
+    // the receiver's own pick that year, the other side of the staged swap
+    const destOwn=((DATA.teams[dest]||{}).picks||[]).find(p=>p.origin===dest
+      &&String(p.year)===String(pk.year)&&(p.round||1)===(pk.round||1));
+    return stagedSwapLine(pk,dest,destOwn);
+  }
+  return pk.card?pk.card:pk.swap_right?"swap right":pk.swap_only?"subject to a swap":"draft pick";
+}
+// A pick's face, shared with pickHTML: the swap badge where the card trades as
+// a swap or IS one end of a swap, and the logo of the team it can swap INTO
+// for the best end (its title names that team).
+function pickFace(pk,asSwap){
+  const poolShare=pk.kind==="pool"&&!pk.swap_only;
+  const best=!poolShare&&!pk.swap_right&&!asSwap&&pk.end==="best"&&!!pk.cpty;
+  const worst=!poolShare&&!pk.swap_right&&!asSwap&&pk.end==="worst";
+  return {swap:!!pk.swap_right||!!asSwap||best||worst,best,worst,
+          logoTeam:best?pk.cpty.split("/")[0]:pk.origin};
+}
+// THE CLOSEST FIX for a rule that fails on salary. The engine is asked again
+// with this team taking back `less` less salary, or sending out `more` more,
+// and the smallest amount that clears the rule is found by bisection. Both
+// moves only ever help (less salary arriving, or more leaving, lowers the
+// payroll and can only move a team to a gentler matching regime), so the
+// search is sound, and because the hint is sized by validateTrade itself it
+// can never disagree with the verdict. The other teams are untouched: it says
+// what clears THIS rule for THIS team, as a hint, not a rebuilt trade.
+const SALARY_FIX=["MATCH_APRON","MATCH_BELOW_APRON","HARD_CAP_EXCEEDED","SNT_APRON1","TPE_PRIOR_APRON1"];
+// The two matching codes are ONE rule in two regimes: shedding salary can drop
+// a team below the first apron, where the 100% test gives way to the formula,
+// and a fix that cleared MATCH_APRON only to fail MATCH_BELOW_APRON would be no
+// fix. So matching clears only when neither is left.
+const ruleFamily=code=>/^MATCH_/.test(code)?["MATCH_APRON","MATCH_BELOW_APRON"]:[code];
+function clearsRule(trade,abbr,code,less,more){
+  const teams=trade.teams.map(t=>{
+    if(t.abbr!==abbr) return t;
+    const c=Object.assign({},t,{in_players:t.in_players.slice(),out_players:t.out_players.slice()});
+    // a bare amount of salary: no two_way flag (absent reads as a standard
+    // contract to every engine filter), no dates, no exception
+    if(less>0) c.in_players.push({name:"",salary:-less,signed_via:"standard"});
+    if(more>0) c.out_players.push({name:"",salary:more,signed_via:"standard"});
+    return c;
+  });
+  const fam=ruleFamily(code);
+  return !validateTrade({trade_date:trade.trade_date,teams})
+    .violations.some(v=>v.team===abbr&&fam.includes(v.code));
+}
+function smallestClear(test,hi){
+  if(!(hi>0)||!test(hi)) return null;
+  let lo=0;
+  for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(test(mid)) hi=mid; else lo=mid;}
+  // shown to $0.1M, so round UP: a figure rounded down could fall short
+  const x=Math.ceil(hi*10-1e-6)/10;
+  return test(x)?x:(test(x+0.1)?Math.round((x+0.1)*10)/10:null);
+}
+function fixFor(v,trade){
+  if(!SALARY_FIX.includes(v.code)) return "";
+  const t=trade.teams.find(x=>x.abbr===v.team); if(!t) return "";
+  // matching only counts incoming salary that needs matching, so that is all
+  // there is to take back less of; the payroll rules can lose any of it
+  const room=/^MATCH_/.test(v.code)?matchIn(t):salIn(t);
+  const less=smallestClear(x=>clearsRule(trade,t.abbr,v.code,x,0),room);
+  const more=smallestClear(x=>clearsRule(trade,t.abbr,v.code,0,x),
+    Math.max(400,2*(payAfter(t)+salIn(t))));
+  if(less!=null&&more!=null)
+    return `To clear this, ${t.abbr} takes back ${fmtM(less)} less salary or sends out ${fmtM(more)} more.`;
+  if(more!=null) return `To clear this, ${t.abbr} sends out ${fmtM(more)} more salary.`;
+  if(less!=null) return `To clear this, ${t.abbr} takes back ${fmtM(less)} less salary.`;
+  return "";
+}
+function tradeSummary(trade,res){
+  const n=trade.teams.length, side={};
+  for(const t of trade.teams) side[t.abbr]={get:[],send:[]};
+  // every asset by buildTrade's own filter, in state.moves order: the order of
+  // each Receives box, which a share link carries too
+  for(const [key,mv] of Object.entries(state.moves)){
+    const [kind,src,id]=key.split("|"), dest=mv.to;
+    if(!side[src]||!side[dest]||src===dest) continue;
+    let it=null;
+    if(kind==="P"){
+      const p=DATA.teams[src].players.find(x=>x.n===id); if(!p) continue;
+      it={kind:"player",name:p.n,src,dest,salary:p.salary,pos:p.pos||"",yrs:yrsLabel(p.yrs),
+          two_way:!!p.two_way,tpe:!!mv.tpe,headshot:p.headshot||"",value:p.value||0};
+    }else if(kind==="F"){
+      const fa=(DATA.fas&&DATA.fas[src]||[]).find(x=>x.n===id); if(!fa) continue;
+      it={kind:"snt",name:fa.n,src,dest,salary:mv.salary,pos:fa.pos||"",tpe:!!mv.tpe,
+          headshot:fa.headshot||"",value:0};
+    }else{
+      const pk=DATA.teams[src].picks[Number(id)]; if(!pk) continue;
+      const asSwap=isSwapMove(pk,mv), face=pickFace(pk,asSwap);
+      it={kind:"pick",name:pickTitle(pk,src,true,asSwap,dest),line:pickLine(pk,asSwap,dest),
+          src,dest,round:pk.round||1,swap:face.swap,logoTeam:face.logoTeam,value:0};
+    }
+    side[dest].get.push(it); side[src].send.push(it);
+  }
+  // cash goes where buildTrade sent it (cash_to), never re-derived here
+  for(const t of trade.teams) if(t.cash_out>0&&side[t.cash_to]){
+    const it={kind:"cash",name:fmtM(t.cash_out)+" cash",src:t.abbr,dest:t.cash_to,
+              amount:t.cash_out,value:0};
+    side[t.cash_to].get.push(it); side[t.abbr].send.push(it);
+  }
+  // players by salary, biggest first; then picks in their box order; cash last
+  const rank=it=>it.kind==="pick"?1:it.kind==="cash"?2:0;
+  const order=l=>l.map((it,i)=>[it,i]).sort((a,b)=>rank(a[0])-rank(b[0])
+    ||(rank(a[0])===0?b[0].salary-a[0].salary:0)||a[1]-b[1]).map(x=>x[0]);
+  const worth=l=>l.reduce((s,it)=>s+(it.value||0),0);
+  const teams=trade.teams.map(t=>{
+    const T=DATA.teams[t.abbr]||{}, imp=res.impact.find(x=>x.abbr===t.abbr)||{};
+    const after=payAfter(t);
+    // two-way slots, on the engine's own count (TWO_WAY_SLOTS)
+    const tw=(t.two_way_size||0)+t.in_players.filter(p=>p.two_way).length
+      -t.out_players.filter(p=>p.two_way&&!p.snt_out).length;
+    return {abbr:t.abbr,name:T.name||t.abbr,color:TEAM_COLORS[t.abbr]||"",
+      logo:(DATA.logos||{})[t.abbr]||"",get:order(side[t.abbr].get),send:order(side[t.abbr].send),
+      salIn:salIn(t),salOut:salOut(t),before:t.payroll,after,status:capStatus(after),
+      hardCap:t.hard_cap,hardCapLabel:T.hard_cap_label||"",
+      rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
+      value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
+      issues:res.violations.filter(v=>v.team===t.abbr).length};
+  });
+  const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
+  return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,
+    violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade)})),
+    winner:res.legal&&best&&best.value>1?{name:best.name,value:best.value}:null};
+}
+// The live status beside each Make trade button. Nothing at all until a move
+// is staged: the page intro already says what to do, and Barrett had the idle
+// banner removed.
+function tradeStatus(res,anyMove){
+  if(!anyMove||!res) return "";
+  const k=res.violations.length;
+  return res.legal?`<span class="tstat ok">${ICON_OK}Trade works</span>`
+    :`<span class="tstat no">${ICON_NO}Doesn't work: ${k} issue${k>1?"s":""}</span>`;
+}
+function makeBtn(anyMove,where){
+  return `<button class="maketrade" data-make="${where}"`
+    +(anyMove?"":` disabled title="Move a player, pick or cash between the teams first"`)
+    +`>Make trade</button>`;
+}
+function summaryItemHTML(it,n){
+  const from=n>=3?"from "+it.src:"";
+  if(it.kind==="pick"){
+    const lg=(DATA.logos||{})[it.logoTeam];
+    const badge=it.swap?`<span class="pkrnd sw" aria-hidden="true">&#8644;</span>`
+      :`<span class="pkrnd${it.round===2?" r2":""}" aria-hidden="true">${it.round}</span>`;
+    // a slash gives no place to wrap a seven-team title (see pickHTML)
+    const wrap=s=>s.replace(/\//g,"/<wbr>");
+    return `<div class="tsi pick"><span class="tsav">${lg?`<img src="${esc(lg)}" alt="" loading="lazy">`:""}${badge}</span>`
+      +`<div class="tst"><div class="tsin">${wrap(esc(it.name))}</div>`
+      +`<div class="tsis">${wrap(esc([it.line,from].filter(Boolean).join(" · ")))}</div></div></div>`;
+  }
+  if(it.kind==="cash")
+    return `<div class="tsi cash"><span class="tsav" aria-hidden="true">$</span>`
+      +`<div class="tst"><div class="tsin">${esc(it.name)}</div>`
+      +(from?`<div class="tsis">${esc(from)}</div>`:"")+`</div></div>`;
+  // a card's bold "5" has its tooltip; a bare 5 in a sentence does not, so a
+  // plain count of seasons reads "5 yrs" here ("2+PO" stays the card's word)
+  const yrs=/^\d+$/.test(it.yrs||"")?it.yrs+(it.yrs==="1"?" yr":" yrs"):it.yrs;
+  const bits=it.kind==="snt"
+    ?[it.pos,fmtM(it.salary)+" first year","sign-and-trade"]
+    :[it.pos,fmtM(it.salary),yrs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
+  if(it.tpe) bits.push("into a trade exception");
+  if(from) bits.push(from);
+  return `<div class="tsi"><span class="tsav">${avatar(it.headshot,it.name)}</span>`
+    +`<div class="tst"><div class="tsin">${esc(it.name)}</div>`
+    +`<div class="tsis">${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
+}
+function summaryHTML(S,url,enter){
+  const k=S.violations.length;
+  let h=`<div class="tsum${enter?" enter":""}" role="region" aria-labelledby="tsumttl">`
+    +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button>`
+    +`<span class="tsdate">Rules checked as of ${esc(longDate(S.date))}</span></div>`
+    +`<div class="tsverdict ${S.legal?"ok":"no"}"><span class="tsicon">${S.legal?ICON_OK:ICON_NO}</span>`
+    +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works":"This trade doesn't work"}</h2>`
+    +`<div class="tsvs">${S.legal
+      ?"It clears salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates under the 2023 CBA."
+      :`It breaks ${k} rule${k>1?"s":""} of the 2023 CBA, listed below.`}</div></div></div>`;
+  if(k){
+    h+=`<div class="tsh">Why it doesn't work</div>`;
+    for(const v of S.violations)
+      h+=`<div class="vio">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
+        +`<div class="cite">${esc(v.cite)}</div></div>`;
+  }
+  if(S.notes.length){
+    h+=`<div class="tsh">Good to know</div>`;
+    for(const x of S.notes) h+=`<div class="note">${esc(x.message)}</div>`;
+  }
+  h+=`<div class="tsteams">`;
+  for(const T of S.teams){
+    const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
+    const hc=T.hardCap!=null
+      ?`<dt>Hard cap</dt><dd>${fmtM(T.hardCap)}${T.hardCapLabel?` (${esc(T.hardCapLabel)})`:""}, `
+        +(T.after>T.hardCap+1e-9?`${fmtM(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`)+`</dd>`
+      :"";
+    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}">`
+      +`<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
+      +`<span class="tsname">${esc(T.name)}</span>`
+      +(T.issues?`<span class="tsbad">${T.issues} issue${T.issues>1?"s":""}</span>`:"")+`</div>`
+      +`<div class="tslbl">Receives</div><div class="tsget">`
+      +(T.get.length?T.get.map(it=>summaryItemHTML(it,S.n)).join(""):`<div class="tsnone">Nothing</div>`)
+      +`</div>`
+      +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
+      +`<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
+      +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
+      +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}</dd>`
+      +`<dt title="${esc(BASIS_NOTE)}">After the trade<sup class="bq">?</sup></dt><dd>${esc(T.status)}</dd>`
+      +hc
+      +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
+      +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
+      +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl></div>`;
+  }
+  h+=`</div>`;
+  if(S.winner)
+    h+=`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, adding ${fmtM(S.winner.value)} in surplus value.</div>`;
+  h+=`<div class="sharerow"><button id="sharebtn">Copy trade link</button>`
+    +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div></div>`;
+  return h;
+}
+// ── end of the trade summary ─────────────────────────────────────────────────
+
 function render(){
   const teams=picked(), n=teams.length;
   const trade=buildTrade();
@@ -1309,13 +1662,28 @@ function render(){
   // render that switches between the two views, so the new one fades in once
   // rather than on every move.
   const start=n===0;
-  const enter=window.__tmStart!==undefined&&window.__tmStart!==start;
+  // tmEnter: Make trade or Edit trade just switched the view, so fade the new
+  // one in once, like the switch from the start list
+  const swapped=tmEnter; tmEnter=false;
+  const enter=(window.__tmStart!==undefined&&window.__tmStart!==start)||swapped;
   window.__tmStart=start;
+  // THE SUMMARY replaces the boards (Make trade). There is nothing to sum up
+  // without two teams and a move, so the builder comes back.
+  if(tmView==="summary"&&!(n>=2&&anyMove)) tmView="build";
+  if(tmView==="summary"){
+    html+=summaryHTML(tradeSummary(trade,res),shareURL(),enter);
+    root.innerHTML=html; wire(); fitFrame(); syncParentURL(); return;
+  }
   const slots=state.teams.length, canAdd=slots<4&&!start;
   const tools=(canAdd?`<button class="addbtn" id="addteam" title="Bring a third or fourth team into this trade">+ Add team</button>`:"")
     +((anyMove||Object.keys(state.order).length)
       ?`<button class="reset" id="resetbtn" title="Clear every move, cash amount, and arranged order; keeps the selected teams">Reset trade</button>`:"");
-  if(tools) html+=`<div class="boardtools">${tools}</div>`;
+  // With two teams picked the bar carries the live status and Make trade,
+  // which waits (disabled) until something moves.
+  const stat=n>=2?tradeStatus(res,anyMove):"";
+  const make=n>=2?makeBtn(anyMove,"top"):"";
+  if(tools||make)
+    html+=`<div class="boardtools">${stat?`<span class="tbstat">${stat}</span>`:""}${tools}${make}</div>`;
 
   if(start){
     const first=Math.max(0,state.teams.indexOf(""));
@@ -1469,43 +1837,12 @@ function render(){
   // the same instruction just crowded the empty state.
   if(n<2){ root.innerHTML=html; wire(); fitFrame(); syncParentURL(); return; }
 
-  html+=`<div class="verdict">`;
-  if(!anyMove){
-    // nothing staged: no verdict UI at all (idle banner removed per Barrett)
-  }else if(res.legal){
-    html+=`<div class="vband ok">TRADE WORKS under the 2023 CBA</div>`;
-  }else{
-    html+=`<div class="vband no">ILLEGAL TRADE: ${res.violations.length} rule violation${res.violations.length>1?"s":""}</div>`;
-    for(const v of res.violations)
-      html+=`<div class="vio">${esc(v.message)}<div class="cite">${esc(v.cite)}</div></div>`;
-  }
-  if(res) for(const x of res.notes)
-    html+=`<div class="note">${esc(x.message)}</div>`;
-  if(res){
-    html+=`<div class="impacts n${n}">`;
-    const deltas={};
-    for(const tt of trade.teams){
-      const vIn=tt.in_players.reduce((s,p)=>{const src=findOwner(p.name);return s+((src&&src.value)||0)},0);
-      const vOut=tt.out_players.reduce((s,p)=>{const src=findOwner(p.name);return s+((src&&src.value)||0)},0);
-      const dv=vIn-vOut; deltas[tt.abbr]=dv;
-      const ds=tt.in_players.reduce((s,p)=>s+p.salary,0)-tt.out_players.reduce((s,p)=>s+p.salary,0);
-      const imp=res.impact.find(x=>x.abbr===tt.abbr);
-      const cls=dv>1?"gd":(dv<-1?"bd":"");
-      html+=`<div class="icard"><div class="h">${esc(DATA.teams[tt.abbr].name)}</div>
-        <div class="r"><span class="lab">Payroll</span><span>${fmtM(imp.before)} &rarr; ${fmtM(imp.after)}</span></div>
-        <div class="r"><span class="lab">Salary delta</span><span>${ds>=0?"+":"-"}${fmtM(Math.abs(ds)).slice(1)}</span></div>
-        <div class="r"><span class="lab" title="Measured against TAX-basis team salary. The CBA tests the aprons on APRON-basis team salary, which also counts UNLIKELY incentives, so a team carrying them has less room here than this row shows. The gap is zero for about half the league and ran to 6.9M on one team in September.">Room to first apron<sup class="bq">?</sup></span><span>${CFG.apron1-imp.after<0?"-":""}${fmtM(Math.abs(CFG.apron1-imp.after)).slice(1)}</span></div>
-        <div class="r"><span class="lab">Roster</span><span>${imp.roster} players</span></div>
-        <div class="r"><span class="lab">Market value delta</span><span class="${cls}">${dv>=0?"+":"-"}${fmtM(Math.abs(dv)).slice(1)}</span></div></div>`;
-    }
-    html+=`</div>`;
-    const best=Object.entries(deltas).sort((x,y)=>y[1]-x[1])[0];
-    if(res.legal&&best&&Math.abs(best[1])>1)
-      html+=`<div class="winline">By HoopsValue market value, ${esc(DATA.teams[best[0]].name)} win this trade, adding ${fmtM(best[1])} in surplus value.</div>`;
-    html+=`<div class="sharerow"><button id="sharebtn">Copy trade link</button>
-      <input id="shareurl" readonly value="${esc(shareURL())}"></div>`;
-  }
-  html+=`</div>`;
+  // Under the boards: the same status and Make trade again, for whoever is at
+  // the bottom of a long roster. Nothing here until a move is staged (the idle
+  // banner was removed at Barrett's request). The full verdict, the payroll
+  // and value per team, and the share link now live in the summary.
+  if(anyMove)
+    html+=`<div class="tradebar ${res.legal?"ok":"no"}">${tradeStatus(res,true)}${makeBtn(true,"bottom")}</div>`;
   root.innerHTML=html;
   wire();
   syncParentURL();
@@ -1571,6 +1908,57 @@ function fitFrame(){
     }
   }catch(e){}
 }
+// ── Make trade / Edit trade and the page's scroll ────────────────────────────
+// The frame sizes itself to its content, so the PARENT page scrolls (Streamlit's
+// stMain, under the site's two fixed nav bars). The summary is far shorter than
+// the boards: opened from the button under a long roster, the page would be left
+// scrolled past its end. So the summary is brought to the top of the view, just
+// under the nav, and Edit trade puts the page back where it was.
+function pageScroller(){
+  try{
+    const fe=window.frameElement; if(!fe) return null;
+    const pw=fe.ownerDocument.defaultView;
+    for(let el=fe.parentElement;el&&el!==fe.ownerDocument.body;el=el.parentElement){
+      const oy=pw.getComputedStyle(el).overflowY;
+      if((oy==="auto"||oy==="scroll")&&el.scrollHeight>el.clientHeight+1) return el;
+    }
+    return fe.ownerDocument.scrollingElement;
+  }catch(e){return null;}
+}
+// The bottom of the fixed bars stacked at the top of the view. The sub-nav
+// sits UNDER the top nav (top 48px), so a test for "starts at the top" missed
+// it and parked a three-team summary's Edit trade button under the sub-nav;
+// a shorter summary hid the bug because the page could not scroll that far.
+function navBottom(){
+  try{
+    let b=0;
+    for(const el of window.frameElement.ownerDocument.querySelectorAll(".top-nav,.sub-nav")){
+      const r=el.getBoundingClientRect();
+      if(r.height>0&&r.bottom>0&&r.top<200) b=Math.max(b,r.bottom);
+    }
+    return b;
+  }catch(e){return 0;}
+}
+function openSummary(){
+  const before=pageScroller(); tmScroll=before?before.scrollTop:null;
+  tmView="summary"; tmEnter=true; render();
+  try{
+    const fe=window.frameElement, sc=pageScroller();
+    if(fe&&sc){
+      const top=fe.getBoundingClientRect().top+root.getBoundingClientRect().top;
+      const want=navBottom()+12;
+      if(Math.abs(top-want)>1) sc.scrollTop+=top-want;
+    }else if(!fe) root.scrollIntoView({block:"start"});
+  }catch(e){}
+  const h=document.getElementById("tsumttl"); if(h) h.focus({preventScroll:true});
+}
+function closeSummary(){
+  tmView="build"; tmEnter=true; render();
+  const sc=pageScroller(); if(sc&&tmScroll!=null) sc.scrollTop=tmScroll;
+  tmScroll=null;
+  const b=root.querySelector(`[data-make="${tmOpener}"]`)||root.querySelector("[data-make]");
+  if(b) b.focus({preventScroll:true});
+}
 function themeSync(){
   // follow the parent app's theme at runtime (same-origin srcdoc): sample the
   // painted background's luminance rather than remounting with new tokens
@@ -1606,13 +1994,6 @@ try{
 }catch(e){}
 window.addEventListener("load",fitFrame);
 
-function findOwner(name){
-  for(const a of Object.keys(DATA.teams)){
-    const p=DATA.teams[a].players.find(x=>x.n===name);
-    if(p) return p;
-  }
-  return null;
-}
 
 // "3", "1+TO", "2+PO", "2NG" -- guaranteed years, then what follows them, with
 // 2026-27 as year one. KEEP IN SYNC with the identical block in rosters.html.
@@ -1798,7 +2179,6 @@ function pickHTML(pk,src,key,inZone,asSwap,dest,canOrder){
   const others=picked().filter(x=>x!==src);
   const rnd=pk.round||1;
   const isRight=!!pk.swap_right;
-  const swapOnly=!!pk.swap_only;
   let btn;
   if(inZone){
     btn=`<button class="mv" data-return="${key}">&larr; return</button>`;
@@ -1809,15 +2189,14 @@ function pickHTML(pk,src,key,inZone,asSwap,dest,canOrder){
   const lbl=pickTitle(pk,src,inZone,asSwap,dest);
   // a pool share is titled by its group, so it wears the round badge and its
   // own logo like any pick; only one that can move ONLY as a swap keeps the
-  // swap badge, which is the one cue that it trades as a swap
-  const poolShare=pk.kind==="pool"&&!swapOnly;
-  const best=!poolShare&&!isRight&&!asSwap&&pk.end==="best"&&!!pk.cpty;
-  const worst=!poolShare&&!isRight&&!asSwap&&pk.end==="worst";
-  const badge=(isRight||asSwap||best||worst)
-    ?`<div class="pkrnd sw" title="${worst?"Another team can swap this pick for a better one":"Ends with the better pick of a swap"}">&#8644;</div>`
+  // swap badge, which is the one cue that it trades as a swap. pickFace holds
+  // that rule; the Make trade summary draws its picks from it too.
+  const face=pickFace(pk,asSwap);
+  const badge=face.swap
+    ?`<div class="pkrnd sw" title="${face.worst?"Another team can swap this pick for a better one":"Ends with the better pick of a swap"}">&#8644;</div>`
     :`<div class="pkrnd${rnd===2?" r2":""}">${rnd}</div>`;
   // the best end shows the team it can swap INTO, matching its title
-  const lt=best?pk.cpty.split("/")[0]:pk.origin;
+  const lt=face.logoTeam;
   const logo=DATA.logos&&DATA.logos[lt]
     ?`<div class="pkwrap"><img loading="lazy" src="${DATA.logos[lt]}" alt="">${badge}</div>`
     :`<div class="noimg" style="border-radius:6px"></div>`;
@@ -1825,13 +2204,9 @@ function pickHTML(pk,src,key,inZone,asSwap,dest,canOrder){
   // checked terms in one fixed vocabulary with team codes ("best of BOS/SAS
   // (BOS No. 1 protected)", "protected 1-4; else LAL 2027 2nd"). Escaped: an
   // older fallback interpolated swap_with raw, which is how a row naming
-  // itself printed "worst pick between SAS and SAS".
-  // the receiver's own pick that year, the other side of a staged swap
-  const destOwn=(asSwap&&dest)?((DATA.teams[dest]||{}).picks||[]).find(p=>p.origin===dest
-    &&String(p.year)===String(pk.year)&&(p.round||1)===(pk.round||1)):null;
-  const sub=(asSwap&&dest)?esc(stagedSwapLine(pk,dest,destOwn))
-    :pk.card?esc(pk.card)
-    :isRight?"swap right":swapOnly?"subject to a swap":"draft pick";
+  // itself printed "worst pick between SAS and SAS". pickLine holds the
+  // words (a staged swap spells out both sides); the summary reads it too.
+  const sub=esc(pickLine(pk,asSwap,dest));
   // A slash gives the browser no place to wrap, so a seven-team pool title
   // ("2027 GSW/HOU/IND/MIA/OKC/PHI/PHX 2nd (Worst)") was cut to
   // "GSW/HOU/IND/MIA/O...": allow a break after every slash, in both lines.
@@ -1951,6 +2326,10 @@ function wire(){
     const shut=()=>{root.querySelectorAll(".tmenu").forEach(m=>{m.hidden=true;});fitFrame();};
     document.addEventListener("click",shut);
     document.addEventListener("keydown",e=>{if(e.key==="Escape") shut();});
+    // Escape also leaves the summary, the way it closes a menu
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&tmView==="summary") closeSummary();
+    });
   }
   const add=document.getElementById("addteam");
   if(add) add.onclick=()=>{                      // adding disturbs nothing
@@ -1991,6 +2370,12 @@ function wire(){
       navigator.clipboard.writeText(url.value).then(done).catch(()=>{document.execCommand("copy");done();});
     else{document.execCommand("copy");done();}
   };
+  // Make trade and Edit trade swap the boards and the summary
+  root.querySelectorAll("[data-make]").forEach(b=>{
+    b.onclick=()=>{ if(!b.disabled){ tmOpener=b.dataset.make; openSummary(); } };
+  });
+  const back=document.getElementById("tsback");
+  if(back) back.onclick=closeSummary;
   // drag and drop
   root.querySelectorAll(".card").forEach(c=>{
     c.addEventListener("dragstart",e=>{
