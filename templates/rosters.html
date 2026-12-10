@@ -7,6 +7,9 @@ theme toggle. No network calls except headshot and logo images. -->
 <div id="ro-root"></div>
 <style>
 :root { __THEME__ }
+/* iOS Safari enlarges text on its own when a phone turns sideways; pin it
+   so a landscape phone reads the same sizes as a portrait one. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body.light { __THEME_LIGHT__ }
 *{box-sizing:border-box;margin:0}
 body{background:transparent;color:var(--fg1);
@@ -377,6 +380,31 @@ body:not(.light) .tbtn:not(.on):not(:hover){background:rgba(255,255,255,.05)}
   border-radius:4px;background:var(--track);color:var(--fg5);font-size:.62rem;font-weight:800;
   text-align:center}
 .drank.top{background:var(--teal);color:#fff}
+/* PHONES (2026-12-10). Under 620px the depth chart is one column, and each card
+   kept its column shape: photo on top, everything centred, about 150px tall, so
+   a fifteen-man team ran past 4,700px. A row reads the same facts at about a
+   third of the height: photo, name over score, money on the right, the depth
+   rank in the left margin. */
+@media(max-width:620px){
+  .dcard{display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:.65rem;
+    row-gap:.05rem;align-items:center;text-align:left;padding:.45rem .7rem .45rem 2rem}
+  .dcard img,.dcard .noimg{grid-column:1;grid-row:1 / span 3;width:40px;height:40px;margin:0}
+  .dcard .nm{grid-column:2;grid-row:1;font-size:.88rem}
+  .dcard .bs{grid-column:2;grid-row:2;font-size:.72rem}
+  .dcard .injb{grid-column:2;grid-row:3;justify-self:start;margin-top:.15rem}
+  .dcard .sal{grid-column:3;grid-row:1;margin-top:0;text-align:right;font-size:.86rem}
+  .dcard .vd{grid-column:3;grid-row:2;text-align:right}
+  .drank{top:50%;left:.5rem;transform:translateY(-50%)}
+}
+/* What a card's tooltip carries, opened by a tap (a phone has no hover):
+   the depth card's note, years, pin reason and injury detail in a panel under
+   it, and the list card's one-line contract note unfolded in place. */
+.dtip{margin:-6px 0 8px;padding:.5rem .7rem .45rem;border:1px solid var(--line);border-top:none;
+  border-radius:0 0 11px 11px;background:var(--panel);font-size:.74rem;line-height:1.4;
+  color:var(--fg3);text-align:left}
+.dtip div+div{margin-top:.25rem}
+.dcard.tipopen{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.card .deal.full{white-space:normal;overflow:visible;text-overflow:clip}
 .ltable{width:100%;border-collapse:collapse;font-size:.8rem}
 .ltable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:.63rem;
   font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--fg5);
@@ -396,6 +424,17 @@ body:not(.light) .tbtn:not(.on):not(:hover){background:rgba(255,255,255,.05)}
 .lteam img{width:22px;height:22px;object-fit:contain;flex:0 0 22px}
 .lteam b{font-weight:700}
 .lteam .ab{color:var(--fg5);font-size:.7rem;font-weight:800;letter-spacing:.03em}
+/* PHONES: the league table's team column was 235px of a 311px view, so every
+   number sat off to the right with nothing to say whose row it was. Under
+   620px the column is logo + abbreviation, frozen while the rest scrolls,
+   on an opaque fill so the scrolling cells pass under it cleanly. */
+@media(max-width:620px){
+  .lteam b{display:none}
+  .ltable td:first-child,.ltable th:first-child{position:sticky;left:0;z-index:1;
+    box-shadow:inset -1px 0 0 var(--line)}
+  .ltable td:first-child{background:var(--card)}
+  .ltable th:first-child{z-index:2}
+}
 .pill{display:inline-block;padding:.02rem .4rem;border-radius:99px;font-size:.66rem;font-weight:800;
   border:1px solid var(--line);color:var(--fg4)}
 .pill.under{border-color:var(--blue);color:var(--blue)}
@@ -1136,7 +1175,7 @@ function leagueTable(){
                 ["val", "Model value"], ["sur", "Surplus"], ["tpe", "Exceptions"],
                 ["picks", "Picks, 1st / 2nd"]];
   let h = `<div class="panel"><div class="secl"><span class="bar"></span>All 30 teams
-    <span class="cnt">click a team for its full roster</span></div>
+    <span class="cnt">pick a team for its full roster</span></div>
     <div style="overflow-x:auto"><table class="ltable"><thead><tr>`;
   for (const [k, lbl] of cols)
     h += `<th class="${state.lsort === k ? "on" : ""}" data-lsort="${k}" tabindex="0"
@@ -1307,6 +1346,37 @@ function themeSync(){
     }
   }catch(e){}
 }
+
+// PHONES (2026-12-10). The depth card's tooltip holds the contract note, the
+// years left, why a player is pinned to his spot and the injury detail, and
+// the list card's contract line is cut to one row with the rest in a tooltip.
+// A phone has no hover, so none of that was reachable. A tap (touch or pen;
+// a mouse still hovers) opens the depth card's text under it and unfolds the
+// list card's line. The name link keeps its own job.
+let lastPointer = "";
+document.addEventListener("pointerdown", e => { lastPointer = e.pointerType || ""; }, true);
+function tapMode(){
+  if (lastPointer) return lastPointer === "touch" || lastPointer === "pen";
+  return !!(window.matchMedia && matchMedia("(hover: none)").matches);
+}
+document.addEventListener("click", e => {
+  if (!tapMode() || e.target.closest("a,button,input,select,label,textarea")) return;
+  const deal = e.target.closest(".card .deal");
+  if (deal) { deal.classList.toggle("full"); return; }
+  const c = e.target.closest(".dcard");
+  if (!c) return;
+  const wasOpen = !!(c.nextElementSibling && c.nextElementSibling.classList.contains("dtip"));
+  document.querySelectorAll(".dtip").forEach(x => x.remove());
+  document.querySelectorAll(".dcard.tipopen").forEach(x => x.classList.remove("tipopen"));
+  if (wasOpen) return;
+  const lines = (c.getAttribute("title") || "").split(" | ").map(x => x.trim()).filter(Boolean);
+  if (!lines.length) return;
+  const d = document.createElement("div");
+  d.className = "dtip";
+  d.innerHTML = lines.map(x => `<div>${esc(x)}</div>`).join("");
+  c.after(d);
+  c.classList.add("tipopen");
+});
 
 state.team = DATA.initial && T[DATA.initial] ? DATA.initial : null;
 themeSync();

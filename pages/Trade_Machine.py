@@ -49,8 +49,9 @@ _TODAY = today_et()
 
 st.title("Trade Machine")
 st.caption(
-    "Pick two to four teams, then drag players and picks between them to "
-    "simulate potential trades. Rosters are the real 2026-27 books."
+    "Pick two to four teams, then drag players and picks between them (on a "
+    "phone, tap one) to simulate potential trades. Rosters are the real "
+    "2026-27 books."
 )
 
 

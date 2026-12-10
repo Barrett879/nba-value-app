@@ -6,6 +6,9 @@ mismatch shows a loud red banner. No network calls except headshot images. -->
 <div id="tm-root"></div>
 <style>
 :root { __THEME__ }
+/* iOS Safari enlarges text on its own when a phone turns sideways; pin it
+   so a landscape phone reads the same sizes as a portrait one. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body.light { __THEME_LIGHT__ }
 *{box-sizing:border-box;margin:0}
 body{background:transparent;color:var(--fg1);
@@ -613,10 +616,52 @@ body{background:transparent;color:var(--fg1);
    does not zoom back out. The team filter is focus()ed the moment the picker
    opens, so merely tapping "Select a team" jerked the page into a zoomed
    state. 16px is the threshold, not a preference -- keep these at 16 on
-   touch widths even though they read large. */
+   touch widths even though they read large. ".gsearch .gfilter" is listed on
+   its own because that rule (.86rem) outranks a bare .gfilter: the picker's
+   "Search teams" box measured 13.76px on a 375px phone, so this fix never
+   reached the one box a first visit taps. */
 @media(max-width:760px){
-  .tfilter,.gfilter,.fasal,.cashrow input,.sharerow input{font-size:16px}
+  .tfilter,.gfilter,.gsearch .gfilter,.fasal,.cashrow input,.sharerow input{font-size:16px}
 }
+/* PHONES (2026-12-10). The boards stack under 900px, so the team a player is
+   going to sits a screen or more below him, and phone browsers do not drag
+   web content reliably anyway: until this, a phone could not build a trade at
+   all. A tap on a card (touch or pen; a mouse still drags) opens .mvsheet
+   under it, one button per other team in the trade plus the way back, and
+   the button calls the same moveTo() a drop does, so every rule placeMove
+   enforces applies unchanged. */
+.mvsheet{position:absolute;z-index:60;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.24);padding:.5rem .5rem .35rem}
+.mvsheet .mvt{font-size:.66rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--fg4);padding:.15rem .3rem .35rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvsheet button{display:flex;align-items:center;gap:.55rem;width:100%;min-height:44px;
+  margin:0 0 .3rem;padding:.4rem .7rem;border:1px solid var(--line);border-radius:9px;
+  background:var(--panel);color:var(--fg1);font:inherit;font-size:.88rem;font-weight:700;
+  text-align:left;cursor:pointer}
+.mvsheet button img{width:24px;height:24px;object-fit:contain;flex:0 0 24px}
+.mvsheet button.home{color:var(--fg3);font-weight:600}
+.mvsheet button.cancel{justify-content:center;border:none;background:none;min-height:40px;
+  color:var(--fg4);font-weight:600;margin:0}
+.card.picked{outline:2px solid var(--teal);outline-offset:1px}
+.mvdone{position:absolute;z-index:60;background:var(--teal);color:#062320;font-size:.8rem;
+  font-weight:800;border-radius:9px;padding:.45rem .75rem;pointer-events:none;
+  box-shadow:0 8px 22px rgba(0,0,0,.2);transition:opacity .25s}
+/* The receive box's instruction names the gesture the visitor actually has. */
+.zl .zl-t{display:none}
+@media (hover:none),(pointer:coarse){.zl .zl-d{display:none}.zl .zl-t{display:inline}}
+/* Two teams at 375px: logo, name, caret, hard-cap chip and payroll in one row
+   left the name a single letter ("A..."). The chip moves under the cap bar,
+   which is what the header already does from three teams on; its copy there
+   is .dup, hidden on wider screens (and its line with it when it is alone). */
+.hcline .hcap.dup{display:none}
+.hcline:not(:has(> :not(.dup))){display:none}
+@media(max-width:560px){
+  .phead .hcap{display:none}
+  .hcline .hcap.dup{display:inline-block;margin-left:0}
+  .hcline:not(:has(> :not(.dup))){display:block}
+  .hcline .hcap.dup + .dead{margin-left:.4rem}
+}
+@media(max-width:400px){.ptab{padding:.34rem .42rem;letter-spacing:0}}
     .bq{font-size:.62em;opacity:.5;margin-left:2px;cursor:help}
 </style>
 <script>
@@ -1841,6 +1886,7 @@ function summaryHTML(S,url,enter){
 // ── end of the trade summary ─────────────────────────────────────────────────
 
 function render(){
+  closeMoveSheet();
   const teams=picked(), n=teams.length;
   const trade=buildTrade();
   const anyMove=Object.keys(state.moves).length>0||teams.some(a=>Number(state.cash[a]||0)>0);
@@ -1957,7 +2003,9 @@ function render(){
     const deadChip=(T.dead||0)>0.049
       ?`<span class="dead" title="Dead money: ${fmtM(T.dead)} still owed to players who are no longer on the roster (buyouts, waivers, stretched contracts). It counts against the cap, the tax line and both aprons in full, so it is inside the payroll above, but it belongs to nobody in the list below.">includes ${fmtM(T.dead)} dead</span>`
       :"";
-    const underBar=(hcInHead?"":hcChip)+deadChip;
+    // On a phone the chip leaves the header even at two teams (CSS, max-width
+    // 560px), so its copy rides under the bar too, hidden on wider screens.
+    const underBar=(hcInHead?hcChip.replace('class="hcap"','class="hcap dup"'):hcChip)+deadChip;
     const logo=DATA.logos&&DATA.logos[a]
       ?`<img class="plogo" loading="lazy" src="${DATA.logos[a]}" alt="">`:"";
     const cb=capbar(T,after,active);
@@ -1988,7 +2036,7 @@ function render(){
     html+=`<div class="ptabs">`+TABS.map(t=>{const [k,label,n]=t, o=open(t);
       return `<button class="ptab${k===cur?" on":""}${o?"":" empty"}" data-tab="${k}" data-tabteam="${a}"
         ${o?"":"disabled"}>${label}<span class="tcount">${n}</span></button>`;}).join("")+`</div>
-      <div class="zone" data-drop="${a}"><div class="zl">Receives (drag players or picks here)</div>`;
+      <div class="zone" data-drop="${a}"><div class="zl"><span class="zl-d">Receives (drag players or picks here)</span><span class="zl-t">Receives (tap a player or pick to move it)</span></div>`;
     // two or more picks here can be dragged into any order (see orderZone)
     const canOrder=incoming.filter(([key])=>isZoneKey(key)).length>1;
     for(const [key,mv] of incoming){
@@ -2627,6 +2675,12 @@ function wire(){
       state._faSal=inp?Math.round(Math.max(1,Number(inp.value)||0)*10)/10:null;
     });
     c.addEventListener("dragend",()=>{c.classList.remove("dragging"); dragKey=null;});
+    // a tap (touch or pen) opens the move menu; a mouse keeps dragging
+    if(c.dataset.key) c.addEventListener("click",e=>{
+      if(!tapMode()||e.target.closest("button,input,a,select,label,textarea")) return;
+      e.preventDefault(); e.stopPropagation();
+      openMoveSheet(c);
+    });
   });
   // A Receives box. A player dropped here joins the roster, and a team's own
   // pick goes home. Any other pick lands at the spot under the pointer, shown by
@@ -2690,6 +2744,73 @@ function wire(){
     });
   });
 }
+
+// ---- tap to move (phones) ----------------------------------------------------
+// The pointer that pressed last decides: touch and pen get the menu, a mouse
+// keeps its drag. With no pointer seen yet, a device that cannot hover counts.
+let lastPointer="";
+document.addEventListener("pointerdown",e=>{lastPointer=e.pointerType||"";},true);
+function tapMode(){
+  if(lastPointer) return lastPointer==="touch"||lastPointer==="pen";
+  return !!(window.matchMedia&&matchMedia("(hover: none)").matches);
+}
+function closeMoveSheet(){
+  document.querySelectorAll(".mvsheet").forEach(s=>s.remove());
+  document.querySelectorAll(".card.picked").forEach(c=>c.classList.remove("picked"));
+}
+function placeFloat(el,card){
+  const r=card.getBoundingClientRect(), W=document.documentElement.clientWidth;
+  const w=Math.min(Math.max(r.width,220),W-16);
+  el.style.width=w+"px";
+  el.style.left=Math.max(8,Math.min(r.left+window.scrollX,W-w-8))+"px";
+  el.style.top=(r.bottom+window.scrollY+6)+"px";
+}
+function openMoveSheet(card){
+  closeMoveSheet();
+  const key=card.dataset.key;
+  if(!key||!isAsset(key)) return;
+  const src=key.split("|")[1];
+  const at=(state.moves[key]||{}).to||src;
+  const dests=picked().filter(t=>t!==at);
+  if(!dests.length) return;
+  const nm=(card.querySelector(".nm")||card).textContent.trim();
+  const logo=t=>DATA.logos&&DATA.logos[t]?`<img src="${DATA.logos[t]}" alt="">`:"";
+  const sheet=document.createElement("div");
+  sheet.className="mvsheet"; sheet.setAttribute("role","dialog");
+  sheet.setAttribute("aria-label","Move "+nm);
+  sheet.innerHTML=`<div class="mvt">Move ${esc(nm)}</div>`
+    +dests.map(t=>`<button type="button" data-mvto="${t}"${t===src?' class="home"':""}>${logo(t)}`
+      +`${t===src?"Back to ":"Send to "}${esc(DATA.teams[t].name)}</button>`).join("")
+    +`<button type="button" class="cancel">Cancel</button>`;
+  document.body.appendChild(sheet);
+  placeFloat(sheet,card);
+  card.classList.add("picked");
+  sheet.addEventListener("click",e=>{
+    e.stopPropagation();
+    const b=e.target.closest("button"); if(!b) return;
+    const dest=b.dataset.mvto;
+    if(!dest){ closeMoveSheet(); return; }
+    // a sign-and-trade card carries the salary typed into it, as a drag does
+    const inp=card.querySelector("input.fasal");
+    state._faSal=inp?Math.round(Math.max(1,Number(inp.value)||0)*10)/10:null;
+    const r=card.getBoundingClientRect();
+    closeMoveSheet();
+    moveTo(key,dest);
+    const done=document.createElement("div");
+    done.className="mvdone";
+    done.textContent=(dest===src?"Back to ":"Sent to ")+DATA.teams[dest].name;
+    done.style.left=Math.max(8,r.left+window.scrollX)+"px";
+    done.style.top=(r.top+window.scrollY)+"px";
+    document.body.appendChild(done);
+    setTimeout(()=>{done.style.opacity="0";},1300);
+    setTimeout(()=>done.remove(),1700);
+  });
+  try{ sheet.scrollIntoView({block:"nearest",behavior:"smooth"}); }catch(e){}
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".mvsheet")) closeMoveSheet();
+});
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeMoveSheet(); });
 
 function moveTo(key,dest){
   // a drop on a team's box or anywhere on its board (placeMove has the rules)

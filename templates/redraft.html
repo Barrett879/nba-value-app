@@ -17,6 +17,9 @@
      reach either. A drag therefore works between things that are on screen
      together, and tapping covers the rest. -->
 <style>
+/* iOS Safari enlarges text on its own when a phone turns sideways; pin it
+   so a landscape phone reads the same sizes as a portrait one. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root{ __THEME__ }
 body.light{ __THEME_LIGHT__ }
 *{box-sizing:border-box}

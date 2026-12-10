@@ -433,6 +433,10 @@ a.t10-row:hover .t10-name{color:var(--accent-teal);}
     font-variant-numeric:tabular-nums;white-space:nowrap;}
 .t10-up{color:var(--value-good);} .t10-dn{color:var(--value-bad);} .t10-na{color:var(--fg-5);}
 @media (max-width:640px){.t10-who{flex-basis:120px;}.t10-team{display:none;}}
+/* Under 360px (iPhone SE size) the fixed parts of a row add up to more than
+   the screen, and every row pushed the whole page 16px sideways. The bar goes
+   (the score beside it says the same thing) and the name takes what is left. */
+@media (max-width:359px){.t10-track{display:none;}.t10-who{flex:1 1 auto;}a.t10-row{gap:.45rem;}}
 </style>
 <div class="t10-wrap">""" + "".join(_t10_rows) + "</div>", unsafe_allow_html=True)
 st.caption("Bar = current Barrett Score · ▲ / ▼ = change vs prior season")
@@ -977,7 +981,7 @@ with tog_c:
 # ── Graph mode (flexible scatter; defaults match the old Salary view) ─────────
 if show_graph_mode:
     render_rail("Explore", "Graph Mode", meta=season)
-    st.caption("Plot any two metrics against each other. Pick X, Y, and color, then hover any dot for player detail.")
+    st.caption("Plot any two metrics against each other. Pick X, Y, and color, then tap or hover on any dot for player detail.")
 
     # Drop rows with no salary data — they cluster at $0 and obscure salary axes.
     _n_no_salary = (display["salary"] <= 0).sum()

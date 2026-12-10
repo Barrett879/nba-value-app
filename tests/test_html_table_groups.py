@@ -118,7 +118,8 @@ def _render(monkeypatch, **kw):
 
 def test_html_table_marks_where_each_group_starts(monkeypatch):
     body = _render(monkeypatch, group_col="Season")
-    assert '<table class="hv-table" data-group="1">' in body
+    # hv-sticky1: the first column is the name, which a phone keeps frozen
+    assert '<table class="hv-table hv-sticky1" data-group="1">' in body
     rows = re.findall(r"<tr(?: class=\"hv-grp-start\")?>", body.split("<tbody>")[1])
     starts = ['class="hv-grp-start"' in r for r in rows]
     assert starts == [True, True, False, True, False]
@@ -126,7 +127,7 @@ def test_html_table_marks_where_each_group_starts(monkeypatch):
 
 def test_html_table_without_a_group_is_unchanged(monkeypatch):
     body = _render(monkeypatch)
-    assert '<table class="hv-table">' in body
+    assert '<table class="hv-table hv-sticky1">' in body
     assert "data-group" not in body and "hv-grp-start" not in body
 
 
@@ -162,4 +163,4 @@ def test_the_host_is_named_after_the_content(monkeypatch):
     assert tag(other) != tag(same_a)
     assert same_a.endswith(f"</{tag(same_a)}></div>")
     # the wrap still holds the table directly: app.py styles `.hv-table-wrap > table`
-    assert re.search(r'<div class="hv-table-wrap"[^>]*><table class="hv-table"', same_a)
+    assert re.search(r'<div class="hv-table-wrap"[^>]*><table class="hv-table[^"]*"', same_a)

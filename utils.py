@@ -1409,6 +1409,18 @@ def theme_fig(fig):
     on-bar label colours are left to the chart (saturated accents read on both).
     """
     dark = st.session_state.get("theme_dark", THEME_DEFAULT_DARK)
+    # Phones: a swipe that starts on a chart must scroll the PAGE. Plotly's
+    # default dragmode ("zoom") cancels the touch, so a finger landing on any
+    # full-width chart zoomed it instead, and with 16px of margin there was
+    # nowhere else to put it. With dragmode off Plotly leaves the touch alone;
+    # hover labels still work (a tap shows one). Desktop loses drag-to-zoom,
+    # which none of these charts offered on purpose (the one chart with a
+    # modebar keeps its zoom button). A figure that sets a dragmode keeps it.
+    try:
+        if fig.layout.dragmode is None:
+            fig.update_layout(dragmode=False)
+    except Exception:
+        pass
     # Hover tooltip: Plotly's default is a light box with light text, which is
     # unreadable in dark mode. Pin an explicit, theme-matched hoverlabel in BOTH
     # modes (dark panel + light text on dark; light panel + dark text on light).
@@ -1849,6 +1861,71 @@ table.hv-table{width:100%;border-collapse:collapse;font-size:0.85rem;
    by the coloured dot beside the name, not by the text. */
 .hv-tlink{color:inherit !important;text-decoration:none;}
 .hv-tlink:hover{color:var(--sky);text-decoration:underline;}
+/* Phones. A wide table scrolls sideways inside its box, and on a 375px screen
+   that put everything after the name off-screen with nothing to say whose row
+   it was: the homepage board showed #, Player, Team, Pos and half the score,
+   and Salary, Value and +/- sat 784px out. html_table() tags the table
+   hv-sticky1 (its first column is the name) or hv-sticky2 ("#" then the name),
+   and those columns stay frozen while the rest scrolls under them. Headers
+   wrap, so a column is as wide as its numbers rather than its title ("2026-27
+   BARRETT SCORE" took 150px over a five-character figure). The box is capped
+   below the screen height, so a finger always has page to scroll with: at its
+   desktop 760px the board was a scroll trap filling the whole phone. Frozen
+   cells need an opaque fill (the zebra tint is translucent), so the tint is
+   laid over the solid panel. Rank cells are a fixed width because the name
+   column's left offset has to equal it. */
+@media (max-width:760px){
+  .hv-table-wrap{max-height:min(var(--hv-maxh,560px),70vh) !important;
+    max-height:min(var(--hv-maxh,560px),70svh) !important;}
+  .hv-table thead th{white-space:normal;vertical-align:bottom;line-height:1.2;
+    padding:.5rem .5rem;}
+  .hv-table tbody td{padding:.45rem .55rem;}
+  .hv-sticky1 tr>:first-child:not([colspan]),
+  .hv-sticky2 tr>:nth-child(-n+2):not([colspan]){position:sticky;z-index:2;}
+  .hv-sticky1 tr>:first-child:not([colspan]),
+  .hv-sticky2 tr>:first-child:not([colspan]){left:0;}
+  .hv-sticky2 tr>:first-child:not([colspan]){box-sizing:border-box;width:2.6rem;
+    min-width:2.6rem;max-width:2.6rem;padding-left:.4rem;padding-right:.35rem;}
+  .hv-sticky2 tbody tr>td:first-child:not([colspan]){font-size:.78rem;}
+  /* 1px under the rank cell's edge: the two frozen cells met at a fractional
+     x (58.59px), and at 2x the seam left a one-device-pixel sliver of the
+     scrolling columns showing through, a different glyph fragment per row */
+  .hv-sticky2 tr>:nth-child(2):not([colspan]){left:calc(2.6rem - 1px);}
+  .hv-sticky1 tbody tr>td:first-child:not([colspan]),
+  .hv-sticky2 tbody tr>td:nth-child(2):not([colspan]){white-space:normal;
+    min-width:6.5rem;box-shadow:inset -1px 0 0 var(--panel-line);}
+  .hv-sticky1 thead th:first-child,
+  .hv-sticky2 thead th:nth-child(2){box-shadow:inset -1px 0 0 var(--panel-line);}
+  .hv-sticky1 tbody tr:not(.hv-det-row)>td:first-child:not([colspan]),
+  .hv-sticky2 tbody tr:not(.hv-det-row)>td:nth-child(-n+2):not([colspan]){
+    background:var(--panel-solid);}
+  .hv-sticky1 tbody tr:not(.hv-det-row):nth-child(even)>td:first-child:not([colspan]),
+  .hv-sticky2 tbody tr:not(.hv-det-row):nth-child(even)>td:nth-child(-n+2):not([colspan]){
+    background:linear-gradient(var(--row-tint),var(--row-tint)),var(--panel-solid);}
+  .hv-sticky1 thead th:first-child,
+  .hv-sticky2 thead th:nth-child(-n+2){z-index:3;}
+}
+/* The stat panel a tapped row opens (html_table(detail=...)) is a row spanning
+   the whole table, two or three phone screens wide, with its ten bars five
+   across that width, so a phone saw one or two of them. On a phone the panel
+   is pinned to the visible part of the box, one screen wide, two bars across,
+   beside the frozen rank column when there is one. (Its cell spans from the
+   name column to the table's end, and a sticky box cannot leave its cell, so
+   the lead cells stay: hidden, the cell stopped a column short and the panel
+   slid off the screen once the table was swiped.) */
+@media (max-width:760px){
+  .hv-det-row>td>.pbars{position:sticky;left:0;box-sizing:border-box;
+    width:calc(100vw - 2rem - 2px);}
+  .hv-sticky2 .hv-det-row>td>.pbars{left:2.6rem;width:calc(100vw - 2rem - 2px - 2.6rem);}
+  .pbrow{grid-template-columns:repeat(2,minmax(0,1fr));gap:.05rem .9rem;}
+}
+/* A phone on its side is wider than 760px but only ~390px tall, and there the
+   board kept its 760px box: every swipe on it scrolled the table, not the
+   page. The same cap, by height. */
+@media (max-height:500px){
+  .hv-table-wrap{max-height:min(var(--hv-maxh,560px),70vh) !important;
+    max-height:min(var(--hv-maxh,560px),70svh) !important;}
+}
 </style>
 """
 
@@ -2008,6 +2085,13 @@ def _css_len(v) -> str:
     return v if isinstance(v, str) else f"{v}px"
 
 
+# html_table: the column names that mark a row's identity, which a phone keeps
+# frozen while the rest of a wide table scrolls, and the rank columns that may
+# precede one. Lower-cased; matched against the column name, not the header.
+_STICKY_NAMES = frozenset({"player", "team", "season", "name"})
+_STICKY_RANKS = frozenset({"#", "rk", "rank"})
+
+
 def html_table(df, *, formatters=None, styles=None, aligns=None,
                numeric=None, helps=None, height=560, row_style=None,
                max_rows=1000, raw=None, detail=None, detail_col=None,
@@ -2062,6 +2146,15 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     cols = list(df.columns)
 
     _acl = {"right": ' class="tar"', "center": ' class="tac"'}   # left is default
+    # Which columns a phone keeps frozen while the rest scrolls (HV_TABLE_CSS,
+    # max-width 760px): the row's NAME, and the "#" before it when there is one.
+    # One class on the <table> rather than a class on ~5k cells.
+    _lc = [str(c).strip().lower() for c in cols]
+    _sticky = ""
+    if _lc and _lc[0] in _STICKY_NAMES:
+        _sticky = " hv-sticky1"
+    elif len(_lc) > 1 and _lc[0] in _STICKY_RANKS and _lc[1] in _STICKY_NAMES:
+        _sticky = " hv-sticky2"
     _gi = cols.index(group_col) if (group_col is not None and group_col in cols) else None
     _gattr = f' data-group="{_gi}"' if _gi is not None else ""
     _prev_group = object()
@@ -2163,8 +2256,9 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
             f'color:var(--fg-5);font-style:italic;padding:0.6rem">'
             f'Showing top {max_rows:,} of {n_total:,} rows</td></tr>'
         )
-    _table = (f'<div class="hv-table-wrap" style="max-height:{_css_len(height)}">'
-              f'<table class="hv-table"{_gattr}><thead><tr>{"".join(head)}</tr></thead>'
+    _table = (f'<div class="hv-table-wrap" style="max-height:{_css_len(height)};'
+              f'--hv-maxh:{_css_len(height)}">'
+              f'<table class="hv-table{_sticky}"{_gattr}><thead><tr>{"".join(head)}</tr></thead>'
               f'<tbody>{"".join(rows_html)}</tbody></table></div>')
     # A FRESH table whenever its content changes. The click-to-sort script moves
     # rows around in the page; Streamlit then patches the rows it remembers BY
@@ -2218,9 +2312,40 @@ COMMON_CSS = """
         padding-right: 2.5rem !important;
         max-width: 100%;
     }
+    /* iOS Safari enlarges text on its own when a phone turns sideways; pin it
+       so a landscape phone reads the same sizes as a portrait one. */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    /* Phones. That 2.5rem gutter took 80px of a 375px screen, leaving every
+       inner page 295px of content while the homepage (app.py, 1rem under
+       900px) had 343. Streamlit's 2.75rem title ran "NBA Contract Value
+       Rankings" to three lines and filled half the first screen, and the
+       1.7rem stack gap below spaced a phone page out like a desktop one. */
+    @media (max-width: 640px) {
+        .main .block-container,
+        [data-testid="stMainBlockContainer"] {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+        [data-testid="stHeading"] h1,
+        [data-testid="stMarkdownContainer"] h1 {
+            font-size: 2rem !important;
+            line-height: 1.15 !important;
+        }
+        /* A spacer column ([1, 2.6, 1] around the homepage search) holds
+           nothing, but stacked on a phone it still costs a row gap each. */
+        [data-testid="stColumn"]:not(:has([data-testid="stElementContainer"])) {
+            display: none;
+        }
+    }
     /* A touch more vertical breathing room between stacked elements (the
        toggle wrappers keep their own gap:0 !important and are unaffected). */
     [data-testid="stVerticalBlock"] { gap: 1.7rem; }
+    /* Phones space a page tighter. This has to FOLLOW the rule above: placed
+       in the phone block earlier in the sheet it lost to it at equal
+       specificity and never applied (caught by the 2026-12-10 audit). */
+    @media (max-width: 640px) {
+        [data-testid="stVerticalBlock"] { gap: 1.15rem; }
+    }
     /* The expander is a bordered "box" with no margin of its own, so whatever
        follows (e.g. the Season selector) sits flush against it. Give it clear
        separation below. */
@@ -2348,9 +2473,44 @@ COMMON_CSS = """
     .hv-ns-bs { display: block; font-size: 0.8rem; font-weight: 800; color: var(--fg-2); line-height: 1.1; }
     .hv-ns-rk { display: block; font-size: 0.62rem; color: var(--fg-5); }
     .hv-ns-none { padding: 0.45rem 0.5rem; font-size: 0.76rem; color: var(--fg-5); }
-    /* below this the links themselves are already tight; the homepage search
-       is one click away, so the nav box steps aside rather than crowding */
-    @media (max-width: 1000px) { .hv-ns { display: none; } }
+    /* Below 1000px the links are tight, so the box becomes a round search
+       button in the bar and opens as a full-width bar under it when tapped.
+       It used to be hidden here outright, which left the homepage as the only
+       place a phone could look a player up. Pure CSS on the same input, so the
+       handler (_NAV_SEARCH_HANDLER) is unchanged. It stays open while results
+       show (the :has() rule), because on a phone tapping a result can blur
+       the input before the tap lands, and a bar that closed on blur would
+       move the result out from under the finger. 16px text: anything smaller
+       makes iOS Safari zoom the page on focus. */
+    @media (max-width: 1000px) {
+        .hv-ns { margin-left: 0.35rem; flex: 0 0 auto; }
+        .hv-ns > input {
+            width: 2.25rem; height: 2.25rem; padding: 0;
+            border-radius: 50%; font-size: 16px;
+            color: transparent; caret-color: transparent; cursor: pointer;
+            background: var(--panel-solid) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b93a7' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat center / 1.05rem;
+        }
+        /* !important: the theme's global input::placeholder colour is
+           !important, so without it "Search" printed over the icon */
+        .hv-ns > input::placeholder { color: transparent !important; }
+        .hv-ns > input::-webkit-search-cancel-button { display: none; }
+        .hv-ns > input:focus,
+        .hv-ns:has(#hv-ns-list:not([hidden])) > input {
+            position: fixed; top: 3.35rem; left: 0.6rem; right: 0.6rem;
+            z-index: 10003; width: calc(100% - 1.2rem); height: 2.75rem;
+            border-radius: 12px; padding: 0 0.9rem 0 2.5rem;
+            color: var(--fg-1); caret-color: auto; cursor: text;
+            background-position: 0.85rem center;
+            border-color: var(--accent-red);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+        }
+        .hv-ns > input:focus::placeholder { color: var(--fg-6) !important; }
+        #hv-ns-list {
+            position: fixed; top: 6.45rem; left: 0.6rem; right: 0.6rem;
+            width: auto; max-height: calc(100vh - 7.5rem); overflow-y: auto;
+        }
+        #hv-ns-list .hv-ns-row { min-height: 2.75rem; }
+    }
 
     /* Second nav row: the tabs within the current section. Underline tabs, not
        pills, so the two rows never read as the same level of navigation. */
@@ -2466,6 +2626,25 @@ COMMON_CSS = """
         /* clearance for BOTH pinned controls (theme toggle + the score-help
            text button), so the last link can scroll out from under them */
         .top-nav::after { content: ""; flex: 0 0 13rem; }
+    }
+    /* Under 460px the help label is a "?" (see .st-key-score_help_nav), so the
+       pinned controls cover only the last ~76px. The 13rem spacer above then
+       made the bar scroll 130px into empty space on every phone, with all
+       four links already in view. 4rem of padding plus 1rem still clears the
+       controls whenever the links do overflow. */
+    @media (max-width: 460px) {
+        .top-nav::after { flex-basis: 1rem; }
+        .sub-nav .sn-x { display: none; }
+    }
+    /* Touch screens: the nav pills are about 29px tall in a 48px bar, so a tap
+       on the strip above or below one did nothing. An invisible ::before
+       stretches each link's tap area to ~45px without changing the pill.
+       And 16px in the nav search at any width: an iPad in landscape is wider
+       than 1000px, where the box is 12.8px, and Safari zoomed on focus. */
+    @media (pointer: coarse) {
+        .top-nav a { position: relative; }
+        .top-nav a::before { content: ""; position: absolute; inset: -8px -2px; }
+        .hv-ns > input { font-size: 16px; }
     }
 
     /* Pin the playoff-mode toggle to the top-right of the nav, just left of the
@@ -2604,6 +2783,9 @@ COMMON_CSS = """
        by 5px. Collapse the label to a "?" rather than dropping the control,
        which keeps the explainer one tap away on every page. */
     @media (max-width: 460px) {
+        /* 3.2rem, not 2.8: at 2.8 the "?" ended at x=330 and the theme
+           button began at 329, so a thumb aimed at one hit the other */
+        .st-key-score_help_nav { right: 3.2rem !important; }
         .st-key-score_help_nav button p { font-size: 0 !important; }
         .st-key-score_help_nav button p::after {
             content: "?"; font-size: 0.95rem; font-weight: 700; }
@@ -2755,6 +2937,27 @@ COMMON_CSS = """
 #
 # Each section is (label, landing page, [(tab label, url), ...]). The landing
 # page is where clicking the section header goes: the first tab.
+# The words a phone drops from a sub-nav label (.sn-x, hidden under 460px). The
+# Players row needed 414px, so on a 375px phone "Current Free Agents" was cut
+# off and the row had to be swiped to find it; without these words all four
+# fit. The full label stays the link's accessible name and the desktop text.
+_SUB_NAV_DROP = {"Current Rankings": ("Current ", ""),
+                 "Compare Players": ("", " Players"),
+                 "Current Free Agents": ("Current ", "")}
+
+
+def _sub_label(label: str) -> str:
+    pre, post = _SUB_NAV_DROP.get(label, ("", ""))
+    if not (pre or post):
+        return label
+    core = label[len(pre):len(label) - len(post)]
+    # ONE inline wrapper: the sub-nav links are flex boxes, and a flex box makes
+    # each run of text its own item and trims the spaces at its edges, so
+    # without it the desktop read "CurrentRankings" and "ComparePlayers".
+    return ('<span class="sn-l">' + (f'<span class="sn-x">{pre}</span>' if pre else "")
+            + core + (f'<span class="sn-x">{post}</span>' if post else "") + "</span>")
+
+
 _NAV_GROUPS = [
     ("Players", "/Rankings", [
         ("Current Rankings",    "/Rankings"),
@@ -2969,6 +3172,21 @@ HV_KIT_CSS = ("""
     border:1px solid var(--panel-line);border-radius:99px;padding:.1rem .55rem;
     font-variant-numeric:tabular-nums;white-space:nowrap;}
 .hv-rail .meta{font-size:.72rem;color:var(--fg-4);white-space:nowrap;order:10;}
+/* A rail that does not fit WRAPS: its meta drops to a second line. It used to
+   be one unbreakable row, so on a 375px phone "97 underpaid · 84 overpaid by
+   $5M+ vs projection" ran to x=526 and the whole Rankings page scrolled
+   sideways (Team Analysis to 562, Free Agents to 404). The hairline is
+   flex:1 from a zero basis, so it never forces a wrap and keeps line one. */
+.hv-rail{flex-wrap:wrap;row-gap:.3rem;}
+/* Text that stands in for a hover tooltip: shown only on a screen that cannot
+   hover (a phone or tablet), so a desktop keeps its tooltips and sees nothing
+   new. */
+.hv-touch-only{display:none;}
+@media (hover:none){.hv-touch-only{display:block;}}
+.hv-board-legend{font-size:.78rem;line-height:1.5;color:var(--fg-4);margin:-.6rem 0 .6rem;}
+.hv-board-legend b{color:var(--fg-3);font-weight:700;}
+.hv-rail .meta{white-space:normal;}
+@media (max-width:640px){.hv-rail .t{white-space:normal;min-width:0;}}
 .hv-rail::after{content:"";flex:1;height:1px;background:var(--hairline);order:9;}
 [data-testid="stMarkdownContainer"]:has(.hv-rail){margin-bottom:0 !important;}
 .hv-mini-wrap{display:inline-block;width:24px;height:24px;border-radius:50%;
@@ -3243,7 +3461,7 @@ def render_nav(current: str) -> None:
     if group:
         tabs = "".join(
             f'<a class="{"active" if label == current else ""}" href="{url}" '
-            f'target="_top">{label}</a>'
+            f'target="_top">{_sub_label(label)}</a>'
             for label, url in group[2])
         # Tuned to land the SAME 23px between the sub-nav's bottom edge and the
         # title's glyph tops that COMMON_CSS's 5.2rem gives one-row pages. Was

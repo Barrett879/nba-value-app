@@ -1,0 +1,274 @@
+"""Phone layout, 2026-12-10. Barrett: "i want this site to work amazingly on
+mobile, so do anything you can to make sure its just as good on mobile as on
+computer".
+
+Every behaviour here was checked in a browser at 375x812 with touch emulation
+(the receipt has the numbers). What a test can hold is the contract each fix
+depends on, so a later edit cannot quietly undo one:
+
+- a wide table freezes the row's name on a phone (html_table tags the table)
+- a section rail wraps instead of pushing the whole page sideways
+- a chart leaves a phone's swipe to the page (theme_fig turns dragmode off)
+- the Trade Machine moves a player by TAP on a phone, through moveTo()
+- the Teams page shows a card's tooltip text on a tap
+- iOS never zooms: the inputs a phone taps are 16px
+"""
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+import plotly.graph_objects as go
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import utils  # noqa: E402
+
+TM = (ROOT / "templates" / "trade_machine.html").read_text(encoding="utf-8")
+RO = (ROOT / "templates" / "rosters.html").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- tables ----
+
+def _table(monkeypatch, cols, **kw):
+    out = []
+    monkeypatch.setattr(utils.st, "markdown", lambda body, **k: out.append(body))
+    utils.html_table(pd.DataFrame({c: [1, 2] for c in cols}), **kw)
+    return out[0]
+
+
+@pytest.mark.parametrize("cols,cls", [
+    (["Player", "Team", "Salary"], "hv-table hv-sticky1"),
+    (["#", "Player", "Team", "Salary"], "hv-table hv-sticky2"),
+    (["#", "Team", "Players"], "hv-table hv-sticky2"),       # Team Analysis
+    (["Season", "Team", "GP"], "hv-table hv-sticky1"),       # a career table
+    (["Rk", "Name", "Pts"], "hv-table hv-sticky2"),
+    (["Value", "Player"], "hv-table"),          # the name is not first: nothing freezes
+    (["#", "Value", "Player"], "hv-table"),     # a rank before a non-name: nothing
+])
+def test_a_phone_freezes_the_rows_name(monkeypatch, cols, cls):
+    assert f'<table class="{cls}">' in _table(monkeypatch, cols)
+
+
+def test_the_table_box_carries_its_own_height_for_the_phone_cap(monkeypatch):
+    body = _table(monkeypatch, ["Player", "X"], height=760)
+    assert 'style="max-height:760px;--hv-maxh:760px"' in body
+    body = _table(monkeypatch, ["Player", "X"], height="calc(100vh - 160px)")
+    assert "max-height:calc(100vh - 160px);--hv-maxh:calc(100vh - 160px)" in body
+
+
+def test_the_phone_table_rules_exist_and_close_the_seam():
+    css = utils.HV_TABLE_CSS
+    phone = css[css.index("@media (max-width:760px){"):]
+    # the box stays shorter than the screen, so a finger has page to scroll with
+    assert "max-height:min(var(--hv-maxh,560px),70vh) !important" in phone
+    assert "position:sticky" in phone and ".hv-sticky1" in phone and ".hv-sticky2" in phone
+    # the name column overlaps the rank cell by 1px; flush, a fractional seam
+    # showed a sliver of the scrolling columns on every row
+    assert ".hv-sticky2 tr>:nth-child(2):not([colspan]){left:calc(2.6rem - 1px);}" in phone
+    assert "width:2.6rem;\n    min-width:2.6rem;max-width:2.6rem" in phone
+    # frozen cells are opaque (the zebra tint alone is translucent)
+    assert "background:var(--panel-solid)" in phone
+    # detail rows and colspan notes never freeze
+    assert "tr:not(.hv-det-row)" in phone and ":not([colspan])" in phone
+
+
+# ----------------------------------------------------------- page chrome ----
+
+def test_phone_gutters_and_titles():
+    css = utils.COMMON_CSS
+    m = re.search(r"@media \(max-width: 640px\) \{(.*?)\n    \}\n", css, re.S)
+    assert m, "the phone block is gone"
+    block = m.group(1)
+    assert "padding-left: 1rem !important" in block
+    assert "padding-right: 1rem !important" in block
+    assert "font-size: 2rem !important" in block
+
+
+def test_a_rail_wraps_instead_of_pushing_the_page_sideways():
+    css = utils.HV_KIT_CSS
+    nowrap = css.index(".hv-rail .meta{font-size:.72rem;color:var(--fg-4);white-space:nowrap")
+    wrap = css.index(".hv-rail{flex-wrap:wrap;")
+    normal = css.index(".hv-rail .meta{white-space:normal;}")
+    # later in the sheet, so they win over the desktop rule
+    assert nowrap < wrap and nowrap < normal
+
+
+def test_the_nav_search_is_a_button_on_a_phone_not_hidden():
+    css = utils.COMMON_CSS
+    assert ".hv-ns { display: none; }" not in css
+    m = re.search(r"@media \(max-width: 1000px\) \{\n        \.hv-ns \{(.*?)\n    \}\n", css, re.S)
+    assert m, "the phone search block is gone"
+    block = m.group(0)
+    assert "font-size: 16px" in block                       # no iOS zoom on focus
+    # !important: the theme's global placeholder colour is !important too
+    assert ".hv-ns > input::placeholder { color: transparent !important; }" in block
+    assert ":has(#hv-ns-list:not([hidden]))" in block       # stays open while results show
+    assert "position: fixed" in block
+
+
+def test_the_nav_spacer_shrinks_on_a_phone():
+    css = utils.COMMON_CSS
+    assert re.search(r"@media \(max-width: 460px\) \{\s*\.top-nav::after \{ flex-basis: 1rem; \}", css)
+
+
+@pytest.mark.parametrize("label,html", [
+    # one inline wrapper, or the flex link trims the space: "CurrentRankings"
+    ("Current Rankings", '<span class="sn-l"><span class="sn-x">Current </span>Rankings</span>'),
+    ("Compare Players", '<span class="sn-l">Compare<span class="sn-x"> Players</span></span>'),
+    ("Current Free Agents", '<span class="sn-l"><span class="sn-x">Current </span>Free Agents</span>'),
+    ("Legacy", "Legacy"),
+    ("Team Analysis", "Team Analysis"),
+])
+def test_sub_nav_labels_shorten_on_a_phone_only(label, html):
+    assert utils._sub_label(label) == html
+    # the visible text on a desktop is the full label
+    assert re.sub(r"<[^>]+>", "", utils._sub_label(label)) == label
+
+
+# ---------------------------------------------------------------- charts ----
+
+def test_a_chart_leaves_a_phone_swipe_to_the_page():
+    fig = utils.theme_fig(go.Figure(go.Bar(x=[1, 2], y=[3, 4])))
+    assert fig.layout.dragmode is False
+
+
+def test_a_chart_that_chooses_a_dragmode_keeps_it():
+    fig = go.Figure(go.Scatter(x=[1], y=[1]))
+    fig.update_layout(dragmode="pan")
+    assert utils.theme_fig(fig).layout.dragmode == "pan"
+
+
+# --------------------------------------------------------- trade machine ----
+
+def test_every_trade_machine_input_a_phone_taps_is_16px():
+    rule = re.search(r"@media\(max-width:760px\)\{\n  ([^{]+)\{font-size:16px\}", TM)
+    assert rule, "the iOS 16px rule is gone"
+    sels = [s.strip() for s in rule.group(1).split(",")]
+    # .gsearch .gfilter outranks a bare .gfilter, so it has to be named
+    for s in (".tfilter", ".gfilter", ".gsearch .gfilter", ".fasal"):
+        assert s in sels
+
+
+def test_a_tap_moves_a_card_through_the_same_path_as_a_drop():
+    # the card listener: touch or pen only, never on a control inside the card
+    assert re.search(r'if\(c\.dataset\.key\) c\.addEventListener\("click",e=>\{\s*'
+                     r'if\(!tapMode\(\)\|\|e\.target\.closest\("button,input,a,select,label,textarea"\)\) return;',
+                     TM)
+    assert 'return lastPointer==="touch"||lastPointer==="pen";' in TM
+    sheet = TM[TM.index("function openMoveSheet(card){"):TM.index("function moveTo(key,dest){")]
+    assert "if(!key||!isAsset(key)) return;" in sheet
+    assert "const dests=picked().filter(t=>t!==at);" in sheet     # every other team, and home
+    assert "moveTo(key,dest);" in sheet                           # placeMove's rules apply
+    # a sign-and-trade card carries the typed salary, as a drag does
+    assert 'card.querySelector("input.fasal")' in sheet and "state._faSal=" in sheet
+    # a re-render replaces the cards a sheet points at
+    assert re.search(r"function render\(\)\{\n  closeMoveSheet\(\);", TM)
+
+
+def test_the_receive_box_names_the_gesture_the_device_has():
+    assert '<span class="zl-d">Receives (drag players or picks here)</span>' in TM
+    assert '<span class="zl-t">Receives (tap a player or pick to move it)</span>' in TM
+    assert "@media (hover:none),(pointer:coarse){.zl .zl-d{display:none}.zl .zl-t{display:inline}}" in TM
+
+
+def test_the_hard_cap_chip_leaves_a_phone_header():
+    assert """hcChip.replace('class="hcap"','class="hcap dup"')""" in TM
+    m = re.search(r"@media\(max-width:560px\)\{\n  \.phead \.hcap\{display:none\}", TM)
+    assert m
+
+
+# ------------------------------------------------------------ teams page ----
+
+def test_the_depth_card_is_a_row_on_a_phone():
+    m = re.search(r"@media\(max-width:620px\)\{\n  \.dcard\{display:grid;grid-template-columns:40px minmax\(0,1fr\) auto;", RO)
+    assert m
+
+
+def test_a_tap_shows_what_a_cards_tooltip_holds():
+    js = RO[RO.index("// PHONES (2026-12-10). The depth card's tooltip"):RO.index("state.team = DATA.initial")]
+    assert 'return lastPointer === "touch" || lastPointer === "pen";' in js
+    assert 'split(" | ")' in js                     # the title's parts, one line each
+    assert 'e.target.closest("a,button,input,select,label,textarea")' in js   # the name link keeps its job
+    assert 'deal.classList.toggle("full")' in js
+
+
+# ------------------------------------------------- second pass (audit) ----
+
+APP = (ROOT / "app.py").read_text(encoding="utf-8")
+RANK = (ROOT / "pages" / "Rankings.py").read_text(encoding="utf-8")
+
+
+def test_the_phone_stack_gap_follows_the_desktop_gap():
+    css = utils.COMMON_CSS
+    desk = css.index('[data-testid="stVerticalBlock"] { gap: 1.7rem; }')
+    phone = css.index('[data-testid="stVerticalBlock"] { gap: 1.15rem; }')
+    # placed before, it lost at equal specificity and never applied
+    assert desk < phone
+
+
+def test_an_empty_spacer_column_takes_no_row_on_a_phone():
+    m = re.search(r"@media \(max-width: 640px\) \{(.*?)\n    \}\n", utils.COMMON_CSS, re.S)
+    assert '[data-testid="stColumn"]:not(:has([data-testid="stElementContainer"]))' in m.group(1)
+
+
+def test_the_homepage_cards_swipe_on_a_phone():
+    m = re.search(r"@media\(max-width:560px\)\{(.*?)\n    \}\n", APP, re.S)
+    assert m, "the phone card strip is gone"
+    block = m.group(1)
+    assert "grid-auto-flow:column" in block and "grid-auto-columns:84%" in block
+    assert "overflow-x:auto" in block and "scroll-snap-type:x mandatory" in block
+    assert "a.fp-card{scroll-snap-align:start;}" in block
+
+
+def test_a_long_name_fits_the_phone_banner():
+    assert re.search(r"@media \(max-width: 480px\) \{\{\s*\.hub-banner \{\{ padding: 0\.7rem 0\.9rem; gap: 0\.8rem; \}\}"
+                     r"\s*img\.hub-face \{\{ width: 52px; height: 52px; \}\}\s*\.hub-banner \.nm \{\{ font-size: 1\.35rem; \}\}", APP)
+
+
+def test_the_board_legend_is_for_touch_screens_only():
+    assert '<div class="hv-touch-only hv-board-legend">' in APP
+    assert "off by &#36;5M or more." in APP            # an entity: no math, no stray backslash
+    kit = utils.HV_KIT_CSS
+    assert ".hv-touch-only{display:none;}" in kit
+    assert "@media (hover:none){.hv-touch-only{display:block;}}" in kit
+
+
+def test_the_stat_panel_stays_on_screen_when_the_table_swipes():
+    css = utils.HV_TABLE_CSS
+    assert ".hv-det-row>td>.pbars{position:sticky;left:0;" in css
+    assert ".hv-sticky2 .hv-det-row>td>.pbars{left:2.6rem;" in css
+    assert ".pbrow{grid-template-columns:repeat(2,minmax(0,1fr));" in css
+    # the lead cells stay: hidden, the panel's cell stopped a column short
+    assert "td.hv-det-pad{display:none" not in css
+
+
+def test_a_landscape_phone_gets_the_short_table_box_too():
+    css = utils.HV_TABLE_CSS
+    m = re.search(r"@media \(max-height:500px\)\{\s*\.hv-table-wrap\{max-height:min\(var\(--hv-maxh,560px\),70vh\) !important;", css)
+    assert m
+
+
+def test_touch_screens_get_bigger_nav_targets_and_no_zoom():
+    m = re.search(r"@media \(pointer: coarse\) \{(.*?)\n    \}\n", utils.COMMON_CSS, re.S)
+    assert m
+    block = m.group(1)
+    assert '.top-nav a::before { content: ""; position: absolute; inset: -8px -2px; }' in block
+    assert ".hv-ns > input { font-size: 16px; }" in block      # iPads are wider than 1000px
+
+
+def test_the_help_and_theme_buttons_do_not_touch_on_a_phone():
+    m = re.search(r"@media \(max-width: 460px\) \{\s*/\*.*?\*/\s*\.st-key-score_help_nav \{ right: 3\.2rem !important; \}",
+                  utils.COMMON_CSS, re.S)
+    assert m
+
+
+def test_the_top_10_fits_an_iphone_se():
+    assert "@media (max-width:359px){.t10-track{display:none;}.t10-who{flex:1 1 auto;}" in RANK
+
+
+def test_the_league_table_freezes_a_compact_team_column():
+    m = re.search(r"@media\(max-width:620px\)\{\n  \.lteam b\{display:none\}\n  \.ltable td:first-child,\.ltable th:first-child\{position:sticky;left:0;", RO)
+    assert m
+    assert ".ltable td:first-child{background:var(--card)}" in RO

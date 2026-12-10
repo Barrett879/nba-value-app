@@ -337,7 +337,21 @@ st.markdown("""
        ~34px off screen where it was quietly clipped. Under 560px one card
        per row -- two of these side by side wraps every name. */
     @media(max-width:1100px){.fp-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
-    @media(max-width:560px){.fp-grid{grid-template-columns:minmax(0,1fr);}}
+    /* Phones (2026-12-10): one row you swipe, each card 84% wide so the next
+       one shows at the edge. Stacked one per row, the four cards took 483px,
+       and a player picked from the search opened about 1,000px down, below
+       the first screen, so on a phone the pick looked like it did nothing.
+       Two across was ruled out above because it wraps every name; at 84% no
+       name wraps. The strip runs to the screen edges (the -1rem undoes the
+       page gutter) and snaps card by card. */
+    @media(max-width:560px){
+        .fp-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:84%;
+            overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+            scrollbar-width:none;margin:0 -1rem;padding:.25rem 1rem .8rem;
+            scroll-padding:0 1rem;}
+        .fp-grid::-webkit-scrollbar{display:none;}
+        a.fp-card{scroll-snap-align:start;}
+    }
     a.fp-card{position:relative;display:flex;align-items:center;gap:.8rem;
         background:var(--panel-solid);border:1px solid var(--panel-line);
         border-left:4px solid var(--team,var(--accent-teal));border-radius:12px;
@@ -1264,6 +1278,19 @@ def _board():
         },
         height=min(760, max(260, len(_view) * 38 + 46)),
     )
+    # A touch screen never shows the header tooltips above or the filter pills'
+    # tips, so a phone could not learn what Value, +/- or Bargains mean. The
+    # same facts as one legend, shown only where there is no hover (CSS
+    # .hv-touch-only); a desktop keeps its tooltips and sees nothing new.
+    # &#36; rather than a dollar sign: no pair of them for Streamlit's
+    # markdown to read as math, and no backslash, which an HTML block prints.
+    st.markdown(
+        '<div class="hv-touch-only hv-board-legend">'
+        '<b>Value</b>: the salary of the player at the same Barrett Score rank this season. '
+        '<b>+/-</b>: salary minus value, so negative means underpaid. '
+        '<b>Bargains</b> and <b>Overpays</b>: off by &#36;5M or more. '
+        '<b>Max tier</b>: predicted contract at the CBA maximum.</div>',
+        unsafe_allow_html=True)
 
 
 # Keyed container so the board's spacing CSS has something stable to hold on
@@ -1370,6 +1397,14 @@ if _sel:
     .hub-banner .rank .v {{ font-size: 1.5rem; font-weight: 800; color: var(--accent-teal); }}
     .hub-banner .rank .l {{ display: block; font-size: 0.62rem; text-transform: uppercase;
       letter-spacing: 0.07em; color: var(--fg-4); }}
+    /* Phones: at 1.6rem "Antetokounmpo" broke mid-word ("Antetokounm / po") in
+       the ~165px a 375px screen left beside the photo and the rank. A smaller
+       photo, tighter padding and 1.35rem give the name ~190px. */
+    @media (max-width: 480px) {{
+      .hub-banner {{ padding: 0.7rem 0.9rem; gap: 0.8rem; }}
+      img.hub-face {{ width: 52px; height: 52px; }}
+      .hub-banner .nm {{ font-size: 1.35rem; }}
+    }}
     .hub-banner::after {{ content: attr(data-team); position: absolute; right: 4.5rem;
       top: 50%; transform: translateY(-50%); font-family: "Space Grotesk", sans-serif;
       font-size: 4.2rem; font-weight: 800; letter-spacing: -0.04em;

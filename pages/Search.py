@@ -757,7 +757,7 @@ if len(selected) == 1:
             st.caption(
                 "Each spoke shows where this player ranked among all qualifying players "
                 f"in {_bd_season}, 90th percentile = better than 90% of the league. "
-                "Hover any point for the underlying formula and raw value."
+                "Tap or hover on any point for the underlying formula and raw value."
             )
 
     # ── Position-peer Score Breakdown ─────────────────────────────────────────
@@ -1120,7 +1120,7 @@ else:
     st.plotly_chart(theme_fig(fig), use_container_width=True, config={"displayModeBar": False})
     st.caption(
         "★ = each player's peak season. "
-        "Hover any point for the actual season + raw stats."
+        "Tap or hover on any point for the actual season + raw stats."
     )
 
     st.divider()
