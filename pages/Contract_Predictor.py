@@ -2302,7 +2302,7 @@ if _market_median is not None:
       </div>
       {_confidence_bar_html(predicted_M, _band_lo_M, _band_hi_M, scale_min_M=_scale_min_M, scale_max_M=_scale_max_M, tertiary_M=_prev_sal_M, tertiary_label=_prev_sal_label)}
       <div style="margin-top:0.4rem; font-size:0.72rem; color:var(--fg-5);">
-        Shaded band: where ≈80% of comparable deals landed — widest in the mid-tier, where pay is least predictable.
+        Shaded band: where ≈80% of comparable deals landed. It is widest in the mid-tier, where pay is least predictable.
       </div>
       <div style="margin-top:0.95rem; font-size:0.82rem; color:var(--fg-4);">
         Market second opinion

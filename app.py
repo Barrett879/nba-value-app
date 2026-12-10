@@ -1327,7 +1327,7 @@ if _sel:
             _hit = abs(_miss) <= 4.0
             _pred_label = "Predicted vs actual"
             _pred_tip = (f"The model projected ${_pv['pcv_M']:.1f}M. He signed for "
-                         f"${_act_M:.1f}M — "
+                         f"${_act_M:.1f}M: "
                          + ("within $4M, a hit." if _hit
                             else f"a ${abs(_miss):.1f}M miss."))
             _pred_sub = (f'<span style="color:{"var(--value-good)" if _hit else "var(--value-bad)"}">'
