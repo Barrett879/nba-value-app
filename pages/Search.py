@@ -161,22 +161,27 @@ _share_widget = f"""
     }} catch (e) {{}}
   }})();
 </script>
+<!-- ONE row: in this 58px frame a wrapped row put the Copy link button on a
+     third line outside it, so on a phone the button was gone (2026-12-10).
+     The URL shrinks instead; its ellipsis was already there. -->
 <div style="display:flex; align-items:center; gap:0.6rem;
-            margin: 0; flex-wrap:wrap; font-family: 'Source Sans Pro',
+            margin: 0; flex-wrap:nowrap; font-family: 'Source Sans Pro',
             -apple-system, BlinkMacSystemFont, sans-serif;">
   <span style="font-size:0.78rem; color:var(--label);
                letter-spacing:0.02em; text-transform:uppercase;
-               font-weight:600;">Share this view</span>
+               font-weight:600; flex:0 0 auto; white-space:nowrap;">Share this view</span>
   <code id="share-url" style="background:var(--hairline-soft);
                               border:1px solid var(--hairline);
                               border-radius:6px; padding:0.25rem 0.6rem;
                               font-size:0.82rem; color:var(--fg-2);
                               max-width:520px; overflow:hidden;
-                              text-overflow:ellipsis; white-space:nowrap;">
+                              text-overflow:ellipsis; white-space:nowrap;
+                              flex:1 1 auto; min-width:0;">
     {_share_path}
   </code>
   <button id="share-btn" type="button"
-          style="background:var(--accent-red); color:white; border:none;
+          style="flex:0 0 auto; white-space:nowrap;
+                 background:var(--accent-red); color:white; border:none;
                  border-radius:6px; padding:0.3rem 0.85rem; font-size:0.8rem;
                  font-weight:600; cursor:pointer; transition:opacity 0.15s;
                  font-family:inherit;">
@@ -653,6 +658,10 @@ if len(selected) == 1:
             height=440, margin=dict(l=70, r=70, t=40, b=40),
             paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
             hoverlabel=_hl,
+            # These radars skip theme_fig, so they kept Plotly's drag: a swipe
+            # starting on one (most of a phone's width) rotated or zoomed it
+            # instead of scrolling the page. Hover and tap labels still work.
+            dragmode=False,
             polar=dict(
                 bgcolor="rgba(0,0,0,0)",
                 radialaxis=dict(range=[0, 100], tickvals=[25, 50, 75, 100],
@@ -757,7 +766,7 @@ if len(selected) == 1:
             st.caption(
                 "Each spoke shows where this player ranked among all qualifying players "
                 f"in {_bd_season}, 90th percentile = better than 90% of the league. "
-                "Tap or hover on any point for the underlying formula and raw value."
+                "On a computer, hover any point for the underlying formula and raw value."
             )
 
     # ── Position-peer Score Breakdown ─────────────────────────────────────────

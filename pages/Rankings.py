@@ -13,6 +13,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from utils import (
     COMMON_CSS, SEASONS, DEFAULT_MIN_THRESHOLD, SEASON_GAMES_LOOKUP, season_is_live,
+    name_search_mask,
     live_min_threshold,
     normalize, season_to_espn_year,
     build_ranked_projected, build_all_seasons_combined,
@@ -437,6 +438,9 @@ a.t10-row:hover .t10-name{color:var(--accent-teal);}
    the screen, and every row pushed the whole page 16px sideways. The bar goes
    (the score beside it says the same thing) and the name takes what is left. */
 @media (max-width:359px){.t10-track{display:none;}.t10-who{flex:1 1 auto;}a.t10-row{gap:.45rem;}}
+/* At 375-640px the bar was a 17px sliver while names were cut ("Shai
+   Gilgeous-Al..."); on a phone the score beside it carries the value. */
+@media (max-width:640px){.t10-track{display:none;}.t10-who{flex:1 1 auto;}}
 </style>
 <div class="t10-wrap">""" + "".join(_t10_rows) + "</div>", unsafe_allow_html=True)
 st.caption("Bar = current Barrett Score · ▲ / ▼ = change vs prior season")
@@ -932,7 +936,7 @@ def _row_panel(rd):
 
 display = df.copy()
 if search:
-    display = display[display["Player"].str.contains(search, case=False, regex=False)]
+    display = display[name_search_mask(display["Player"], search)]
 if team_filter != "All":
     display = display[display["Team"] == team_filter]
 if pos_filter != "All":
@@ -1078,7 +1082,7 @@ if show_graph_mode:
         fig_scatter.update_yaxes(range=[0, axis_max])
 
     if graph_search:
-        hi = gd[gd["Player"].str.contains(graph_search, case=False, regex=False)]
+        hi = gd[name_search_mask(gd["Player"], graph_search)]
         if not hi.empty:
             fig_scatter.add_traces(px.scatter(
                 hi, x=x_axis, y=y_axis, text="Player",
@@ -1179,7 +1183,7 @@ if show_splits:
 if show_splits and splits_df is not None:
     # ── Splits table ──────────────────────────────────────────────────────
     if search:
-        matched = splits_df[splits_df["Player"].str.contains(search, case=False, regex=False)]["Player"].unique()
+        matched = splits_df[name_search_mask(splits_df["Player"], search)]["Player"].unique()
         sdisplay = splits_df[splits_df["Player"].isin(matched)].copy()
     else:
         sdisplay = splits_df[splits_df["total_min"] >= min_threshold].copy()
@@ -1401,6 +1405,11 @@ else:
     render_rail("The board",
                 f"{season} {'Playoff ' if playoff_mode else ''}Rankings",
                 count=_count(len(display_fmt), "player"))
+    # A phone gets no hover highlight on a row, so nothing said a name opens
+    # his stat panel; the only cue was a 4px triangle. Touch screens only.
+    st.markdown('<div class="hv-touch-only hv-board-legend">'
+                'Tap a name for his per-game stats and percentiles.</div>',
+                unsafe_allow_html=True)
 
     # Superset of formatters/styles — html_table only applies those whose column
     # is actually present, so basic + advanced modes both work from one spec.

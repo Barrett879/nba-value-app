@@ -1894,6 +1894,9 @@ table.hv-table{width:100%;border-collapse:collapse;font-size:0.85rem;
   .hv-sticky1 tbody tr>td:first-child:not([colspan]),
   .hv-sticky2 tbody tr>td:nth-child(2):not([colspan]){white-space:normal;
     min-width:6.5rem;box-shadow:inset -1px 0 0 var(--panel-line);}
+  .hv-sticky-short.hv-sticky1 tbody tr>td:first-child:not([colspan]),
+  .hv-sticky-short.hv-sticky2 tbody tr>td:nth-child(2):not([colspan]){min-width:0;
+    white-space:nowrap;}
   .hv-sticky1 thead th:first-child,
   .hv-sticky2 thead th:nth-child(2){box-shadow:inset -1px 0 0 var(--panel-line);}
   .hv-sticky1 tbody tr:not(.hv-det-row)>td:first-child:not([colspan]),
@@ -2155,6 +2158,10 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
         _sticky = " hv-sticky1"
     elif len(_lc) > 1 and _lc[0] in _STICKY_RANKS and _lc[1] in _STICKY_NAMES:
         _sticky = " hv-sticky2"
+    # a frozen team or season column is short text ("MEM", "2003-04"): it does
+    # not need the name column's 6.5rem floor, which cost a phone ~50px
+    if _sticky and _lc[0 if _sticky == " hv-sticky1" else 1] in ("team", "season"):
+        _sticky += " hv-sticky-short"
     _gi = cols.index(group_col) if (group_col is not None and group_col in cols) else None
     _gattr = f' data-group="{_gi}"' if _gi is not None else ""
     _prev_group = object()
@@ -2271,8 +2278,22 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     # box, and the wrap and table inside are exactly as before (app.py styles
     # `.hv-table-wrap > table`). The outer div keeps the markdown HTML block a
     # block: it must open with a known block tag.
+    # A phone cannot hover a header, and a tap on one sorts the table, so the
+    # column notes in `helps` never reached it. The same notes, as a short legend
+    # under the table, shown only where there is no hover (.hv-touch-only);
+    # a desktop keeps its header tooltips. Whitespace is collapsed because a
+    # blank line would end this markdown HTML block, and a dollar sign becomes
+    # an entity so nothing reads as math.
+    _legend = ""
+    _notes = [(c, " ".join(str(helps[c]).split())) for c in cols if c in helps]
+    if _notes:
+        _legend = ('<div class="hv-touch-only hv-board-legend hv-tbl-legend">'
+                   + "<br>".join(f"<b>{html.escape(str(c))}</b>: "
+                                 f"{html.escape(t).replace('$', '&#36;')}" for c, t in _notes)
+                   + "</div>")
     _tag = "hv-t-" + hashlib.md5(_table.encode("utf-8")).hexdigest()[:12]
-    st.markdown(f'<div class="hv-tbl-host"><{_tag} style="display:contents">{_table}</{_tag}></div>',
+    st.markdown(f'<div class="hv-tbl-host"><{_tag} style="display:contents">{_table}</{_tag}>'
+                f'{_legend}</div>',
                 unsafe_allow_html=True)
 
 
@@ -3185,8 +3206,16 @@ HV_KIT_CSS = ("""
    new. */
 .hv-touch-only{display:none;}
 @media (hover:none){.hv-touch-only{display:block;}}
+/* A radar (Plotly polar) cancels a touch on its main drag layer even with
+   dragmode off (measured 2026-12-10: the cartesian layer obeys dragmode, the
+   polar .maindrag does not), so a swipe across a radar could not scroll the
+   page. On a screen without hover that one layer lets touches through; the
+   spoke labels already print each percentile and value as text. !important:
+   Plotly writes pointer-events:all inline on the layer. */
+@media (hover:none){.js-plotly-plot .polarlayer .draglayer .maindrag{pointer-events:none !important;}}
 .hv-board-legend{font-size:.78rem;line-height:1.5;color:var(--fg-4);margin:-.6rem 0 .6rem;}
 .hv-board-legend b{color:var(--fg-3);font-weight:700;}
+.hv-tbl-legend{margin:-1.2rem 0 1.4rem;}
 .hv-rail .meta{white-space:normal;}
 @media (max-width:640px){.hv-rail .t{white-space:normal;min-width:0;}}
 .hv-rail::after{content:"";flex:1;height:1px;background:var(--hairline);order:9;}
@@ -3600,6 +3629,21 @@ def normalize(name: str) -> str:
 # score, no market value and no headshot on their new team.
 _NAME_SUF = re.compile(r"\s+(jr|sr|ii|iii|iv|v)$")
 _NAME_PUNC = re.compile(r"[^a-z0-9 ]")
+
+
+# A typed name search. iOS Smart Punctuation turns ' into a curly quote, so on
+# an iPhone "O'Neale" or "De'Aaron" found nothing; and an accent-blind search
+# ("Jokic") missed "Jokić". Both sides fold the same way, and the match is
+# LITERAL: raw user text as a regex took a page down on "(" (Legacy, until
+# 2026-12-10). Every name filter on the site goes through this.
+_QUOTE_FOLD = str.maketrans({chr(0x2019): "'", chr(0x2018): "'", chr(0x201C): '"', chr(0x201D): '"'})
+
+
+def name_search_mask(names, query):
+    """Boolean mask over `names` (a Series) for rows matching the typed `query`."""
+    q = normalize(str(query).translate(_QUOTE_FOLD))
+    keys = names.astype(str).map(lambda n: normalize(n.translate(_QUOTE_FOLD)))
+    return keys.str.contains(q, regex=False, na=False)
 
 
 def name_keys(name: str) -> list:

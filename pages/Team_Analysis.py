@@ -164,7 +164,13 @@ fig_teams.update_layout(
     plot_bgcolor="rgba(0,0,0,0.15)",
     font_color="white",
     coloraxis_showscale=False,
-    xaxis=dict(gridcolor="rgba(255,255,255,0.05)", categoryorder="total ascending"),
+    # tickmode linear: every team gets its label. Left to Plotly, a phone
+    # printed every other one, so half the bars had no name; Plotly only turns
+    # them sideways when they collide, so a desktop keeps them level.
+    xaxis=dict(gridcolor="rgba(255,255,255,0.05)", categoryorder="total ascending",
+               tickmode="linear", dtick=1),
+    # a value label too small to read is hidden rather than shrunk to ~6px
+    uniformtext=dict(minsize=8, mode="hide"),
     yaxis=dict(gridcolor="rgba(255,255,255,0.08)", tickprefix="$", ticksuffix="M", tickformat=".1f"),
     margin=dict(t=20, b=20),
 )

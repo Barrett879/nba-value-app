@@ -12,7 +12,7 @@ import streamlit.components.v1 as components
 import plotly.express as px
 from utils import (
     COMMON_CSS, SEASONS, DEFAULT_MIN_THRESHOLD,
-    normalize, season_to_espn_year,
+    normalize, season_to_espn_year, name_search_mask,
     build_ranked_projected,
     fetch_bref_positions, fetch_next_year_contracts, fetch_rookie_scale_players,
     _fmt_salary, fmt_next_contract, classify_fa_status, unavailable_players, NameIndex,
@@ -557,7 +557,13 @@ st.markdown(
     ".fa-stat-num{font-size:2rem;font-weight:800;line-height:1;color:var(--c);}"
     ".fa-stat-lab{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;"
     "color:var(--fg-4);margin-top:0.45rem;font-weight:600;}"
-    f"</style><div class='fa-stats'>{_fa_cards}</div>",
+    f"</style><div class='fa-stats'>{_fa_cards}</div>"
+    # The cards explain themselves in hover tooltips, and two of those notes
+    # (how many player options are really mutual, what happens when a two-way
+    # ends) are said nowhere else on the page. Touch screens get them as text.
+    + "<div class='hv-touch-only hv-board-legend' style='margin:.5rem 0 .6rem'>"
+    + "<br>".join(f"<b>{_lab}</b>: {_tip}." for _lab, _v, _c, _tip in _fa_stats)
+    + "</div>",
     unsafe_allow_html=True,
 )
 
@@ -607,9 +613,7 @@ if fa_search:
     # regex=False: this is raw user text. Left as a regex, a stray "(" or "["
     # raises re.error and takes the whole page down. na=False so a missing name
     # filters out instead of propagating NaN into the mask.
-    fa_display = fa_display[
-        fa_display["Player"].str.contains(fa_search, case=False, regex=False, na=False)
-    ]
+    fa_display = fa_display[name_search_mask(fa_display["Player"], fa_search)]
 # Availability and Status are independent, so they stack (e.g. Available + UFA).
 if fa_show == "Signed":
     fa_display = fa_display[fa_display["Player"].map(normalize).isin(_class_signed)]

@@ -41,8 +41,8 @@ def _table(monkeypatch, cols, **kw):
 @pytest.mark.parametrize("cols,cls", [
     (["Player", "Team", "Salary"], "hv-table hv-sticky1"),
     (["#", "Player", "Team", "Salary"], "hv-table hv-sticky2"),
-    (["#", "Team", "Players"], "hv-table hv-sticky2"),       # Team Analysis
-    (["Season", "Team", "GP"], "hv-table hv-sticky1"),       # a career table
+    (["#", "Team", "Players"], "hv-table hv-sticky2 hv-sticky-short"),   # Team Analysis
+    (["Season", "Team", "GP"], "hv-table hv-sticky1 hv-sticky-short"),   # a career table
     (["Rk", "Name", "Pts"], "hv-table hv-sticky2"),
     (["Value", "Player"], "hv-table"),          # the name is not first: nothing freezes
     (["#", "Value", "Player"], "hv-table"),     # a rank before a non-name: nothing
@@ -365,3 +365,37 @@ def test_the_trade_machines_small_print_grows_on_a_phone():
     block = _tm_phone_block()
     assert ".zone .zl{font-size:.7rem" in block and ".capticks{font-size:.7rem}" in block
     assert ".mvsheet .mvt{font-size:.74rem}" in block
+
+
+def test_a_short_frozen_column_drops_the_name_floor():
+    css = utils.HV_TABLE_CSS
+    assert ".hv-sticky-short.hv-sticky1 tbody tr>td:first-child:not([colspan])," in css
+    # and stays on one line: shrunk to its content, the team dot and "MEM" stacked
+    assert "{min-width:0;\n    white-space:nowrap;}" in css[css.index(".hv-sticky-short.hv-sticky1"):]
+
+
+def test_column_notes_reach_a_touch_screen(monkeypatch):
+    body = _table(monkeypatch, ["Player", "+/-"], helps={"+/-": "Salary minus Value. Negative = $ under.\n\nSecond line."})
+    m = re.search(r'<div class="hv-touch-only hv-board-legend hv-tbl-legend">(.*?)</div>', body)
+    assert m, "no touch legend under a table with column notes"
+    assert "<b>+/-</b>: Salary minus Value. Negative = &#36; under. Second line." in m.group(1)
+    assert "\n\n" not in body          # a blank line would end the markdown HTML block
+    assert "hv-tbl-legend" not in _table(monkeypatch, ["Player", "X"])    # no notes, no legend
+
+
+def test_a_typed_name_search_is_literal_and_forgiving():
+    import pandas as pd
+    s = pd.Series(["Royce O'Neale", "Nikola Joki" + chr(0x107), "Jalen (Test)"])
+    assert list(utils.name_search_mask(s, "O" + chr(0x2019) + "Neale")) == [True, False, False]
+    assert list(utils.name_search_mask(s, "jokic")) == [False, True, False]
+    assert list(utils.name_search_mask(s, "(")) == [False, False, True]     # literal, no crash
+    for q in ("*", "[", "+"):
+        assert not utils.name_search_mask(s, q).any()
+
+
+def test_every_name_filter_uses_the_forgiving_search():
+    pages = ROOT / "pages"
+    for name in ("Legacy.py", "Rankings.py", "Free_Agent_Class.py"):
+        src = (pages / name).read_text(encoding="utf-8")
+        assert '["Player"].str.contains(' not in src, name
+        assert "name_search_mask(" in src, name

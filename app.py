@@ -1278,18 +1278,17 @@ def _board():
         },
         height=min(760, max(260, len(_view) * 38 + 46)),
     )
-    # A touch screen never shows the header tooltips above or the filter pills'
-    # tips, so a phone could not learn what Value, +/- or Bargains mean. The
-    # same facts as one legend, shown only where there is no hover (CSS
-    # .hv-touch-only); a desktop keeps its tooltips and sees nothing new.
+    # A touch screen never shows the filter pills' tips, so a phone could not
+    # learn what Bargains or Max tier mean (the column notes come from
+    # html_table's own touch legend, just above). Shown only where there is no
+    # hover (CSS .hv-touch-only); a desktop keeps its tooltips.
     # &#36; rather than a dollar sign: no pair of them for Streamlit's
     # markdown to read as math, and no backslash, which an HTML block prints.
     st.markdown(
         '<div class="hv-touch-only hv-board-legend">'
-        '<b>Value</b>: the salary of the player at the same Barrett Score rank this season. '
-        '<b>+/-</b>: salary minus value, so negative means underpaid. '
         '<b>Bargains</b> and <b>Overpays</b>: off by &#36;5M or more. '
-        '<b>Max tier</b>: predicted contract at the CBA maximum.</div>',
+        '<b>Max tier</b>: predicted contract at the CBA maximum. '
+        'Tap a name for his full profile.</div>',
         unsafe_allow_html=True)
 
 

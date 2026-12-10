@@ -11,7 +11,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from utils import (
     COMMON_CSS, SEASONS, DEFAULT_MIN_THRESHOLD,
-    normalize,
+    normalize, name_search_mask,
     build_all_seasons_combined, fetch_draft_classes,
     fetch_player_career_all_seasons,
     render_nav, render_page_chrome, html_table, stat_cards,
@@ -278,7 +278,8 @@ with tab_rank:
 
     rank_display = all_df.copy()
     if rank_search:
-        rank_display = rank_display[rank_display["Player"].str.contains(rank_search, case=False)]
+        # literal, quote- and accent-folded: as a regex, "(" crashed the tab
+        rank_display = rank_display[name_search_mask(rank_display["Player"], rank_search)]
     if rank_season != "All":
         rank_display = rank_display[rank_display["Season"] == rank_season]
     if rank_team != "All":
