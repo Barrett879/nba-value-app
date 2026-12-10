@@ -1300,6 +1300,11 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     assert frame, card_rule
     assert float(frame.group(1)) <= 2 and 40 <= int(frame.group(2)) <= 80
     assert "border-top" not in card_rule and "var(--line)" not in card_rule
+    # the rule over the figures shows on every tint (Barrett: "this grey line
+    # a little bolder, just tough with all the colors to see")
+    nums = src[src.index(".tsnums{"):src.index("}", src.index(".tsnums{"))]
+    rule = re.search(r"border-top:([\d.]+)px solid color-mix\(in srgb,var\(--fg1\) (\d+)%,transparent\)", nums)
+    assert rule and float(rule.group(1)) >= 1.5 and int(rule.group(2)) >= 15, nums
     dt_ink = re.search(r"\.tsnums dt\{color:var\(--(\w+)\)", src)
     assert dt_ink, "the figure labels lost their ink"
     chip = re.search(r"\.poschip\{[^}]*background:var\(--(\w+)\);color:var\(--(\w+)\)", src)

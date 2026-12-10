@@ -617,8 +617,13 @@ body{background:transparent;color:var(--fg1);
 .tsnone{font-size:.78rem;color:var(--fg3);padding:.2rem 0}
 .tssend{font-size:.74rem;color:var(--fg3);margin-top:.55rem;overflow-wrap:anywhere}
 .tssend b{font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;margin-right:.4rem}
+/* The rule over the figures is the text colour at 22%, so it darkens on a
+   light tint and lightens on a dark one: the grey --line all but vanished on
+   the team tints (Barrett, 2026-12-10: "this grey line a little bolder, just
+   tough with all the colors to see"). */
 .tsnums{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:.7rem 0 0;padding-top:.6rem;
-  border-top:1px solid var(--line);font-size:.78rem;font-variant-numeric:tabular-nums}
+  border-top:1.5px solid color-mix(in srgb,var(--fg1) 22%,transparent);font-size:.78rem;
+  font-variant-numeric:tabular-nums}
 .tsnums dt{color:var(--fg3);white-space:nowrap}
 .tsnums dd{margin:0;text-align:right;color:var(--fg1);min-width:0}
 .tsum .gd{color:color-mix(in srgb,var(--good) 65%,var(--fg1))}
