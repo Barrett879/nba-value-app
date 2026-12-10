@@ -494,6 +494,12 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     # runs past two screens and Back leaves the page
     backs = [a for t, a in p.tags if t == "button" and "tsback" in (a.get("class") or "")]
     assert len(backs) == 2, backs
+    # Barrett: "the restictions should be at the bottom instead of the top":
+    # the verdict, then the teams, then why (issues, then notes), then the link
+    order = [html.index(x) for x in ('id="tsumttl"', 'class="tsteams"',
+                                     '<div class="tsh">Why it doesn\'t work</div>',
+                                     '<div class="tsh">Good to know</div>', 'class="sharerow"')]
+    assert order == sorted(order), order
 
 
 def test_a_legal_summary_reads_trade_works(tmp_path):
@@ -609,7 +615,7 @@ def test_a_team_published_above_the_second_apron_is_told_so(tmp_path):
         _player("Five A", 5.0), _player("Five B", 5.0), _player("Twelve", 12.0)],
         committed=218.137)
     data["teams"]["AAA"]["apron_salary"] = 224.8
-    data["teams"]["BBB"]["players"] = [_player("Ten", 10.0), _player("Twelve B", 12.0)]
+    data["teams"]["BBB"]["players"] = [_player("Ten", 10.0, 8.0), _player("Twelve B", 12.0)]
     agg = {"P|AAA|Five A": {"to": "BBB"}, "P|AAA|Five B": {"to": "BBB"},
            "P|BBB|Ten": {"to": "AAA"}}
     out = _summary(tmp_path, data, ["AAA", "BBB"], agg, html=True)
@@ -620,6 +626,9 @@ def test_a_team_published_above_the_second_apron_is_told_so(tmp_path):
             "apron-basis salary it would be prohibited outright; see Good to know.") in text
     assert "It passes every rule" not in text
     assert "$224.8M published, over the second apron before the trade" in text
+    h = out["html"]
+    assert (h.index('class="tsteams"') < h.index('class="winline"')
+            < h.index('<div class="tsh">Good to know</div>') < h.index('class="sharerow"'))
     # symmetry: the partner's card carries the row too, with nothing to flag
     cards = _card_rows(out["html"])
     assert list(cards[0]) == list(cards[1]) and "Apron basis" in cards[1]

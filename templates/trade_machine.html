@@ -1782,18 +1782,6 @@ function summaryHTML(S,url,enter){
       ?`It works on the tax-basis salary HoopsValue uses. On ${esc(S.apronBlocked.map(a=>a+"'s").join(" and "))} `
         +"published apron-basis salary it would be prohibited outright; see Good to know."
       :"It passes every rule HoopsValue checks: salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates."}</div></div></div>`;
-  if(k){
-    h+=`<div class="tsh">${roster?"What it needs first":soft?"Why it has to wait":"Why it doesn't work"}</div>`;
-    // a soft issue is amber even beside a real problem: it is only time, or a
-    // player the team can waive
-    for(const v of S.violations)
-      h+=`<div class="vio${isSoft(v)?" soft":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
-        +`<div class="cite">${esc(v.cite)}</div></div>`;
-  }
-  if(S.notes.length){
-    h+=`<div class="tsh">Good to know</div>`;
-    for(const x of S.notes) h+=`<div class="note">${esc(x.message)}</div>`;
-  }
   h+=`<div class="tsteams">`;
   // SYMMETRY (Barrett: "i like symmetry"): every card carries the same rows in
   // the same order. Hard cap always ("None" without one); a row only some
@@ -1835,6 +1823,21 @@ function summaryHTML(S,url,enter){
     // market value, not "surplus": the card's figure is the players' market
     // value, with no salary taken off
     h+=`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, coming out ${fmtM(S.winner.value)} ahead.</div>`;
+  // THE RULES COME LAST (Barrett, 2026-12-10: "the restictions should be at
+  // the bottom instead of the top"): the verdict, then what each team gets,
+  // then why (the issues, then the notes), then the link
+  if(k){
+    h+=`<div class="tsh">${roster?"What it needs first":soft?"Why it has to wait":"Why it doesn't work"}</div>`;
+    // a soft issue is amber even beside a real problem: it is only time, or a
+    // player the team can waive
+    for(const v of S.violations)
+      h+=`<div class="vio${isSoft(v)?" soft":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
+        +`<div class="cite">${esc(v.cite)}</div></div>`;
+  }
+  if(S.notes.length){
+    h+=`<div class="tsh">Good to know</div>`;
+    for(const x of S.notes) h+=`<div class="note">${esc(x.message)}</div>`;
+  }
   h+=`<div class="sharerow"><button id="sharebtn">Copy trade link</button>`
     +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div>`
     +`<div class="tsfoot"><button class="tsback">&larr; Edit trade</button></div></div>`;
