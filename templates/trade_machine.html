@@ -1836,9 +1836,12 @@ function summaryItemHTML(it,n){
   // "include Score for this season for each player"): this season's, or for
   // a player who has not played this season his last one, tagged with the year
   const bs=typeof it.bs==="number"?it.bs.toFixed(1)+" BS"+(it.bsYr?` (${it.bsYr})`:""):"";
+  // the position in the board's own chip (Barrett, 2026-12-10, of the plain
+  // "PF": "i like the white box"), then the rest as the board's line runs
+  const chip=it.pos?`<span class="poschip">${esc(it.pos)}</span>`:"";
   const bits=it.kind==="snt"
-    ?[it.pos,fmtM(it.salary)+" first year",bs,"sign-and-trade"]
-    :[it.pos,fmtM(it.salary),yrs,bs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
+    ?[fmtM(it.salary)+" first year",bs,"sign-and-trade"]
+    :[fmtM(it.salary),yrs,bs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
   if(it.tpe) bits.push("into a trade exception");
   if(from) bits.push(from);
   // the board's colours: a player keeps the wash of the team he comes FROM, as
@@ -1846,7 +1849,7 @@ function summaryItemHTML(it,n){
   const wash=teamWash(it.src);
   return `<div class="tsi"${wash?` style="--pw:${wash}"`:""}><span class="tsav">${avatar(it.headshot,it.name)}</span>`
     +`<div class="tst"><div class="tsin">${esc(it.name)}</div>`
-    +`<div class="tsis">${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
+    +`<div class="tsis">${chip}${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
 }
 function summaryHTML(S,url,enter){
   const k=S.violations.length, soft=!S.legal&&!!S.plan;

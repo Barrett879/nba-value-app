@@ -473,8 +473,13 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
                  "Bravo Two", "Free Agent Guy", "Two Way Kid", "2028 BBB 1st", "$2.0M cash"):
         assert name in text, name
     # a plain count of seasons is spelled out; a two-way says so
-    assert "SF · $20.0M · 2 yrs" in text and "SF · $0.7M · two-way" in text
-    assert "PG · $12.5M first year · sign-and-trade" in text
+    assert "SF $20.0M · 2 yrs" in text and "SF $0.7M · two-way" in text
+    assert "PG $12.5M first year · sign-and-trade" in text
+    # the position is the board's own chip (Barrett, 2026-12-10: "i like the
+    # white box"), never plain text; picks and cash carry none
+    assert '<div class="tsis"><span class="poschip">SF</span>$20.0M · 2 yrs' in html
+    assert '<div class="tsis"><span class="poschip">PG</span>$12.5M first year' in html
+    assert html.count('class="poschip"') == 5     # four players and the sign-and-trade
     # the name with markup in it is text, never a tag
     assert "Bad <b>Name</b> & Co" in text
     assert "<b>Name</b>" not in html and "&lt;b&gt;Name&lt;/b&gt; &amp; Co" in html
@@ -552,11 +557,11 @@ def test_each_player_carries_his_barrett_score(tmp_path):
     data["fas"]["CCC"][0]["barrett"] = 5.56                          # sign-and-trade
     text = _text(_summary(tmp_path, data, ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
                           html=True)["html"])
-    assert "SF · $20.0M · 2 yrs · 12.3 BS · from AAA" in text
-    assert "C · $25.0M · 2 yrs · 8.0 BS (2025-26) · from BBB" in text
-    assert "PG · $12.5M first year · 5.6 BS · sign-and-trade · from CCC" in text
+    assert "SF $20.0M · 2 yrs · 12.3 BS · from AAA" in text
+    assert "C $25.0M · 2 yrs · 8.0 BS (2025-26) · from BBB" in text
+    assert "PG $12.5M first year · 5.6 BS · sign-and-trade · from CCC" in text
     # no score on file: nothing, never "null BS" or "NaN"
-    assert "SF · $0.7M · two-way · from CCC" in text
+    assert "SF $0.7M · two-way · from CCC" in text
     assert "null" not in text and "NaN" not in text and "undefined" not in text
 
 
@@ -1289,6 +1294,8 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     assert "linear-gradient" not in card_rule, "a fading band, not the whole card"
     dt_ink = re.search(r"\.tsnums dt\{color:var\(--(\w+)\)", src)
     assert dt_ink, "the figure labels lost their ink"
+    chip = re.search(r"\.poschip\{[^}]*background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
+    assert chip, "the position chip lost its fill or ink"
     # Copy trade link and the pick badges the summary shows (white on teal was
     # 1.9:1 dark, 2.8:1 light; white on grey and blue 3.2:1 dark)
     share = re.search(r"\.sharerow button\{background:var\(--teal\);color:(#[0-9a-fA-F]{6})", src)
@@ -1328,6 +1335,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "button": (_rgb(btn.group(1)), tok["teal"]),
             "figures label": (tok[dt_ink.group(1)], panel),
             "item line": (tok["fg2"], tok["card"]),
+            "position chip": (tok[chip.group(2)], tok[chip.group(1)]),
             "citation": (tok["fg4"], panel),
             "copy link": (_rgb(share.group(1)), tok["teal"]),
             "round 1 badge": (_rgb(rnd.group(1)), tok["teal"]),
