@@ -497,23 +497,43 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     assert order == sorted(order), order
 
 
-def test_each_card_reads_name_figures_then_what_it_gets(tmp_path):
-    """Barrett, 2026-12-10: "is there really nothing we can do about that
-    negative space under sends?" The cards were stretched to the tallest with
-    the figures at the foot. Now the figures sit straight under the name (so
-    their rows still line up across a row of cards) and each card is only as
-    tall as what it holds."""
+def test_each_card_reads_name_what_it_gets_then_figures(tmp_path):
+    """Name, Receives, Sends, then the figures at the foot of cards stretched
+    to the same height, so the figures line up across a row. 2c7c82c put the
+    figures straight under the name with unstretched cards (no blank band in
+    a shorter card); Barrett, 2026-12-10: "i like it better the other way
+    round, still not sure about what to do with the empty space though"."""
     html = _summary(tmp_path, _league(), ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
                     html=True)["html"]
     cards = html.split('<div class="tsteam" ')[1:]
     assert len(cards) == 3
     for c in cards:
-        assert (c.index('class="tsth"') < c.index('class="tsnums"')
-                < c.index('<div class="tsassets"><div class="tslbl">Receives</div>'))
+        assert (c.index('class="tsth"') < c.index('<div class="tslbl">Receives</div>')
+                < c.index('class="tsnums"'))
     src = TEMPLATE.read_text(encoding="utf-8")
     grid = src[src.index(".tsteams{"):src.index("}", src.index(".tsteams{"))]
-    assert "align-items:start" in grid, "the cards must not stretch to the tallest"
-    assert ".tstop{" not in src and "flex:1 0 auto" not in src[src.index(".tsteam{"):src.index(".tsth{")]
+    assert "align-items" not in grid, "the cards stretch, so the figures line up"
+    assert ".tstop{flex:1 0 auto" in src
+
+
+def test_each_player_carries_his_barrett_score(tmp_path):
+    """Barrett, 2026-12-10: "include Score for this season for each player".
+    As his board card prints it: this season's score, or for a player who has
+    not played this season his last one, tagged with that season."""
+    data = _league()
+    data["teams"]["AAA"]["players"][0]["barrett"] = 12.34              # Alpha One
+    data["teams"]["BBB"]["players"][0].update(barrett=8.04, bs_yr="2025-26")
+    data["teams"]["CCC"]["players"][0]["barrett"] = None             # Two Way Kid
+    data["fas"]["CCC"][0]["barrett"] = 5.56                          # sign-and-trade
+    text = _text(_summary(tmp_path, data, ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
+                          html=True)["html"])
+    assert "SF · $20.0M · 2 yrs · 12.3 BS · from AAA" in text
+    assert "C · $25.0M · 2 yrs · 8.0 BS (2025-26) · from BBB" in text
+    assert "PG · $12.5M first year · 5.6 BS · sign-and-trade · from CCC" in text
+    # no score on file: nothing, never "null BS" or "NaN"
+    assert "SF · $0.7M · two-way · from CCC" in text
+    assert "null" not in text and "NaN" not in text and "undefined" not in text
+
 
 def test_a_legal_summary_reads_trade_works(tmp_path):
     moves = {"P|AAA|Alpha One": {"to": "BBB"}, "P|BBB|Bravo Two": {"to": "AAA"}}

@@ -553,20 +553,20 @@ body{background:transparent;color:var(--fg1);
   color:var(--fg3);margin:1rem 0 .3rem}
 .tsum .vio .cite{color:var(--fg4)}
 .vio .fix{margin-top:.25rem;font-weight:700;color:var(--fg1)}
-.tsteams{display:grid;gap:12px;margin-top:14px;align-items:start;
+.tsteams{display:grid;gap:12px;margin-top:14px;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
-/* The figures come straight under each card's name, so their rows line up
-   across a row of cards whatever each team receives (Barrett: "i like
-   symmetry"), and each card is only as tall as what it holds (align-items:start
-   above). Until 2026-12-10 the cards were stretched to the tallest and the
-   figures sat at the foot, which left a blank band in every shorter card
-   (Barrett: "is there really nothing we can do about that negative space under
-   sends?"). What differs in length, Receives and Sends, now comes last. */
+/* Cards in a row are equal height; the figures sit at the foot of each, so
+   their rows line up whatever each team receives (Barrett: "i like symmetry").
+   The cost is a blank band in a card that gets less than its neighbours.
+   Figures straight under the name with unstretched cards (2c7c82c) removed
+   the band, and Barrett preferred this order anyway (2026-12-10: "i like it
+   better the other way round, still not sure about what to do with the empty
+   space though"). */
 .tsteam{min-width:0;border:1px solid var(--line);border-top:3px solid var(--tc,var(--teal));
   border-radius:14px;padding:.8rem .85rem .85rem;display:flex;flex-direction:column;
   background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--teal)) 7%,var(--panel)) 0,
     var(--panel) 120px)}
-.tsassets{margin-top:.7rem;border-top:1px solid var(--line);min-width:0}
+.tstop{flex:1 0 auto;min-width:0}
 .tsth{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1rem;min-width:0}
 .tslogo{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
 .tsname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1710,7 +1710,8 @@ function tradeSummary(trade,res){
     if(kind==="P"){
       const p=DATA.teams[src].players.find(x=>x.n===id); if(!p) continue;
       it={kind:"player",name:p.n,src,dest,salary:p.salary,pos:p.pos||"",yrs:yrsLabel(p.yrs),
-          two_way:!!p.two_way,tpe:!!mv.tpe,headshot:p.headshot||"",value:p.value||0};
+          two_way:!!p.two_way,tpe:!!mv.tpe,headshot:p.headshot||"",value:p.value||0,
+          bs:p.barrett,bsYr:p.bs_yr||""};
     }else if(kind==="F"){
       const fa=(DATA.fas&&DATA.fas[src]||[]).find(x=>x.n===id); if(!fa) continue;
       // his market value moves with him, as a roster player's does (it was 0,
@@ -1718,7 +1719,7 @@ function tradeSummary(trade,res){
       // `value`: value is the editable starting salary, seeded at $2.1M for a
       // free agent with no market value
       it={kind:"snt",name:fa.n,src,dest,salary:mv.salary,pos:fa.pos||"",tpe:!!mv.tpe,
-          headshot:fa.headshot||"",value:fa.mv||0};
+          headshot:fa.headshot||"",value:fa.mv||0,bs:fa.barrett,bsYr:fa.bs_yr||""};
     }else{
       const pk=DATA.teams[src].picks[Number(id)]; if(!pk) continue;
       const asSwap=isSwapMove(pk,mv), face=pickFace(pk,asSwap);
@@ -1816,9 +1817,13 @@ function summaryItemHTML(it,n){
   // a card's bold "5" has its tooltip; a bare 5 in a sentence does not, so a
   // plain count of seasons reads "5 yrs" here ("2+PO" stays the card's word)
   const yrs=/^\d+$/.test(it.yrs||"")?it.yrs+(it.yrs==="1"?" yr":" yrs"):it.yrs;
+  // his Barrett Score, as his board card prints it (Barrett, 2026-12-10:
+  // "include Score for this season for each player"): this season's, or for
+  // a player who has not played this season his last one, tagged with the year
+  const bs=typeof it.bs==="number"?it.bs.toFixed(1)+" BS"+(it.bsYr?` (${it.bsYr})`:""):"";
   const bits=it.kind==="snt"
-    ?[it.pos,fmtM(it.salary)+" first year","sign-and-trade"]
-    :[it.pos,fmtM(it.salary),yrs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
+    ?[it.pos,fmtM(it.salary)+" first year",bs,"sign-and-trade"]
+    :[it.pos,fmtM(it.salary),yrs,bs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
   if(it.tpe) bits.push("into a trade exception");
   if(from) bits.push(from);
   // the board's colours: a player keeps the wash of the team he comes FROM, as
@@ -1851,15 +1856,15 @@ function summaryHTML(S,url,enter){
   // published apron-basis flag) appears on every card once any card has it.
   const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
   for(const T of S.teams){
-    // the figures straight under the name, then what the team gets (see .tsteam)
-    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}">`
+    // what the team gets, then its figures at the foot (see .tsteam)
+    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">`
       +teamHeadHTML(T)
-      +teamNumsHTML(T,anySnt,anyApron)
-      +`<div class="tsassets"><div class="tslbl">Receives</div><div class="tsget">`
+      +`<div class="tslbl">Receives</div><div class="tsget">`
       +(T.get.length?T.get.map(it=>summaryItemHTML(it,S.n)).join(""):`<div class="tsnone">Nothing</div>`)
       +`</div>`
       +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
-      +`</div></div>`;
+      +`</div>`
+      +teamNumsHTML(T,anySnt,anyApron)+`</div>`;
   }
   h+=`</div>`;
   h+=winLineHTML(S);
@@ -1949,7 +1954,7 @@ function boardDetailsHTML(S,url){
   const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
   let h=`<div class="tsum tsboard">`+rulesHTML(S)+`<div class="tsteams">`;
   for(const T of S.teams)
-    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}">${teamHeadHTML(T)}`
+    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">${teamHeadHTML(T)}</div>`
       +teamNumsHTML(T,anySnt,anyApron)+`</div>`;
   h+=`</div>`+winLineHTML(S)+shareRowHTML(url);
   return h+`</div>`;
