@@ -47,7 +47,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from utils import TEAM_HEX  # noqa: E402
+from utils import TEAM_HEX, TEAM_HEX_2  # noqa: E402
 
 TEMPLATE = ROOT / "templates" / "trade_machine.html"
 PAGE = ROOT / "pages" / "Trade_Machine.py"
@@ -90,6 +90,8 @@ def _prelude() -> str:
         _lift(src, "function buildTrade(){",
               "return {trade_date:DATA.today,teams:picked().map(a=>tt[a])};\n}"),
         _lift(src, "const fmtM=", ";"),
+        _lift(src, "const WASH_A=", "\n}\n"),
+        _lift(src, "function _lum(hex){", "\n}"),
         _lift(src, "const OPT_ABBR=", "};"),
         _lift(src, "function yrsLabel(y){", "\n}"),
         _lift(src, "function isSwapMove(pk,mv){", "\n}"),
@@ -102,7 +104,8 @@ def _prelude() -> str:
 
 def _run(data: dict, body: str, tmp_path, name: str = "summary"):
     js = ("const DATA = " + json.dumps(data) + ";\nconst CFG = DATA.cfg;\n"
-          "const TEAM_COLORS = DATA.colors || {};\n" + _prelude() + body)
+          "const TEAM_COLORS = DATA.colors || {};\n"
+          "const TEAM_COLORS_2 = DATA.colors2 || {};\n" + _prelude() + body)
     fp = tmp_path / f"{name}.js"
     fp.write_text(js, encoding="utf-8")
     r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
@@ -267,25 +270,6 @@ def test_a_legal_trade_names_its_winner(tmp_path):
     S = _summary(tmp_path, _league(), ["AAA", "BBB"], moves)["S"]
     assert S["legal"] is True and S["violations"] == []
     assert S["winner"] == {"name": "Alpha City Aces", "value": pytest.approx(7.0)}
-
-
-def test_cap_status_reads_the_engines_lines(tmp_path):
-    c = CFG_JSON
-    pts = {"cap": c["cap"], "tax": c["tax_line"], "a1": c["apron1"], "a2": c["apron2"]}
-    body = ("const P=" + json.dumps(pts) + ";\n"
-            "JSON.stringify(Object.fromEntries(Object.entries(P).flatMap(([k,v])=>"
-            "[[k,capStatus(v)],[k+'+',capStatus(v+0.001)]])));\n")
-    got = _run(_league(), body, tmp_path, "status")
-    # AT a line is still under it; a thousandth above is over it (after>CFG.x)
-    assert got["cap"].startswith("Under the cap, $0.0M of room")
-    assert got["cap+"].startswith("Over the cap, ")
-    assert got["tax"].startswith("Over the cap, $0.0M under the tax")
-    assert got["tax+"].startswith("Over the tax, ")
-    assert got["a1"].startswith("Over the tax, $0.0M under the first apron")
-    assert got["a1+"].startswith("Over the first apron, ")
-    assert got["a2"].startswith("Over the first apron, $0.0M under the second")
-    # over a line by any amount never prints "$0.0M over": it rounds UP
-    assert got["a2+"] == "Over the second apron by $0.1M"
 
 
 # ── the closest fix ──────────────────────────────────────────────────────────
@@ -462,13 +446,27 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     # missing hard cap
     cards = _card_rows(html)
     assert len(cards) == 3 and all(list(c) == list(cards[0]) for c in cards), cards
+    # no "After the trade" and no "Hard cap" (Barrett, 2026-12-10: "get rid of
+    # these for the number line")
     assert list(cards[0]) == ["Salary in", "Salary out", "Sign-and-trade out", "Payroll",
-                              "After the trade", "Hard cap", "Roster", "Market value"]
+                              "Roster", "Market value"]
+    assert "After the trade" not in text and "Hard cap" not in text
     assert [c["Sign-and-trade out"] for c in cards] == [
         "None", "None", "$12.5M, not on the payroll"]
-    # AAA takes the sign-and-trade, which hard-caps it at the first apron
-    assert cards[0]["Hard cap"].startswith("$209.0M (1st apron, from this trade), ")
-    assert [c["Hard cap"] for c in cards[1:]] == ["None", "None"]
+    # AAA takes the sign-and-trade, which hard-caps it at the first apron: told
+    # in Good to know, by the engine's own note
+    assert any(x["code"] == "HARDCAP_APRON1_SNT" and x["team"] == "AAA" for x in res["notes"])
+    # the payroll's change: AAA takes on $14.5M (red), BBB sheds $2.0M (green),
+    # CCC's payroll does not move (nothing)
+    S = out["S"]
+    by = {t["abbr"]: t for t in S["teams"]}
+    assert [c["Payroll"] for c in cards] == [
+        f"${by['AAA']['before']:.1f}M → ${by['AAA']['after']:.1f}M +$14.5M",
+        f"${by['BBB']['before']:.1f}M → ${by['BBB']['after']:.1f}M -$2.0M",
+        f"${by['CCC']['before']:.1f}M → ${by['CCC']['after']:.1f}M"]
+    assert '<span class="tsdelta bd">+$14.5M</span>' in html
+    assert '<span class="tsdelta gd">-$2.0M</span>' in html
+    assert html.count('class="tsdelta') == 2
     # Barrett had the "Rules checked as of" date removed (2026-12-10)
     assert "Rules checked" not in text
     for v in res["violations"]:
@@ -514,8 +512,48 @@ def test_a_legal_summary_reads_trade_works(tmp_path):
     assert "surplus" not in text
     assert ("It passes every rule HoopsValue checks: salary matching, the aprons, hard "
             "caps, roster limits, the pick rules and trade dates.") in text
-    assert "Under the cap" in text
+    # AAA takes on $5.0M, BBB sheds it
+    assert '<span class="tsdelta bd">+$5.0M</span>' in html
+    assert '<span class="tsdelta gd">-$5.0M</span>' in html
 
+
+def test_receives_items_wear_the_board_colours(tmp_path):
+    """Barrett, 2026-12-10: "lets get some color in there". A player (or a
+    sign-and-trade) keeps the wash of the team he comes FROM, exactly the
+    board's teamWash for that team, as his card does in a Receives box; picks
+    and cash stay plain, as pick cards do on the board."""
+    data = _league()
+    data["colors2"] = {"AAA": "#BA9653", "BBB": "#FEC524", "CCC": "#000000"}
+    body = ("state.teams=['AAA','BBB','CCC'];state.cash={AAA:2.0};state.moves="
+            + json.dumps(ALL_MOVES) + ";\n"
+            "const trade=buildTrade(), res=validateTrade(trade), S=tradeSummary(trade,res);\n"
+            "JSON.stringify({html:summaryHTML(S,'u',false), "
+            "wash:{AAA:teamWash('AAA'),BBB:teamWash('BBB'),CCC:teamWash('CCC')}});\n")
+    out = _run(data, body, tmp_path, "wash")
+    html, wash = out["html"], out["wash"]
+    assert all(w.startswith("linear-gradient(") for w in wash.values()), wash
+    items = {}
+    for m in re.finditer(r'<div class="tsi((?: \w+)*)"(?: style="--pw:([^"]*)")?>.*?'
+                         r'<div class="tsin">(.*?)</div>', html, re.S):
+        items[m.group(3)] = (m.group(1).strip(), m.group(2))
+    assert items["Bravo Two"] == ("", wash["BBB"])
+    assert items["Alpha One"] == ("", wash["AAA"])
+    assert items["Bad &lt;b&gt;Name&lt;/b&gt; &amp; Co"] == ("", wash["AAA"])
+    assert items["Two Way Kid"] == ("", wash["CCC"])
+    assert items["Free Agent Guy"] == ("", wash["CCC"])      # sign-and-trade, from CCC
+    plain = {k: v for k, v in items.items() if v[1] is None}
+    assert sorted(v[0] for v in plain.values()) == ["cash", "pick", "pick"], plain
+    # no wash without both team colours: the board's rule, not a half gradient
+    out = _run(_league(), body, tmp_path, "wash_none")
+    assert "--pw:" not in out["html"] and set(out["wash"].values()) == {""}
+    # the rule that paints it: the board's wash and green incoming edge, and
+    # background-COLOR, since the shorthand would reset the image and wipe it
+    src = TEMPLATE.read_text(encoding="utf-8")
+    rule = src[src.index(".tsi{"):src.index("}", src.index(".tsi{"))]
+    assert "background-image:var(--pw,none)" in rule
+    assert "border-left:3px solid var(--good)" in rule
+    assert "background:" not in rule.replace("background-color:", "").replace(
+        "background-image:", "")
 
 def test_the_status_and_the_button(tmp_path):
     body = r"""
@@ -566,43 +604,29 @@ def _hc_case(tmp_path, committed, hard, label, outs, ins):
     return out, aaa, _text(out["html"])
 
 
-def test_a_hard_cap_the_trade_creates_is_the_one_on_the_card(tmp_path):
-    """HOU, hard-capped at the second apron, took back more than it sent: the
-    note capped it at the FIRST apron, and the card under it still read
-    "$221.7M (2nd apron), $16.3M under" with $3.6M of real room. The lowest
-    cap binds, and an uncapped team the trade caps gets the row too."""
+def test_a_hard_cap_the_trade_creates_is_told_in_good_to_know(tmp_path):
+    """The cards carried a "Hard cap" row until 2026-12-10, when Barrett asked
+    to "get rid of these for the number line". A cap the trade itself creates
+    still reaches the reader, as the engine's HARDCAP_* note in Good to know,
+    and a trade that breaks a hard cap still says so in its issues."""
     c = CFG_JSON
+    # HOU-like: capped at the second apron, takes back more than it sends,
+    # which caps it at the FIRST apron
     out, aaa, text = _hc_case(tmp_path, 200.414, c["apron2"], "2nd apron", [7.0], [11.8])
-    assert out["S"]["legal"] and any(x["code"] == "HARDCAP_APRON1" for x in out["res"]["notes"])
-    assert (aaa["hardCap"], aaa["hardCapLabel"], aaa["hardCapNew"]) == (
-        pytest.approx(c["apron1"]), "1st apron", True)
-    assert (f"Hard cap $209.0M (1st apron, from this trade), "
-            f"${c['apron1'] - aaa['after']:.1f}M under") in text
-    # Barrett: "i like symmetry so do Hard Cap N/A or something like that":
-    # the uncapped partner's card has the row too
-    cards = _card_rows(out["html"])
-    assert list(cards[0]) == list(cards[1]) and cards[1]["Hard cap"] == "None"
+    assert out["S"]["legal"]
+    notes = [x for x in out["res"]["notes"] if x["code"] == "HARDCAP_APRON1"]
+    assert notes and all(" ".join(x["message"].split()) in text for x in notes)
+    assert text.index("Good to know") < text.index(" ".join(notes[0]["message"].split()))
+    assert "Hard cap" not in text and "hardCap" not in aaa
     # uncapped, combines two salaries under the second apron: capped there now
     out, aaa, text = _hc_case(tmp_path, 218.137, None, "", [5.0, 5.0], [10.0])
-    assert out["S"]["legal"] and any(x["code"] == "HARDCAP_APRON2_AGG" for x in out["res"]["notes"])
-    assert (aaa["hardCap"], aaa["hardCapLabel"], aaa["hardCapNew"]) == (
-        pytest.approx(c["apron2"]), "2nd apron", True)
-    assert "Hard cap $221.7M (2nd apron, from this trade)" in text
-    # already capped LOWER: a new cap at a higher line changes nothing
-    out, aaa, text = _hc_case(tmp_path, 200.0, c["apron1"], "1st apron", [5.0, 5.0], [9.0])
-    assert any(x["code"] == "HARDCAP_APRON2_AGG" for x in out["res"]["notes"])
-    assert (aaa["hardCap"], aaa["hardCapNew"]) == (pytest.approx(c["apron1"]), False)
-    assert "Hard cap $209.0M (1st apron), $10.0M under" in text
-    # takes back less than it sends: no new cap, the old row as it was
-    out, aaa, text = _hc_case(tmp_path, 200.414, c["apron2"], "2nd apron", [13.0], [11.8])
-    assert not any(x["code"].startswith("HARDCAP") for x in out["res"]["notes"])
-    assert (aaa["hardCap"], aaa["hardCapNew"]) == (pytest.approx(c["apron2"]), False)
-    assert "Hard cap $221.7M (2nd apron), " in text and "from this trade" not in text
-    # over a cap by $40K reads "$0.1M over", never "$0.0M over"
+    notes = [x for x in out["res"]["notes"] if x["code"] == "HARDCAP_APRON2_AGG"]
+    assert out["S"]["legal"] and notes
+    assert all(" ".join(x["message"].split()) in text for x in notes)
+    # over a hard cap: an issue with its rule, and the plural
     out, aaa, text = _hc_case(tmp_path, 198.658, c["apron1"], "1st apron", [5.0], [15.4])
-    assert any(v["code"] == "HARD_CAP_EXCEEDED" for v in out["res"]["violations"])
-    assert "Hard cap $209.0M (1st apron), $0.1M over" in text
-    # two violations: the plural, and no claim that they are CBA rules
+    over = [v for v in out["res"]["violations"] if v["code"] == "HARD_CAP_EXCEEDED"]
+    assert over and " ".join(over[0]["message"].split()) in text
     assert len(out["res"]["violations"]) == 2 and "It has 2 issues, listed below." in text
 
 
@@ -635,8 +659,6 @@ def test_a_team_published_above_the_second_apron_is_told_so(tmp_path):
     assert list(cards[0]) == list(cards[1]) and "Apron basis" in cards[1]
     assert [c["Apron basis"] for c in cards] == [
         "$224.8M published, over the second apron before the trade", "—"]
-    aaa = next(t for t in out["S"]["teams"] if t["abbr"] == "AAA")
-    assert aaa["status"].startswith("Over the first apron")   # tax basis, untouched
     # a one-for-one has no apron-2 note: the plain verdict, the row stays
     one = {"P|AAA|Twelve": {"to": "BBB"}, "P|BBB|Twelve B": {"to": "AAA"}}
     out = _summary(tmp_path, data, ["AAA", "BBB"], one, html=True)
@@ -1172,6 +1194,9 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     r2 = re.search(r"\.pkrnd\.r2\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
     sw = re.search(r"\.pkrnd\.sw\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
     assert r2 and sw, "a pick badge lost its ink"
+    wash_a = float(re.search(r"const WASH_A=([\d.]+);", src).group(1))
+    assert ".tsin{" in src and "color" not in src[src.index(".tsin{"):src.index("}", src.index(".tsin{"))], (
+        "an item name with its own colour needs its own pair here")
     worst = []
     for theme, tok in _themes():
         panel = tok["panel"]
@@ -1205,6 +1230,13 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "round 2 badge": (tok[r2.group(2)], tok[r2.group(1)]),
             "swap badge": (tok[sw.group(2)], tok[sw.group(1)]),
         }
+        # a Receives item's name and line on the wash of the team it comes
+        # from, at both ends of the gradient (the board's own pairs)
+        for ab in TEAM_HEX:
+            for end in (TEAM_HEX[ab], TEAM_HEX_2[ab]):
+                bg = _mix(_rgb(end), tok["card"], wash_a)
+                pairs[f"item name on {ab} {end}"] = (tok["fg1"], bg)
+                pairs[f"item line on {ab} {end}"] = (tok["fg2"], bg)
         for ab, h in TEAM_HEX.items():
             top = _mix(_rgb(h), panel, int(tint.group(1)) / 100)   # the tint at its strongest
             pairs[f"label on {ab}"] = (tok["fg3"], top)

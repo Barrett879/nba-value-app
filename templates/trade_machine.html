@@ -571,8 +571,15 @@ body{background:transparent;color:var(--fg1);
 .tslbl{font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
   color:var(--fg3);margin:.7rem 0 .35rem}
 .tsget{display:flex;flex-direction:column;gap:.35rem}
-.tsi{display:flex;align-items:center;gap:.6rem;min-width:0;background:var(--card);
-  border:1px solid var(--line);border-radius:10px;padding:.4rem .55rem}
+/* THE BOARD'S COLOURS (Barrett, 2026-12-10: "lets get some color in there"): a
+   player or sign-and-trade keeps the wash of the team he comes FROM (--pw,
+   teamWash), as his card does in a Receives box on the board, and every item
+   carries the board's green incoming edge. Picks and cash stay plain, as pick
+   cards do on the board. background-COLOR, never the shorthand: the shorthand
+   resets background-image and wipes the wash. */
+.tsi{display:flex;align-items:center;gap:.6rem;min-width:0;background-color:var(--card);
+  background-image:var(--pw,none);border:1px solid var(--line);border-left:3px solid var(--good);
+  border-radius:10px;padding:.4rem .55rem}
 .tsav{position:relative;flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center}
 .tsav>img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;
   background:var(--track)}
@@ -594,6 +601,7 @@ body{background:transparent;color:var(--fg1);
 .tsum .gd{color:color-mix(in srgb,var(--good) 70%,var(--fg1))}
 .tsum .bd{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsum .winline{margin-top:.8rem;font-size:.84rem;color:var(--fg2)}
+.tsdelta{margin-left:.35rem;white-space:nowrap}
 /* the way back, again at the bottom: on a phone a three-team summary runs
    past two screens and Back leaves the page */
 .tsfoot{margin-top:.9rem}
@@ -1564,19 +1572,6 @@ function planTitle(p,ref,long){
 }
 // "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
 function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
-// Where a payroll lands against the CBA lines, on the engine's comparisons:
-// strictly above a line is over it (validateTrade tests after>CFG.apron1).
-// An amount OVER a line rounds up, never to "$0.0M over": $40K over the hard
-// cap printed "$0.0M over" beside a violation saying "$209.1M".
-const fmtOver=x=>fmtM(Math.max(0.1,Math.ceil(x*10-1e-6)/10));
-function capStatus(after){
-  const m=v=>fmtM(Math.max(0,v));
-  if(after<=CFG.cap) return `Under the cap, ${m(CFG.cap-after)} of room`;
-  if(after<=CFG.tax_line) return `Over the cap, ${m(CFG.tax_line-after)} under the tax`;
-  if(after<=CFG.apron1) return `Over the tax, ${m(CFG.apron1-after)} under the first apron`;
-  if(after<=CFG.apron2) return `Over the first apron, ${m(CFG.apron2-after)} under the second`;
-  return `Over the second apron by ${fmtOver(after-CFG.apron2)}`;
-}
 const BASIS_NOTE="Measured on TAX-basis team salary, like every figure on this page. The CBA "
   +"tests the aprons on APRON-basis salary, which also counts unlikely incentives, so a team "
   +"carrying them has less room than this shows.";
@@ -1737,19 +1732,6 @@ function tradeSummary(trade,res){
     // two-way slots, on the engine's own count (TWO_WAY_SLOTS)
     const tw=(t.two_way_size||0)+t.in_players.filter(p=>p.two_way).length
       -t.out_players.filter(p=>p.two_way&&!p.snt_out).length;
-    // A hard cap this trade itself triggers binds from now on, and the lowest
-    // cap binds: HOU (capped at the second apron) taking back more than it
-    // sent was shown $16.3M under the second apron while the note on the
-    // same screen capped it at the first, $3.6M away. Read off the engine's
-    // HARDCAP_* notes by code and team, the lowest line winning.
-    let hardCap=t.hard_cap, hardCapLabel=T.hard_cap_label||"", hardCapNew=false;
-    for(const x of res.notes){
-      if(x.team!==t.abbr||!/^HARDCAP_APRON[12]/.test(x.code)) continue;
-      const line=/^HARDCAP_APRON1/.test(x.code)?CFG.apron1:CFG.apron2;
-      if(hardCap==null||line<hardCap-1e-9){
-        hardCap=line; hardCapLabel=line===CFG.apron1?"1st apron":"2nd apron"; hardCapNew=true;
-      }
-    }
     // TEXT ONLY, like the engine's apron-2 note: where the team's published
     // APRON-basis salary sits above an apron its tax-basis payroll is under,
     // the card says so beside the figures that are measured on tax basis. The
@@ -1764,9 +1746,8 @@ function tradeSummary(trade,res){
     const snt=t.out_players.filter(p=>p.snt_out&&!p.two_way);
     return {abbr:t.abbr,name:T.name||t.abbr,color:TEAM_COLORS[t.abbr]||"",
       logo:(DATA.logos||{})[t.abbr]||"",get:order(side[t.abbr].get),send:order(side[t.abbr].send),
-      salIn:salIn(t),salOut:salOut(t),before:t.payroll,after,status:capStatus(after),
+      salIn:salIn(t),salOut:salOut(t),before:t.payroll,after,
       sntOut:snt.reduce((s,p)=>s+p.salary,0),sntCredit:snt.reduce((s,p)=>s+outCredit(t,p),0),
-      hardCap,hardCapLabel,hardCapNew,
       apronBasis:pubOver?`${fmtM(pub)} published, over the ${pubOver} apron`:"",
       rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
       value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
@@ -1827,7 +1808,10 @@ function summaryItemHTML(it,n){
     :[it.pos,fmtM(it.salary),yrs,it.two_way&&it.yrs!=="two-way"?"two-way":""];
   if(it.tpe) bits.push("into a trade exception");
   if(from) bits.push(from);
-  return `<div class="tsi"><span class="tsav">${avatar(it.headshot,it.name)}</span>`
+  // the board's colours: a player keeps the wash of the team he comes FROM, as
+  // his card does in a Receives box on the board (see .tsi)
+  const wash=teamWash(it.src);
+  return `<div class="tsi"${wash?` style="--pw:${wash}"`:""}><span class="tsav">${avatar(it.headshot,it.name)}</span>`
     +`<div class="tst"><div class="tsin">${esc(it.name)}</div>`
     +`<div class="tsis">${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
 }
@@ -1854,9 +1838,8 @@ function summaryHTML(S,url,enter){
       :"It passes every rule HoopsValue checks: salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates."}</div></div></div>`;
   h+=`<div class="tsteams">`;
   // SYMMETRY (Barrett: "i like symmetry"): every card carries the same rows in
-  // the same order. Hard cap always ("None" without one); a row only some
-  // teams have (a sign-and-trade going out, a published apron-basis flag)
-  // appears on every card once any card has it.
+  // the same order. A row only some teams have (a sign-and-trade going out, a
+  // published apron-basis flag) appears on every card once any card has it.
   const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
   for(const T of S.teams){
     h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">`
@@ -1882,22 +1865,27 @@ function summaryHTML(S,url,enter){
 // boards, so the two can never disagree. SYMMETRY (Barrett: "i like
 // symmetry"): every card carries the same rows in the same order; see
 // summaryHTML for which rows appear on every card once any card has them.
+//
+// No "After the trade" (cap position) and no "Hard cap" rows since 2026-12-10:
+// Barrett asked to "get rid of these for the number line". A hard cap the
+// trade creates is still told, in Good to know (the engine's HARDCAP_* notes),
+// and each board's cap bar still shows where the team sits.
 function teamNumsHTML(T,anySnt,anyApron){
   const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
-  const why=[T.hardCapLabel,T.hardCapNew?"from this trade":""].filter(Boolean).join(", ");
-  const hc=`<dt>Hard cap</dt><dd>`+(T.hardCap==null?"None"
-    :`${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
-      +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`))+`</dd>`;
+  // THE PAYROLL'S CHANGE, signed and coloured (Barrett, 2026-12-10: "do green
+  // or red + or - money for this: Payroll"): green when the team sheds salary,
+  // red when it takes salary on, so a card that wins on value and saves money
+  // reads green twice. Under $0.05M it is no change and shows nothing.
+  const dp=T.after-T.before, pcls=dp<=-0.05?"gd":dp>=0.05?"bd":"";
   return `<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
       +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
       +(anySnt?`<dt>Sign-and-trade out</dt><dd>`+(T.sntOut>0?fmtM(T.sntOut)
         +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll"):"None")
         +`</dd>`:"")
-      +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}</dd>`
-      +`<dt title="${esc(BASIS_NOTE)}">After the trade<sup class="bq">?</sup></dt><dd>${esc(T.status)}</dd>`
+      +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}`
+        +(pcls?` <span class="tsdelta ${pcls}">${fmtSigned(dp)}</span>`:"")+`</dd>`
       +(anyApron?`<dt title="${esc(BASIS_NOTE)}">Apron basis<sup class="bq">?</sup></dt>`
         +`<dd>${T.apronBasis?esc(T.apronBasis)+" before the trade":"—"}</dd>`:"")
-      +hc
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
       +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl>`;
