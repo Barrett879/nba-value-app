@@ -414,3 +414,163 @@ def test_a_stray_tap_does_not_wipe_a_trade_or_a_redraft():
     assert 'if(tapMode()&&!rst.dataset.armed){' in TM and 'rst.textContent="Tap again to reset";' in TM
     assert 'matchMedia("(hover: none)").matches && !rs.dataset.armed' in RD
     assert 'rs.textContent = "Tap again to start over";' in RD
+
+
+# ------------------------- fifth pass: the polish items (12-10 afternoon) ----
+
+LEG = (ROOT / "pages" / "Legacy.py").read_text(encoding="utf-8")
+FA = (ROOT / "pages" / "Free_Agent_Class.py").read_text(encoding="utf-8")
+CP = (ROOT / "pages" / "Contract_Predictor.py").read_text(encoding="utf-8")
+
+_NAV_MQ = "(max-width: 760px), (max-height: 500px)"
+
+
+def test_the_header_slides_away_on_a_phone_and_never_moves_when_shown():
+    css = utils.COMMON_CSS
+    start = css.index(f"@media {_NAV_MQ} {{")
+    block = css[start:css.index("\n    }\n", start)]
+    assert "transition: transform 0.2s ease;" in block
+    assert "transform: translateY(-5.6rem);" in block
+    # Only the HIDDEN state may carry a transform. A transformed .top-nav is the
+    # containing block of the nav search's position:fixed input and list, so a
+    # transform in the shown state would pin the open search inside the bar.
+    moving = [sel for sel, body in re.findall(r"([^{}]*)\{([^{}]*)\}", block) if "transform:" in body]
+    assert moving, "the hide rule is gone"
+    for sel in moving:
+        assert all(s.strip().startswith("html.hv-nav-up ") for s in sel.split(",")), sel
+    for el in (".top-nav", ".sub-nav", ".st-key-theme_nav_toggle", ".st-key-score_help_nav"):
+        assert f"html.hv-nav-up {el}" in block, el
+
+
+def test_the_header_script_watches_streamlits_scroller_and_stays_out_of_the_way():
+    h = utils._NAV_HIDE_HANDLER
+    assert f'window.matchMedia("{_NAV_MQ}")' in h            # the same screens as the CSS
+    # Streamlit scrolls section.stMain, never the document, and a scroll event
+    # does not bubble: a capture-phase listener that picks that section out
+    assert 'document.addEventListener("scroll", function(ev){' in h and "}, true);" in h
+    assert "s.matches('section[data-testid=\"stMain\"]')" in h
+    # never hidden over an open search or help popover, always shown at the top
+    for busy in (".hv-ns:focus-within", "#hv-ns-list:not([hidden])", '[data-testid="stPopoverBody"]'):
+        assert busy in h, busy
+    assert "y < 90" in h
+    # a run of scrolling adds up, so a slow drag (a few px an event) still counts
+    assert "run += dy;" in h and "if (run > 12)" in h and "else if (run < -12) show();" in h
+
+
+def test_every_page_installs_the_header_script_even_without_the_search_index(monkeypatch):
+    import streamlit.components.v1 as components
+    calls = []
+    monkeypatch.setattr(components, "html", lambda body, **k: calls.append(body))
+    monkeypatch.setattr(utils, "_nav_search_rows", lambda: "")
+    utils.render_nav("Legacy")
+    assert any("__hvNavHideInstalled" in c for c in calls)
+    assert not any("__hvNavSearchInstalled" in c for c in calls)
+    calls.clear()
+    monkeypatch.setattr(utils, "_nav_search_rows", lambda: "[]")
+    utils.render_nav("Legacy")
+    assert len(calls) == 1                     # still ONE hidden iframe for both
+    assert "__hvNavHideInstalled" in calls[0] and "__hvNavSearchInstalled" in calls[0]
+
+
+@pytest.mark.parametrize("ua,phone", [
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
+     "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1", True),
+    ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) "
+     "Chrome/125.0.0.0 Mobile Safari/537.36", True),
+    # iPadOS asks for the desktop site, and an Android tablet has no "Mobile"
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+     "(KHTML, like Gecko) Version/17.5 Safari/605.1.15", False),
+    ("Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) "
+     "Chrome/125.0.0.0 Safari/537.36", False),
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+     "Chrome/125.0.0.0 Safari/537.36", False),
+    ("", False),
+])
+def test_a_phone_is_told_apart_by_its_user_agent(ua, phone):
+    assert utils.is_phone(ua) is phone
+
+
+def test_no_session_means_the_desktop_layout():
+    assert utils.is_phone() is False
+
+
+def test_legacy_era_cards_swipe_on_a_phone():
+    assert 'with st.container(key="era_cards"):' in LEG
+    i = LEG.index('.st-key-era_cards [data-testid="stHorizontalBlock"] {')
+    block = LEG[LEG.rindex("@media (max-width: 640px) {", 0, i):LEG.index("\n        }\n", i)]
+    assert "flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden;" in block
+    assert "scroll-snap-type:x mandatory;" in block
+    assert "flex:0 0 80%; min-width:80%; scroll-snap-align:start;" in block
+    # without this each card hung 16px below its column, a 10px vertical
+    # scroll inside a row that should only scroll sideways
+    assert '.st-key-era_cards [data-testid="stMarkdownContainer"] { margin-bottom:0; }' in block
+
+
+def test_legacy_charts_get_a_phone_layout_and_keep_the_desktop_one():
+    assert "_PHONE = is_phone()" in LEG
+    # Career Arc: the average's label inside the plot, so no 120px margin, and
+    # at most 7 level season labels
+    assert 'annotation_position="top left" if _PHONE else "right",' in LEG
+    assert re.search(r"margin=\(dict\(t=40, b=40, r=10\) if _PHONE\s+else dict\(t=50, b=60, r=120\)\)", LEG)
+    assert "_arc_step = max(1, -(-n_seasons // 7))" in LEG
+    assert "tickangle=0 if _PHONE else -40," in LEG
+    # Team Legacy: names inside the bars instead of a half-width axis
+    assert '_rush_textpos, _rush_font = "inside", dict(color="#14142a", size=12)' in LEG
+    assert '**({"showticklabels": False} if _PHONE else {})' in LEG
+    # Draft Class: the legend under the chart, not in a 140px side margin
+    assert 'dict(orientation="h", x=0, y=-0.2, yanchor="top", font_size=10)' in LEG
+    assert '**({"nticks": 7} if _PHONE else {})' in LEG
+
+
+def test_rankings_brings_the_board_up_on_a_phone():
+    for key in ("rk_heroes", "rk_filters", "rk_toggles"):
+        assert f'st.container(key="{key}")' in RANK, key
+    i = RANK.index('.st-key-rk_heroes [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;')
+    block = RANK[RANK.rindex("@media (max-width:640px){", 0, i):RANK.index("\n}\n", i)]
+    assert "overflow-x:auto;\n    overflow-y:hidden;" in block
+    assert '.st-key-rk_heroes [data-testid="stColumn"]{flex:0 0 84%;min-width:84%;scroll-snap-align:start;}' in block
+    assert '.st-key-rk_heroes [data-testid="stMarkdownContainer"]{margin-bottom:0;}' in block
+    # the shorthand keeps the row's 0.9rem top margin (margin:0 -1rem zeroed it)
+    assert "margin:.9rem -1rem 0;" in block
+    # name and Sort keep a full row (the longest sort option cannot fit half);
+    # Team and Position, and the view switches, go two to a row
+    assert '.st-key-rk_filters [data-testid="stColumn"]:nth-child(-n+2){min-width:100%;}' in block
+    assert ('.st-key-rk_toggles [data-testid="stColumn"]{min-width:calc(50% - .5rem);'
+            'flex:1 1 calc(50% - .5rem);}') in block
+    # on an iPhone SE half a row is 136px and "Advanced view" needs 139
+    assert '@media (max-width:359px){.st-key-rk_toggles [data-testid="stColumn"]{min-width:100%;}}' in RANK
+
+
+def test_free_agent_filters_go_two_by_two_on_a_phone():
+    assert 'with st.container(key="fa_filters"):' in FA
+    assert (".st-key-fa_filters [data-testid='stColumn']{min-width:calc(50% - .5rem);\"\n"
+            "    \"flex:1 1 calc(50% - .5rem);}") in FA
+    assert ".st-key-fa_filters [data-testid='stColumn']:first-child{min-width:100%;}" in FA
+    # the desktop alignment spacer takes no row once the controls stack
+    assert "<div class='fa-align' style='height:1.7rem'></div>" in FA
+    assert "[data-testid='stElementContainer']:has(.fa-align){display:none;}}" in FA
+
+
+def test_redraft_all_time_badge_leaves_the_name_its_own_line():
+    i = RD.index(".ptable .pn:has(.yrs){display:grid;")
+    block = RD[RD.rindex("@media(max-width:700px){", 0, i):RD.index("\n}", i)]
+    assert "grid-template-columns:auto auto minmax(0,1fr);" in block
+    assert ">.noimg{grid-row:span 2}" in block
+    assert ".ptable .pn:has(.yrs)>.yrs{grid-column:3}" in block
+    assert ".ptable .pn:has(.yrs)>.yrs{justify-self:start;margin-left:0;" in block
+    # an invisible pad keeps the badge a thumb-sized target in a short row
+    assert '.ptable .pn:has(.yrs)>.yrs::after{content:"";position:absolute;inset:-3px -12px -8px -8px}' in block
+
+
+def test_contract_predictor_supermax_note_and_suitor_rows_on_a_phone():
+    # the chip's tooltip text reaches a touch screen as text, dollar-safe
+    assert '<div class="hv-touch-only" style="font-size:0.8rem; line-height:1.4; ' in CP
+    assert '.replace("$", "&#36;")' in CP
+    assert "{_caveat_chips_html}{_supermax_note}</div>" in CP
+    # each suitor's reason takes its own full-width line on a phone
+    assert '<div class="cp-sut" style="display:flex;' in CP
+    assert '<span class="cp-sut-r" style="color:var(--fg-2); font-size:0.85rem;">' in CP
+    assert ".cp-sut{flex-wrap:wrap; row-gap:0.1rem;}" in CP
+    assert ".cp-sut-r{order:3; flex:1 0 100%;}" in CP
+    assert ".cp-sut-card{padding:0.8rem 1rem !important;}}</style>" in CP
+    assert "'<div class=\"cp-sut-card\" style=\"background:" in CP

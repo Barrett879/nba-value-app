@@ -174,7 +174,8 @@ ctrl_l, ctrl_mid, ctrl_r = st.columns([1, 1, 1])
 with ctrl_l:
     season = st.selectbox("Season", _FA_SEASONS, index=0)
 with ctrl_mid:
-    st.markdown("<div style='height:1.7rem'></div>", unsafe_allow_html=True)  # align with inputs
+    # align with inputs (hidden on a phone, where the row stacks)
+    st.markdown("<div class='fa-align' style='height:1.7rem'></div>", unsafe_allow_html=True)
     include_rookie_opts = st.checkbox(
         "Include rookie-scale options",
         value=False,
@@ -557,6 +558,16 @@ st.markdown(
     ".fa-stat-num{font-size:2rem;font-weight:800;line-height:1;color:var(--c);}"
     ".fa-stat-lab{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;"
     "color:var(--fg-4);margin-top:0.45rem;font-weight:600;}"
+    # Phones (2026-12-10). The five board filters stacked one per row, about
+    # 400px between the cards and the board: the name box keeps a full row
+    # and the four short pickers (Show, Status, Position, Team) go two by two.
+    # The 1.7rem spacer that lines the checkbox up with the inputs beside it
+    # on a desktop lined up with nothing once the row stacked.
+    "@media (max-width:640px){"
+    ".st-key-fa_filters [data-testid='stColumn']{min-width:calc(50% - .5rem);"
+    "flex:1 1 calc(50% - .5rem);}"
+    ".st-key-fa_filters [data-testid='stColumn']:first-child{min-width:100%;}"
+    "[data-testid='stElementContainer']:has(.fa-align){display:none;}}"
     f"</style><div class='fa-stats'>{_fa_cards}</div>"
     # The cards explain themselves in hover tooltips, and two of those notes
     # (how many player options are really mutual, what happens when a two-way
@@ -584,7 +595,9 @@ render_rail(
     meta=f"{_n_tracked} signings tracked" if _n_tracked else None,
 )
 
-fa_col_a, fa_col_show, fa_col_b, fa_col_c, fa_col_d = st.columns([2, 1, 1, 1, 1])
+# keyed so the phone grid (in the stat-card styles above) can find this row
+with st.container(key="fa_filters"):
+    fa_col_a, fa_col_show, fa_col_b, fa_col_c, fa_col_d = st.columns([2, 1, 1, 1, 1])
 with fa_col_a:
     fa_search = st.text_input("Filter by name", "", key="fa_search")
 with fa_col_show:

@@ -2466,8 +2466,20 @@ if caveats:
         return f'<div style="{_chip_base}">⚠ {note}</div>'
 
     _caveat_chips_html = "".join(_caveat_chip(n) for n in caveats)
+    # Touch screens (2026-12-10): the supermax chip explains itself only in a
+    # hover tooltip, which a phone never shows, and the tier, dollar figure
+    # and reason are said nowhere else on the main view. Screens without hover
+    # get the same text under the chips (.hv-touch-only, from HV_KIT_CSS).
+    # &#36; not $: a raw dollar sign can start a math span in st.markdown.
+    _supermax_note = "".join(
+        '<div class="hv-touch-only" style="font-size:0.8rem; line-height:1.4; '
+        'color:var(--fg-3); margin:-0.1rem 0 0.2rem;">'
+        '<b style="color:var(--amber);">Supermax-eligible:</b> '
+        + html.escape(n[len("Supermax-eligible: "):].strip()).replace("$", "&#36;")
+        + "</div>"
+        for n in caveats if n.startswith("Supermax-eligible:"))
     st.markdown(
-        f'<div style="margin: 0.4rem 0 1rem 0;">{_caveat_chips_html}</div>',
+        f'<div style="margin: 0.4rem 0 1rem 0;">{_caveat_chips_html}{_supermax_note}</div>',
         unsafe_allow_html=True,
     )
 
@@ -2761,14 +2773,14 @@ try:
             # Team dot (global .tdot-XXX classes) + escaped abbrev; first row
             # skips the hairline so the card top edge stays clean.
             _ts_rows = "".join(
-                f'<div style="display:flex; align-items:baseline; gap:0.7rem; padding:0.45rem 0; '
+                f'<div class="cp-sut" style="display:flex; align-items:baseline; gap:0.7rem; padding:0.45rem 0; '
                 f'{"border-top:1px solid var(--hairline);" if _i else ""}">'
                 f'<span style="font-weight:800; color:var(--fg-1); width:3.4rem; white-space:nowrap;">'
                 f'<span class="tdot tdot-{html.escape(str(_s["team"]), quote=True)}"></span>'
                 f'{html.escape(str(_s["team"]))}</span>'
                 f'<span style="font-weight:800; color:var(--fg-2); width:3.6rem; '
                 f'white-space:nowrap;">${_s["offer_M"]:.0f}M</span>'
-                f'<span style="color:var(--fg-2); font-size:0.85rem;">{html.escape(str(_s["reason"]))}</span>'
+                f'<span class="cp-sut-r" style="color:var(--fg-2); font-size:0.85rem;">{html.escape(str(_s["reason"]))}</span>'
                 f'<span style="margin-left:auto; color:var(--fg-5); font-size:0.76rem; '
                 f'white-space:nowrap;">{html.escape(str(_s["tool"]))}</span></div>'
                 for _i, _s in enumerate(_ts_suitors)
@@ -2776,8 +2788,17 @@ try:
             render_rail("Free agency", "Likely Suitors",
                         count=f"{len(_ts_suitors)} teams",
                         meta=f"projected offers · model value ${predicted_M:.0f}M")
+            # Phones (2026-12-10): one line per team squeezed each reason into
+            # a ~130px sliver beside the team, offer and tool, 3 to 4 lines
+            # deep. There the reason takes its own full-width line under
+            # "team, offer ... tool", and the card's side padding shrinks.
+            # The card's padding is inline, so its phone value needs !important.
             st.markdown(
-                '<div style="background:linear-gradient(135deg, rgba(230,57,70,0.07) 0%, '
+                '<style>@media (max-width:640px){'
+                '.cp-sut{flex-wrap:wrap; row-gap:0.1rem;}'
+                '.cp-sut-r{order:3; flex:1 0 100%;}'
+                '.cp-sut-card{padding:0.8rem 1rem !important;}}</style>'
+                '<div class="cp-sut-card" style="background:linear-gradient(135deg, rgba(230,57,70,0.07) 0%, '
                 'rgba(22,212,193,0.06) 100%); border:1px solid var(--hairline); '
                 'border-radius:14px; padding:1.1rem 1.4rem; margin:0.4rem 0 0.2rem;">'
                 f'{_ts_rows}</div>',

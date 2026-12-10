@@ -244,6 +244,23 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
   /* A thumb needs more than an 18px-tall pill. The row is 43px, so let the
      badge take most of that height rather than sitting as a sliver in it. */
   .yrs{padding:.62rem .55rem;margin-left:.25rem}}
+/* PHONES, All-time mode (2026-12-10). On the name's own line the "N yrs" badge
+   left the name about 56px of the frozen 180px column at 375px ("Michael
+   Jo..."). In a row that has the badge, the grip and face span two lines, the
+   name gets the whole first line (113px) and the badge sits under it. Those
+   rows grow from 43 to 51px; an invisible pad keeps the smaller badge a
+   thumb-sized target, reaching into the row's padding but not the name. */
+@media(max-width:700px){
+  .ptable .pn:has(.yrs){display:grid;grid-template-columns:auto auto minmax(0,1fr);
+    column-gap:.45rem;row-gap:.15rem;align-items:center}
+  .ptable .pn:has(.yrs)>.grip,.ptable .pn:has(.yrs)>img,
+  .ptable .pn:has(.yrs)>.noimg{grid-row:span 2}
+  .ptable .pn:has(.yrs)>b,.ptable .pn:has(.yrs)>.tw,
+  .ptable .pn:has(.yrs)>.yrs{grid-column:3}
+  .ptable .pn:has(.yrs)>.yrs{justify-self:start;margin-left:0;padding:.3rem .55rem;
+    position:relative}
+  .ptable .pn:has(.yrs)>.yrs::after{content:"";position:absolute;inset:-3px -12px -8px -8px}
+}
 
 /* ── the league board: every team at once ──────────────────────────────
    Teams wrap into a grid rather than running off the side, because a 30-team

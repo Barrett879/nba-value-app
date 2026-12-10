@@ -17,7 +17,7 @@ from utils import (
     render_nav, render_page_chrome, html_table, stat_cards,
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     tier_color, gradient_points,
-    render_rail, face_img, TEAM_HEX, spark_svg,
+    render_rail, face_img, TEAM_HEX, spark_svg, is_phone,
 )
 
 
@@ -86,6 +86,11 @@ st.set_page_config(page_title="Legacy", page_icon="static/favicon.svg", layout="
 render_page_chrome()
 _bootstrap_warm()
 render_nav("Legacy")
+# Phones get their own chart layouts below (2026-12-10). A Plotly figure's
+# margins, ticks and legend are fixed when it is built, so CSS cannot fix a
+# 343px chart that reserves 120-140px for a side label or legend. Desktop and
+# tablets keep exactly the layout they had.
+_PHONE = is_phone()
 
 # Playoff toggle sits on the title row, right-aligned (in-page, not the nav bar)
 playoff_mode = bool(st.session_state.get("playoff_mode", False))
@@ -441,45 +446,65 @@ with tab_arc:
                     name=arc_player,
                 ))
 
-                # Peak annotation
+                # Peak annotation. On a phone the plot runs to the right edge,
+                # so a late-career peak labels to its left instead of off-screen.
                 _peak_x = seasons.index(peak_row["Season"]) if peak_row["Season"] in seasons else 0
+                _peak_left = _PHONE and _peak_x > (len(seasons) - 1) / 2
                 fig_arc.add_annotation(
                     x=_peak_x,
                     y=peak_row["barrett_score"],
-                    text=f"  Peak: {peak_row['barrett_score']:.1f}",
+                    text=(f"Peak: {peak_row['barrett_score']:.1f}  " if _peak_left
+                          else f"  Peak: {peak_row['barrett_score']:.1f}"),
                     showarrow=False,
                     font=dict(color="#f1c40f", size=11),
-                    xanchor="left",
+                    xanchor="right" if _peak_left else "left",
                     yanchor="bottom",
                 )
 
-                # Career average dashed line
+                # Career average dashed line. Its label sits OUTSIDE the plot
+                # on the right, which costs a 120px margin; a phone puts it
+                # inside, above the line, and gets that width back for the arc.
                 fig_arc.add_hline(
                     y=avg_score,
                     line_dash="dash",
                     line_color=_avg_line,
                     annotation_text=f"Career avg {avg_score:.1f}",
-                    annotation_position="right",
+                    annotation_position="top left" if _PHONE else "right",
                     annotation_font_color=_avg_font,
+                    # inside the plot the arc can run through the label
+                    **({"annotation_bgcolor": ("rgba(20,20,42,0.75)" if _dark
+                                               else "rgba(255,255,255,0.85)")}
+                       if _PHONE else {}),
                 )
 
                 n_seasons = len(arc_df)
+                # Phones: every season labelled at -40 degrees piled into a smear
+                # on a 343px chart. At most 7 labels, short form ("03-04"), level.
+                if _PHONE:
+                    _arc_step = max(1, -(-n_seasons // 7))
+                    _arc_tickvals = x_idx[::_arc_step]
+                    _arc_ticktext = [s[2:] for s in seasons][::_arc_step]
+                else:
+                    _arc_tickvals, _arc_ticktext = x_idx, seasons
                 fig_arc.update_layout(
-                    title=f"{arc_player} · Barrett Score by Season",
+                    # the picker above already names the player on a phone
+                    title=("Barrett Score by Season" if _PHONE
+                           else f"{arc_player} · Barrett Score by Season"),
                     xaxis_title="",
                     yaxis_title="Barrett Score",
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0.15)",
                     font_color="white",
                     height=420,
-                    margin=dict(t=50, b=60, r=120),
+                    margin=(dict(t=40, b=40, r=10) if _PHONE
+                            else dict(t=50, b=60, r=120)),
                     xaxis=dict(
                         range=[-0.5, n_seasons - 0.5],            # show every season
                         tickmode="array",
-                        tickvals=x_idx,
-                        ticktext=seasons,                         # preserve chron order
+                        tickvals=_arc_tickvals,
+                        ticktext=_arc_ticktext,                   # preserve chron order
                         gridcolor="rgba(255,255,255,0.07)",
-                        tickangle=-40,
+                        tickangle=0 if _PHONE else -40,
                         tickfont=dict(size=11),
                     ),
                     # Baseline 0 → this player's peak (headroom for the label).
@@ -584,11 +609,33 @@ with tab_era:
             text-overflow:ellipsis; }
         .era-score { color:var(--fg-1); font-weight:700; flex-shrink:0;
             font-variant-numeric:tabular-nums; }
+        /* Phones (2026-12-10): stacked one per row, the seven cards ran about
+           2,400px, three screens, before the full-table picker. One row you
+           swipe instead, each card 80% wide so the next one shows at the
+           edge, the homepage strip's pattern. The row runs to the screen
+           edges (the -1rem undoes the page gutter) and snaps card by card.
+           Anchored on the keyed container, not on Streamlit's wrappers. */
+        @media (max-width: 640px) {
+            .st-key-era_cards [data-testid="stHorizontalBlock"] {
+                flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden;
+                overscroll-behavior-x:contain;
+                scroll-snap-type:x mandatory; scrollbar-width:none;
+                width:calc(100% + 2rem); max-width:none; margin:0 -1rem;
+                padding:0 1rem .35rem; scroll-padding:0 1rem; }
+            .st-key-era_cards [data-testid="stHorizontalBlock"]::-webkit-scrollbar { display:none; }
+            .st-key-era_cards [data-testid="stColumn"] {
+                flex:0 0 80%; min-width:80%; scroll-snap-align:start; }
+            /* Streamlit's -16px under a markdown block let each card hang
+               16px below its column; in a sideways scroller that overhang
+               became a 10px vertical scroll inside the row. */
+            .st-key-era_cards [data-testid="stMarkdownContainer"] { margin-bottom:0; }
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
-    era_cols = st.columns(len(_era_boards), gap="small")
+    with st.container(key="era_cards"):
+        era_cols = st.columns(len(_era_boards), gap="small")
     for col, (era_name, board) in zip(era_cols, _era_boards.items()):
         with col:
             era_label = era_name.replace("\n", " ")
@@ -682,6 +729,17 @@ with tab_team:
         )
         rush_df_sorted = rush_df.sort_values("barrett_score", ascending=True)
 
+        # Phones (2026-12-10): the "Name  (Season)" axis labels took over half
+        # of a 343px chart and left the bars ~95px. On a phone the name and
+        # season go INSIDE each bar (two lines, dark on the gold) and the bars
+        # get the full width; the table below repeats all four rows anyway.
+        if _PHONE:
+            _rush_text = rush_df_sorted.apply(
+                lambda r: f"<b>{r['Player']}</b><br>{r['Season']} · {r['barrett_score']:.1f}", axis=1)
+            _rush_textpos, _rush_font = "inside", dict(color="#14142a", size=12)
+        else:
+            _rush_text = rush_df_sorted["barrett_score"].apply(lambda v: f"{v:.1f}")
+            _rush_textpos, _rush_font = "outside", dict(color="white", size=13)
         fig_rush = go.Figure(go.Bar(
             x=rush_df_sorted["barrett_score"],
             y=rush_df_sorted.apply(lambda r: f"{r['Player']}  ({r['Season']})", axis=1),
@@ -692,19 +750,22 @@ with tab_team:
                 showscale=False,
                 line=dict(color="rgba(0,0,0,0.3)", width=1),
             ),
-            text=rush_df_sorted["barrett_score"].apply(lambda v: f"{v:.1f}"),
-            textposition="outside",
-            textfont=dict(color="white", size=13),
+            text=_rush_text,
+            textposition=_rush_textpos,
+            textfont=_rush_font,
+            **({"insidetextanchor": "start"} if _PHONE else {}),
         ))
         fig_rush.update_layout(
-            title=f"{rush_team} · All-Time Top 4 Barrett Score Seasons",
+            title=(f"{rush_team} · Top 4 seasons" if _PHONE
+                   else f"{rush_team} · All-Time Top 4 Barrett Score Seasons"),
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0.15)",
             font_color="white",
             height=300,
-            margin=dict(t=50, b=20, l=20, r=60),
+            margin=(dict(t=40, b=20, l=10, r=10) if _PHONE
+                    else dict(t=50, b=20, l=20, r=60)),
             xaxis=dict(gridcolor="rgba(255,255,255,0.08)", title="Barrett Score", tickformat=".1f"),
-            yaxis=dict(gridcolor="rgba(0,0,0,0)"),
+            yaxis=dict(gridcolor="rgba(0,0,0,0)", **({"showticklabels": False} if _PHONE else {})),
         )
         st.plotly_chart(theme_fig(fig_rush), use_container_width=True, config={"displayModeBar": False})
 
@@ -1055,23 +1116,31 @@ with tab_draft:
                 top_class = class_summary.head(10)["Player"].tolist()
                 arc_data  = class_arc[class_arc["Player"].isin(top_class)].sort_values("_season_year")
 
+                # Phones (2026-12-10): this column stacks to full width, where
+                # the side legend's 140px margin left the ten lines ~130px. A
+                # phone gets the legend underneath, a taller chart to hold it,
+                # at most 7 season labels and a title that fits.
                 fig_class = px.line(
                     arc_data,
                     x="Season", y="barrett_score",
                     color="Player",
                     markers=True,
                     labels={"barrett_score": "Barrett Score", "Season": ""},
-                    title=f"{draft_year_sel} Draft Class · Career Arcs (Top 10 by peak)",
-                    height=460,
+                    title=(f"{draft_year_sel} class · top 10 arcs" if _PHONE
+                           else f"{draft_year_sel} Draft Class · Career Arcs (Top 10 by peak)"),
+                    height=600 if _PHONE else 460,
                 )
                 fig_class.update_traces(line_width=2, marker_size=6)
                 fig_class.update_layout(
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0.15)",
                     font_color="white",
-                    legend=dict(orientation="v", x=1.01, y=1, font_size=10),
-                    margin=dict(t=50, b=20, r=140),
-                    xaxis=dict(gridcolor="rgba(255,255,255,0.07)", tickangle=-30, type="category"),
+                    legend=(dict(orientation="h", x=0, y=-0.2, yanchor="top", font_size=10)
+                            if _PHONE else dict(orientation="v", x=1.01, y=1, font_size=10)),
+                    margin=(dict(t=40, b=20, r=10) if _PHONE
+                            else dict(t=50, b=20, r=140)),
+                    xaxis=dict(gridcolor="rgba(255,255,255,0.07)", tickangle=-30, type="category",
+                               **({"nticks": 7} if _PHONE else {})),
                     yaxis=dict(gridcolor="rgba(255,255,255,0.08)", tickformat=".1f"),
                 )
                 st.plotly_chart(theme_fig(fig_class), use_container_width=True, config={"displayModeBar": False})

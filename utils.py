@@ -1398,6 +1398,23 @@ def inject_theme() -> None:
     _components.html(_THEME_PERSIST_SCRIPT, height=0)
 
 
+def is_phone(user_agent: str | None = None) -> bool:
+    """True when the visitor's browser says it is a phone.
+
+    For the few places CSS cannot reach: a Plotly figure's margins, ticks and
+    legend are fixed when the figure is built, so a chart that is cramped at
+    375px needs its phone layout chosen on the server. "Mobi" is in every
+    iPhone and Android phone User-Agent and in no iPad or Android tablet one,
+    so tablets and desktops keep the layout they had. Pass user_agent to test.
+    """
+    if user_agent is None:
+        try:
+            user_agent = st.context.headers.get("User-Agent", "")
+        except (AttributeError, RuntimeError):     # no session (tests, scripts)
+            user_agent = ""
+    return "Mobi" in (user_agent or "")
+
+
 def theme_fig(fig):
     """Make a Plotly figure follow the active theme.
 
@@ -2669,6 +2686,28 @@ COMMON_CSS = """
         .top-nav > a::before { content: ""; position: absolute; inset: -8px -2px; }
         .hv-ns > input { font-size: 16px; }
     }
+    /* Phones and short screens: the two header rows (86px) slide away while
+       you scroll down and come back as soon as you scroll up. A landscape
+       phone shows about 340px of page, so a header that never moved took a
+       quarter of it. _NAV_HIDE_HANDLER sets html.hv-nav-up; it never does so
+       while the nav search or the help popover is open. The shown state has
+       NO transform on purpose: a transformed .top-nav becomes the containing
+       block of the nav search, whose open input and list are position:fixed
+       inside it. */
+    @media (max-width: 760px), (max-height: 500px) {
+        .top-nav, .sub-nav, .st-key-theme_nav_toggle, .st-key-score_help_nav {
+            transition: transform 0.2s ease;
+        }
+        html.hv-nav-up .top-nav, html.hv-nav-up .sub-nav,
+        html.hv-nav-up .st-key-theme_nav_toggle, html.hv-nav-up .st-key-score_help_nav {
+            transform: translateY(-5.6rem);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .top-nav, .sub-nav, .st-key-theme_nav_toggle, .st-key-score_help_nav {
+            transition: none;
+        }
+    }
 
     /* Pin the playoff-mode toggle to the top-right of the nav, just left of the
        brightness button. Only rendered (in an st.container(key=...)) on pages
@@ -3431,6 +3470,61 @@ def _nav_search_script(rows: str) -> str:
         "})();</script>")
 
 
+# Phones and short screens (2026-12-10): the header slides away on a scroll
+# down and back on a scroll up, through COMMON_CSS's html.hv-nav-up rules.
+# Streamlit scrolls section[data-testid="stMain"], never the document, and a
+# scroll event does not bubble, so this is a capture-phase listener on the
+# document that picks that section out. It counts a run of scrolling in one
+# direction, so a slow drag (a few px an event) still adds up, and the top
+# 90px always shows the bar. It never hides the bar while the nav search or the
+# help popover is open, and focus moving into the bar (a keyboard) brings it
+# back. Installed into the parent like the search handler, so it outlives the
+# component iframe.
+_NAV_HIDE_HANDLER = """
+(function(){
+  if (window.__hvNavHideOn) return;
+  window.__hvNavHideOn = true;
+  var R = document.documentElement.classList;
+  var mq = window.matchMedia("(max-width: 760px), (max-height: 500px)");
+  var BAR = ".top-nav, .sub-nav, .st-key-theme_nav_toggle, .st-key-score_help_nav";
+  var last = 0, run = 0;
+  function show(){ run = 0; R.remove("hv-nav-up"); }
+  function busy(){
+    return document.querySelector(
+      '.hv-ns:focus-within, #hv-ns-list:not([hidden]), [data-testid="stPopoverBody"]');
+  }
+  document.addEventListener("scroll", function(ev){
+    var s = ev.target;
+    if (!s || !s.matches || !s.matches('section[data-testid="stMain"]')) return;
+    var y = s.scrollTop, dy = y - last;
+    last = y;
+    if (!mq.matches || y < 90){ show(); return; }
+    if ((dy > 0) !== (run > 0)) run = 0;
+    run += dy;
+    if (run > 12){ if (!busy()) R.add("hv-nav-up"); }
+    else if (run < -12) show();
+  }, true);
+  document.addEventListener("focusin", function(ev){
+    if (ev.target.closest && ev.target.closest(BAR)) show();
+  });
+  if (mq.addEventListener) mq.addEventListener("change", show);
+})();
+"""
+
+
+def _nav_hide_script() -> str:
+    """Iframe payload that installs _NAV_HIDE_HANDLER in the PARENT page."""
+    return (
+        "<script>(function(){"
+        "  var D = window.parent.document;"
+        "  if (window.parent.__hvNavHideInstalled) return;"
+        "  window.parent.__hvNavHideInstalled = true;"
+        "  var el = D.createElement('script');"
+        f" el.textContent = {json.dumps(_NAV_HIDE_HANDLER)};"
+        "  D.head.appendChild(el);"
+        "})();</script>")
+
+
 # ── Cross-link to SwishValue, the WNBA site ──────────────────────────────────
 # Empty by default, and that is the point: swishvalue.com does not exist yet, and
 # a nav link to a domain that does not resolve is worse than no link. Unset, this
@@ -3484,9 +3578,11 @@ def render_nav(current: str) -> None:
     bar_class = "top-nav has-cross" if cross else "top-nav"
     st.markdown(f'<div class="{bar_class}">{links}{search}{cross}</div>',
                 unsafe_allow_html=True)
-    if rows:
-        import streamlit.components.v1 as _components
-        _components.html(_nav_search_script(rows), height=0)
+    # One hidden iframe installs both nav behaviours in the parent page: the
+    # search handler (only when the index loaded) and the phone auto-hide.
+    import streamlit.components.v1 as _components
+    _components.html((_nav_search_script(rows) if rows else "") + _nav_hide_script(),
+                     height=0)
 
     # Second row: the tabs inside the section you are in. Home and About sit
     # outside the sections, so they get no second row -- and the extra top

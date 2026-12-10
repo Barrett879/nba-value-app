@@ -299,6 +299,32 @@ img.hero-face{width:52px;height:52px;border-radius:50%;object-fit:cover;
 .hero-card .v.teal{color:var(--accent-teal);}
 .hero-card .v.sky{color:var(--sky);}
 .hero-card .sub{font-size:.72rem;color:var(--fg-3);}
+/* Phones (2026-12-10). Everything above the board stacked, and the board
+   started about 2,200px down, near the third screen. The four standout cards
+   become one row you swipe, each 84% wide so the next one shows at the edge
+   (the homepage strip's pattern; two across wraps every name). The board
+   filters keep the name and Sort boxes full width, the longest sort option
+   being 158px against ~108px in half a row, and put Team and Position side by
+   side; the three view switches go two to a row. All anchored on keyed
+   containers, not on Streamlit's wrapper nesting. */
+@media (max-width:640px){
+  .st-key-rk_heroes [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;overflow-x:auto;
+    overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+    scrollbar-width:none;width:calc(100% + 2rem);max-width:none;margin:.9rem -1rem 0;
+    padding:0 1rem .35rem;scroll-padding:0 1rem;}
+  .st-key-rk_heroes [data-testid="stHorizontalBlock"]::-webkit-scrollbar{display:none;}
+  .st-key-rk_heroes [data-testid="stColumn"]{flex:0 0 84%;min-width:84%;scroll-snap-align:start;}
+  /* Streamlit's -16px under a markdown block let each card hang below its
+     column; in a sideways scroller that overhang becomes a vertical scroll */
+  .st-key-rk_heroes [data-testid="stMarkdownContainer"]{margin-bottom:0;}
+  .st-key-rk_filters [data-testid="stColumn"],
+  .st-key-rk_toggles [data-testid="stColumn"]{min-width:calc(50% - .5rem);flex:1 1 calc(50% - .5rem);}
+  .st-key-rk_filters [data-testid="stColumn"]:nth-child(-n+2){min-width:100%;}
+}
+/* "Advanced view" needs 139px, so two to a row needs a 326px screen; at 320
+   half a row is 136 and the label wrapped. Below 360 (the iPhone SE size the
+   Top 10 also treats apart) the switches go one a row. */
+@media (max-width:359px){.st-key-rk_toggles [data-testid="stColumn"]{min-width:100%;}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -318,7 +344,9 @@ def _hero_card(kicker: str, name, team, value_cls: str, value: str, sub: str) ->
             f'</span></div>')
 
 
-h1, h2, h3, h4 = st.columns(4, gap="medium")
+# keyed so the phone swipe row (in the styles above) can find these cards
+with st.container(key="rk_heroes"):
+    h1, h2, h3, h4 = st.columns(4, gap="medium")
 with h1:
     _best_sal = float(_best_row["salary"] or 0) / 1e6
     _best_sub = (f"{_best_row['Team']} · ${_best_sal:.1f}M salary" if _best_sal > 0
@@ -672,7 +700,8 @@ st.session_state["rankings_selected"] = compare_selected
 panel_placeholder = st.empty()
 
 # ── Search / sort / team filters ──────────────────────────────────────────
-col_a, col_b, col_c, col_d = st.columns([2, 1, 1, 1])
+with st.container(key="rk_filters"):     # keyed for the phone grid above
+    col_a, col_b, col_c, col_d = st.columns([2, 1, 1, 1])
 with col_a:
     search = st.text_input("Filter by player name", "")
 with col_b:
@@ -967,7 +996,8 @@ if display.empty:
 # "Advanced view" needs ~130px beside its switch, so the label had been
 # breaking mid-word as "Advance / d view". Graph mode gets a little more,
 # being the longest label that also carries a help icon.
-tog_a, tog_b, tog_c, tog_rest = st.columns([1.3, 1.3, 1.6, 3.8])
+with st.container(key="rk_toggles"):    # keyed for the phone grid
+    tog_a, tog_b, tog_c, tog_rest = st.columns([1.3, 1.3, 1.6, 3.8])
 with tog_a:
     advanced = st.toggle("Advanced view", value=False)
 with tog_b:
