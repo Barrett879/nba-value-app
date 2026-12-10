@@ -456,17 +456,13 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     # AAA takes the sign-and-trade, which hard-caps it at the first apron: told
     # in Good to know, by the engine's own note
     assert any(x["code"] == "HARDCAP_APRON1_SNT" and x["team"] == "AAA" for x in res["notes"])
-    # the payroll's change: AAA takes on $14.5M (red), BBB sheds $2.0M (green),
-    # CCC's payroll does not move (nothing)
-    S = out["S"]
-    by = {t["abbr"]: t for t in S["teams"]}
-    assert [c["Payroll"] for c in cards] == [
-        f"${by['AAA']['before']:.1f}M → ${by['AAA']['after']:.1f}M +$14.5M",
-        f"${by['BBB']['before']:.1f}M → ${by['BBB']['after']:.1f}M -$2.0M",
-        f"${by['CCC']['before']:.1f}M → ${by['CCC']['after']:.1f}M"]
-    assert '<span class="tsdelta bd">+$14.5M</span>' in html
-    assert '<span class="tsdelta gd">-$2.0M</span>' in html
-    assert html.count('class="tsdelta') == 2
+    # the payroll's change and only that (Barrett, 2026-12-10: "just keep the
+    # +-"): AAA takes on $14.5M (red), BBB sheds $2.0M (green), CCC's payroll
+    # does not move ("$0.0M", uncoloured, as Market value prints it)
+    assert [c["Payroll"] for c in cards] == ["+$14.5M", "-$2.0M", "$0.0M"]
+    assert '<dt>Payroll</dt><dd class="bd">+$14.5M</dd>' in html
+    assert '<dt>Payroll</dt><dd class="gd">-$2.0M</dd>' in html
+    assert '<dt>Payroll</dt><dd class="">$0.0M</dd>' in html
     # Barrett had the "Rules checked as of" date removed (2026-12-10)
     assert "Rules checked" not in text
     for v in res["violations"]:
@@ -513,8 +509,8 @@ def test_a_legal_summary_reads_trade_works(tmp_path):
     assert ("It passes every rule HoopsValue checks: salary matching, the aprons, hard "
             "caps, roster limits, the pick rules and trade dates.") in text
     # AAA takes on $5.0M, BBB sheds it
-    assert '<span class="tsdelta bd">+$5.0M</span>' in html
-    assert '<span class="tsdelta gd">-$5.0M</span>' in html
+    assert '<dt>Payroll</dt><dd class="bd">+$5.0M</dd>' in html
+    assert '<dt>Payroll</dt><dd class="gd">-$5.0M</dd>' in html
 
 
 def test_receives_items_wear_the_board_colours(tmp_path):
@@ -845,13 +841,16 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     text = _text(html)
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
     assert S["plan"] == {"waive": [], "from": "2026-12-15"}
-    assert 'class="tsverdict soft"' in html and "Works from December 15" in text
+    # Barrett, 2026-12-10: "the 12/15 and waive should be bottom text and top
+    # text should be conditional works"
+    assert 'class="tsverdict soft"' in html
+    assert '<h2 class="tsvt" id="tsumttl" tabindex="-1">Works with conditions</h2>' in html
+    assert '<div class="tsvs">From December 15.</div>' in html
     assert "This trade doesn't work" not in text and "Why it doesn't work" not in text
-    assert "Why it has to wait" in text
-    assert ("Nothing else stands in the way; it just can't be made yet, for the reason "
-            "below.") in text
+    assert "Why it has to wait" in text and "Nothing else stands" not in text
     assert html.count('class="vio soft"') == 1
-    assert 'class="tsbad soft">Not yet<' in html
+    # no amber "Not yet" chip (Barrett: "get rid of this"), and no red count
+    assert "tsbad" not in html and "Not yet" not in text
     # the engine agrees: the day before, still the rule; that day, a legal trade
     body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(ONE_FOR_ONE)
             + ";const t=buildTrade();JSON.stringify(['2026-12-14','2026-12-15']"
@@ -861,7 +860,7 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     out = _summary(tmp_path, _wait_league("2026-12-09", via="bird_resign", raise_pct=25.0),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
     assert out["S"]["plan"] == {"waive": [], "from": "2027-01-15"}
-    assert "Works from January 15, 2027" in _text(out["html"])
+    assert '<div class="tsvs">From January 15, 2027.</div>' in out["html"]
 
 
 def test_a_wait_beside_a_real_problem_stays_red_but_the_wait_is_amber(tmp_path):
@@ -907,7 +906,7 @@ def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
     assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 1}],
                                 "from": None}
     text = _text(out["html"])
-    assert "Works once AAA waives a player" in text and "July" not in text
+    assert "Once AAA waives a player." in text and "July" not in text
 
 
 def _roster_league(std_bbb=15, tw_bbb=0, fresh=False):
@@ -940,12 +939,11 @@ def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
     text = _text(html)
     assert [v["code"] for v in S["violations"]] == ["ROSTER_MAX"]
     assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}], "from": None}
-    assert 'class="tsverdict soft"' in html and "Works once BBB waives a player" in text
-    assert ("Nothing else stands in the way; it just needs room on the roster, as listed "
-            "below.") in text
+    assert 'class="tsverdict soft"' in html and "Works with conditions" in text
+    assert '<div class="tsvs">Once BBB waives a player.</div>' in html
     assert "What it needs first" in text and "Why it doesn't work" not in text
     assert html.count('class="vio soft"') == 1
-    assert 'class="tsbad soft">Roster move<' in html
+    assert "tsbad" not in html and "Roster move" not in text
     # the engine agrees: with one fewer contract on BBB's books, a legal trade
     data = _roster_league(std_bbb=14)
     assert _summary(tmp_path, data, ["AAA", "BBB"], TWO_FOR_ONE)["S"]["legal"] is True
@@ -953,7 +951,7 @@ def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
     three = dict(TWO_FOR_ONE, **{"P|AAA|Spare": {"to": "BBB"}})
     out = _summary(tmp_path, _roster_league(), ["AAA", "BBB"], three, html=True)
     assert out["S"]["plan"]["waive"] == [{"abbr": "BBB", "two_way": False, "n": 2}]
-    assert "Works once BBB waives 2 players" in _text(out["html"])
+    assert "Once BBB waives 2 players." in _text(out["html"])
 
 
 def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
@@ -962,7 +960,7 @@ def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
     assert [v["code"] for v in out["S"]["violations"]] == ["TWO_WAY_SLOTS"]
     assert out["S"]["plan"] == {"waive": [{"abbr": "BBB", "two_way": True, "n": 1}],
                                 "from": None}
-    assert "Works once BBB waives a two-way player" in _text(out["html"])
+    assert "Once BBB waives a two-way player." in _text(out["html"])
 
 
 def test_a_wait_and_a_roster_move_together(tmp_path):
@@ -972,11 +970,10 @@ def test_a_wait_and_a_roster_move_together(tmp_path):
     assert sorted(v["code"] for v in S["violations"]) == ["RECENTLY_SIGNED", "ROSTER_MAX"]
     assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}],
                          "from": "2026-12-15"}
-    assert "Works from December 15, once BBB waives a player" in text
-    assert ("Nothing else stands in the way; it just has to wait and needs room on the "
-            "roster, as listed below.") in text
+    assert "Works with conditions" in text
+    assert '<div class="tsvs">From December 15, once BBB waives a player.</div>' in html
     assert "What it needs first" in text and html.count('class="vio soft"') == 2
-    assert 'class="tsbad soft">Not yet<' in html and 'class="tsbad soft">Roster move<' in html
+    assert "tsbad" not in html
 
 
 def test_a_roster_move_beside_a_real_problem_stays_red(tmp_path):
@@ -990,6 +987,12 @@ def test_a_roster_move_beside_a_real_problem_stays_red(tmp_path):
     assert sorted(v["code"] for v in S["violations"]) == ["MATCH_APRON", "ROSTER_MAX"]
     assert S["plan"] is None and 'class="tsverdict no"' in html
     assert html.count('class="vio soft"') == 1 and html.count('class="vio"') == 1
+    # the chips: AAA's real problem keeps its red count; BBB, held up only by
+    # a roster move, gets none (Barrett, 2026-12-10: "get rid of this: Not yet
+    # and Roster move"). Each has one issue, so a chip on BBB would make two.
+    by = {t["abbr"]: t for t in S["teams"]}
+    assert (by["AAA"]["softOnly"], by["BBB"]["softOnly"]) == (False, True)
+    assert html.count('class="tsbad"') == 1 and 'class="tsbad">1 issue<' in html
 
 
 def test_render_colours_the_bar_by_the_plan():
@@ -1108,10 +1111,10 @@ def test_a_legal_trade_on_the_board_names_its_winner(tmp_path):
 def test_a_trade_that_only_waits_says_so_on_the_board(tmp_path):
     board = _board(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], ONE_FOR_ONE)["board"]
     assert "Why it has to wait" in _text(board) and board.count('class="vio soft"') == 1
-    assert 'class="tsbad soft">Not yet<' in board
+    assert "tsbad" not in board
     board = _board(tmp_path, _roster_league(), ["AAA", "BBB"], TWO_FOR_ONE)["board"]
     assert "What it needs first" in _text(board)
-    assert 'class="tsbad soft">Roster move<' in board
+    assert "tsbad" not in board
 
 
 def test_render_puts_the_details_under_the_bottom_bar():
@@ -1173,7 +1176,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     src = TEMPLATE.read_text(encoding="utf-8")
     inks = {sel: _css_mix(src, sel) for sel in (
         ".tstat.ok", ".tstat.no", ".tsverdict.ok .tsvt", ".tsverdict.no .tsvt",
-        ".tsum .gd", ".tsum .bd", ".tstat.soft", ".tsverdict.soft .tsvt", ".tsbad.soft")}
+        ".tsum .gd", ".tsum .bd", ".tstat.soft", ".tsverdict.soft .tsvt")}
     wicon = re.search(r"\.tsverdict\.soft \.tsicon\{background:var\(--amberc\);color:(#[0-9a-fA-F]{6})", src)
     assert wicon, "the amber icon lost its ink"
     bad_chip = re.search(r"\.tsbad\{[^}]*color:color-mix\(in srgb,var\(--(\w+)\) (\d+)%,var\(--(\w+)\)\)",
@@ -1242,7 +1245,6 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             pairs[f"label on {ab}"] = (tok["fg3"], top)
             pairs[f"issue chip on {ab}"] = (
                 _mix(tok[bad_chip.group(1)], tok[bad_chip.group(3)], int(bad_chip.group(2)) / 100), top)
-            pairs[f"soft chip on {ab}"] = (ink(".tsbad.soft"), top)
         for what, (fg, bg) in pairs.items():
             worst.append((round(_ratio(fg, bg), 2), theme, what))
     worst.sort()

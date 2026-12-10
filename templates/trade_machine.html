@@ -547,7 +547,6 @@ body{background:transparent;color:var(--fg1);
 .tsverdict.soft .tsicon{background:var(--amberc);color:#2b1d05}
 .tsverdict.soft .tsvt{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
 .vio.soft{border-left-color:var(--amberc)}
-.tsbad.soft{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
 .tsvs{font-size:.84rem;color:var(--fg2);margin-top:.15rem}
 .tsboard{margin-top:4px}
 .tsh{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
@@ -601,7 +600,6 @@ body{background:transparent;color:var(--fg1);
 .tsum .gd{color:color-mix(in srgb,var(--good) 70%,var(--fg1))}
 .tsum .bd{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsum .winline{margin-top:.8rem;font-size:.84rem;color:var(--fg2)}
-.tsdelta{margin-left:.35rem;white-space:nowrap}
 /* the way back, again at the bottom: on a phone a three-team summary runs
    past two screens and Back leaves the page */
 .tsfoot{margin-top:.9rem}
@@ -1558,17 +1556,24 @@ function softPlan(trade,res){
 const waiveStep=x=>`${x.abbr} waives `+(x.n===1?(x.two_way?"a two-way player":"a player")
   :`${x.n} ${x.two_way?"two-way players":"players"}`);
 const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
-// The amber headline: "Works from December 15", "Works once DAL waives a player",
-// or both ("Works from December 15, once DAL waives a player"). Short (the
-// status beside the buttons): "Works from Dec 15", "Works once DAL waives a
+// The status beside the buttons: "Works from Dec 15", "Works once DAL waives a
 // player", "Works with roster moves", "Works from Dec 15 with a roster move".
-function planTitle(p,ref,long){
+function planTitle(p,ref){
   const steps=p.waive.map(waiveStep);
-  const day=p.from?`Works from ${dayLabel(p.from,ref,long)}`:"";
+  const day=p.from?`Works from ${dayLabel(p.from,ref,false)}`:"";
   if(!steps.length) return day;
-  if(long) return day?`${day}, once ${joinAnd(steps)}`:`Works once ${joinAnd(steps)}`;
   if(!day) return steps.length===1?`Works once ${steps[0]}`:"Works with roster moves";
   return `${day} with ${steps.length===1?"a roster move":"roster moves"}`;
+}
+// The amber summary's second line, under "Works with conditions" (Barrett,
+// 2026-12-10: "the 12/15 and waive should be bottom text and top text should
+// be conditional works"): "From December 15", "Once DAL waives a player", or
+// both, "From December 15, once CHA waives 2 players".
+function planWhen(p,ref){
+  const steps=p.waive.map(waiveStep);
+  const day=p.from?`from ${dayLabel(p.from,ref,true)}`:"";
+  const s=day&&steps.length?`${day}, once ${joinAnd(steps)}`:day||`once ${joinAnd(steps)}`;
+  return s.charAt(0).toUpperCase()+s.slice(1);
 }
 // "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
 function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
@@ -1752,10 +1757,11 @@ function tradeSummary(trade,res){
       rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
       value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
       issues:res.violations.filter(v=>v.team===t.abbr).length,
-      // this team's issues are all soft (its chip turns amber): "Not yet" for
-      // a wait, "Roster move" when it only has to waive someone
-      chip:(()=>{const mine=res.violations.filter(v=>v.team===t.abbr);
-        return !mine.length||!mine.every(isSoft)?"":mine.every(isRoster)?"Roster move":"Not yet";})()};
+      // every issue this team has is soft (a wait or a roster move): its card
+      // carries no chip (Barrett, 2026-12-10: "get rid of this: Not yet and
+      // Roster move"; they were amber chips with those words)
+      softOnly:(()=>{const mine=res.violations.filter(v=>v.team===t.abbr);
+        return mine.length>0&&mine.every(isSoft);})()};
   });
   const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
   // the engine's own test for its "prohibited outright" note text (validateTrade's
@@ -1776,7 +1782,7 @@ function tradeStatus(res,anyMove,plan){
   if(!anyMove||!res) return "";
   const k=res.violations.length;
   return res.legal?`<span class="tstat ok">${ICON_OK}Trade works</span>`
-    :plan?`<span class="tstat soft">${ICON_WAIT}${esc(planTitle(plan,DATA.today,false))}</span>`
+    :plan?`<span class="tstat soft">${ICON_WAIT}${esc(planTitle(plan,DATA.today))}</span>`
     :`<span class="tstat no">${ICON_NO}Doesn't work: ${k} issue${k>1?"s":""}</span>`;
 }
 function makeBtn(anyMove,where){
@@ -1818,19 +1824,15 @@ function summaryItemHTML(it,n){
 function summaryHTML(S,url,enter){
   const k=S.violations.length, soft=!S.legal&&!!S.plan;
   const tone=S.legal?"ok":soft?"soft":"no";
-  // what holds a soft trade up: only waits, only roster moves, or both
-  const roster=soft&&S.plan.waive.length>0, waits=soft&&!!S.plan.from;
   let h=`<div class="tsum${enter?" enter":""}" role="region" aria-labelledby="tsumttl">`
     // (no "Rules checked as of" date here: Barrett had it removed, 2026-12-10)
     +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button></div>`
     +`<div class="tsverdict ${tone}"><span class="tsicon">${S.legal?ICON_OK:soft?ICON_WAIT:ICON_NO}</span>`
     +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works"
-      :soft?esc(planTitle(S.plan,S.date,true)):"This trade doesn't work"}</h2>`
+      :soft?"Works with conditions":"This trade doesn't work"}</h2>`
     // "issues", like the status beside the button: the count is of violations
     // (two players signed in July are two), and some rules are the By-Laws'
-    +`<div class="tsvs">${soft
-      ?(roster?`Nothing else stands in the way; it just ${waits?"has to wait and needs":"needs"} room on the roster, as listed below.`
-        :`Nothing else stands in the way; it just can't be made yet, for the reason${k>1?"s":""} below.`)
+    +`<div class="tsvs">${soft?esc(planWhen(S.plan,S.date))+"."
       :!S.legal?`It has ${k} issue${k>1?"s":""}, listed below.`
       :(S.apronBlocked||[]).length
       ?`It works on the tax-basis salary HoopsValue uses. On ${esc(S.apronBlocked.map(a=>a+"'s").join(" and "))} `
@@ -1872,30 +1874,31 @@ function summaryHTML(S,url,enter){
 // and each board's cap bar still shows where the team sits.
 function teamNumsHTML(T,anySnt,anyApron){
   const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
-  // THE PAYROLL'S CHANGE, signed and coloured (Barrett, 2026-12-10: "do green
-  // or red + or - money for this: Payroll"): green when the team sheds salary,
-  // red when it takes salary on, so a card that wins on value and saves money
-  // reads green twice. Under $0.05M it is no change and shows nothing.
+  // THE PAYROLL'S CHANGE, and only that, signed and coloured (Barrett,
+  // 2026-12-10: "do green or red + or - money for this: Payroll", then "get rid
+  // of this part, just keep the +-" of "$200.9M -> $197.0M"): green when the
+  // team sheds salary, red when it takes salary on, so a card that wins on
+  // value and saves money reads green twice. Under $0.05M: "$0.0M", uncoloured,
+  // as Market value does.
   const dp=T.after-T.before, pcls=dp<=-0.05?"gd":dp>=0.05?"bd":"";
   return `<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
       +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
       +(anySnt?`<dt>Sign-and-trade out</dt><dd>`+(T.sntOut>0?fmtM(T.sntOut)
         +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll"):"None")
         +`</dd>`:"")
-      +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}`
-        +(pcls?` <span class="tsdelta ${pcls}">${fmtSigned(dp)}</span>`:"")+`</dd>`
+      +`<dt>Payroll</dt><dd class="${pcls}">${fmtSigned(dp)}</dd>`
       +(anyApron?`<dt title="${esc(BASIS_NOTE)}">Apron basis<sup class="bq">?</sup></dt>`
         +`<dd>${T.apronBasis?esc(T.apronBasis)+" before the trade":"—"}</dd>`:"")
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
       +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl>`;
 }
-// A team card's header: logo, name, and its issues chip.
+// A team card's header: logo, name, and a red count of its issues when one of
+// them is a real problem. A team held up only by soft issues gets no chip.
 function teamHeadHTML(T){
   return `<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
     +`<span class="tsname">${esc(T.name)}</span>`
-    +(T.issues?`<span class="tsbad${T.chip?" soft":""}">`
-      +(T.chip||`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`;
+    +(T.issues&&!T.softOnly?`<span class="tsbad">${T.issues} issue${T.issues>1?"s":""}</span>`:"")+`</div>`;
 }
 // market value, not "surplus": the card's figure is the players' market value,
 // with no salary taken off
