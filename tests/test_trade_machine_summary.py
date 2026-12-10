@@ -516,7 +516,11 @@ const ok={legal:true,violations:[]}, one={legal:false,violations:[{}]},
       two={legal:false,violations:[{},{}]};
 JSON.stringify({idle:tradeStatus(null,false), ok:tradeStatus(ok,true),
   one:tradeStatus(one,true), two:tradeStatus(two,true),
-  wait:tradeStatus(one,true,"2026-12-15"), wait2:tradeStatus(one,true,"2027-01-15"),
+  wait:tradeStatus(one,true,{waive:[],from:"2026-12-15"}),
+  wait2:tradeStatus(one,true,{waive:[],from:"2027-01-15"}),
+  roster:tradeStatus(one,true,{waive:[{abbr:"DAL",two_way:false,n:1}],from:null}),
+  roster2:tradeStatus(one,true,{waive:[{abbr:"DAL",two_way:false,n:1},{abbr:"LAL",two_way:true,n:1}],from:null}),
+  both:tradeStatus(one,true,{waive:[{abbr:"DAL",two_way:false,n:2}],from:"2026-12-15"}),
   off:makeBtn(false,"top"), on:makeBtn(true,"bottom")});
 """
     got = _run(_league(), body, tmp_path, "status_btn")
@@ -524,10 +528,14 @@ JSON.stringify({idle:tradeStatus(null,false), ok:tradeStatus(ok,true),
     assert "Trade works" in got["ok"] and 'class="tstat ok"' in got["ok"]
     assert "Doesn't work: 1 issue<" in got["one"] + "<"
     assert "Doesn't work: 2 issues" in got["two"]
-    # a trade that only has to wait is amber and says when (the year only when
-    # it is not this year's; the league's "today" is 2026-12-09)
-    assert 'class="tstat wait"' in got["wait"] and got["wait"].endswith("Works from Dec 15</span>")
+    # a trade held up only by soft issues is amber and says what it takes (the
+    # year only when it is not this year's; the league's "today" is 2026-12-09)
+    assert 'class="tstat soft"' in got["wait"] and got["wait"].endswith("Works from Dec 15</span>")
     assert got["wait2"].endswith("Works from Jan 15, 2027</span>")
+    assert 'class="tstat soft"' in got["roster"]
+    assert got["roster"].endswith("Works once DAL waives a player</span>")
+    assert got["roster2"].endswith("Works with roster moves</span>")
+    assert got["both"].endswith("Works from Dec 15 with a roster move</span>")
     assert "disabled" in got["off"] and 'data-make="top"' in got["off"]
     assert "disabled" not in got["on"] and 'data-make="bottom"' in got["on"]
 
@@ -804,14 +812,14 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     S, html = out["S"], out["html"]
     text = _text(html)
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
-    assert S["worksFrom"] == "2026-12-15"
-    assert 'class="tsverdict wait"' in html and "Works from December 15" in text
+    assert S["plan"] == {"waive": [], "from": "2026-12-15"}
+    assert 'class="tsverdict soft"' in html and "Works from December 15" in text
     assert "This trade doesn't work" not in text and "Why it doesn't work" not in text
     assert "Why it has to wait" in text
     assert ("Nothing else stands in the way; it just can't be made yet, for the reason "
             "below.") in text
-    assert html.count('class="vio wait"') == 1
-    assert 'class="tsbad wait">Not yet<' in html
+    assert html.count('class="vio soft"') == 1
+    assert 'class="tsbad soft">Not yet<' in html
     # the engine agrees: the day before, still the rule; that day, a legal trade
     body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(ONE_FOR_ONE)
             + ";const t=buildTrade();JSON.stringify(['2026-12-14','2026-12-15']"
@@ -820,7 +828,7 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     # the Jan 15 rule (a Bird re-signing with a raise over 20%): next year's day
     out = _summary(tmp_path, _wait_league("2026-12-09", via="bird_resign", raise_pct=25.0),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
-    assert out["S"]["worksFrom"] == "2027-01-15"
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-01-15"}
     assert "Works from January 15, 2027" in _text(out["html"])
 
 
@@ -829,9 +837,9 @@ def test_a_wait_beside_a_real_problem_stays_red_but_the_wait_is_amber(tmp_path):
     out = _summary(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], mixed, html=True)
     S, html = out["S"], out["html"]
     assert sorted(v["code"] for v in S["violations"]) == ["MATCH_APRON", "RECENTLY_SIGNED"]
-    assert S["worksFrom"] is None
+    assert S["plan"] is None
     assert 'class="tsverdict no"' in html and "This trade doesn't work" in _text(html)
-    assert html.count('class="vio wait"') == 1 and html.count('class="vio"') == 1
+    assert html.count('class="vio soft"') == 1 and html.count('class="vio"') == 1
     assert 'class="tsbad">2 issues<' in html
 
 
@@ -845,17 +853,17 @@ def test_a_wait_that_ends_after_a_window_closes_stays_red(tmp_path):
     out = _summary(tmp_path, data, ["AAA", "CCC"], moves, html=True)
     S = out["S"]
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
-    assert S["worksFrom"] is None
+    assert S["plan"] is None
     assert 'class="tsverdict no"' in out["html"]
     # the wait itself is still a wait
-    assert out["html"].count('class="vio wait"') == 1
+    assert out["html"].count('class="vio soft"') == 1
 
 
 def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
     """June 30, a team taking two players for one goes to 16 contracts: illegal
     in season, legal the next morning when the offseason limit (21) starts.
-    That is not a waiting period on the trade, so it stays red, not "Works
-    from July 1"; only the waiting rules count as waits."""
+    That is not a waiting period on the trade: it reads as the roster move it
+    is ("Works once AAA waives a player"), never "Works from July 1"."""
     data = _league()
     data["today"] = "2027-06-30"
     data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Solo", 6.0)], std=15)
@@ -864,15 +872,99 @@ def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
              "P|BBB|Three B": {"to": "AAA"}}
     out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
     assert [v["code"] for v in out["S"]["violations"]] == ["ROSTER_MAX"]
-    assert out["S"]["worksFrom"] is None
-    assert 'class="tsverdict no"' in out["html"] and 'class="vio wait"' not in out["html"]
+    assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 1}],
+                                "from": None}
+    text = _text(out["html"])
+    assert "Works once AAA waives a player" in text and "July" not in text
 
 
-def test_render_colours_the_bar_by_the_wait():
+def _roster_league(std_bbb=15, tw_bbb=0, fresh=False):
+    """Barrett's Lakers/Mavericks shape: AAA sends two players for one, and BBB,
+    already at 15 standard contracts, would hold 16."""
+    data = _wait_league("2026-12-09") if fresh else _league()
+    center = _player("Center", 12.4)
+    if fresh:   # signed July 10: tradeable from Dec 15
+        center.update({"signed_date": "2026-07-10", "signed_via": "standard"})
+    data["teams"]["AAA"] = _team("Alpha City Aces", [
+        center, _player("Rookie", 2.1), _player("Spare", 1.0),
+        _player("Two Way Guy", 0.6, two_way=True)], committed=200.9)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Forward", 19.8),
+                                                      _player("Big Contract", 40.0)],
+                                 committed=188.0, std=std_bbb, tw=tw_bbb)
+    return data
+
+
+TWO_FOR_ONE = {"P|AAA|Center": {"to": "BBB"}, "P|AAA|Rookie": {"to": "BBB"},
+               "P|BBB|Forward": {"to": "AAA"}}
+
+
+def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
+    """Barrett, 2026-12-10, on LAL sending Vanderbilt and Thiero to Dallas for
+    P.J. Washington ("DAL would have 16 standard contracts"): "same with this,
+    waiving a player is easy". Amber, and it says who waives how many, sized
+    by the engine and checked by making the waiver."""
+    out = _summary(tmp_path, _roster_league(), ["AAA", "BBB"], TWO_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    text = _text(html)
+    assert [v["code"] for v in S["violations"]] == ["ROSTER_MAX"]
+    assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}], "from": None}
+    assert 'class="tsverdict soft"' in html and "Works once BBB waives a player" in text
+    assert ("Nothing else stands in the way; it just needs room on the roster, as listed "
+            "below.") in text
+    assert "What it needs first" in text and "Why it doesn't work" not in text
+    assert html.count('class="vio soft"') == 1
+    assert 'class="tsbad soft">Roster move<' in html
+    # the engine agrees: with one fewer contract on BBB's books, a legal trade
+    data = _roster_league(std_bbb=14)
+    assert _summary(tmp_path, data, ["AAA", "BBB"], TWO_FOR_ONE)["S"]["legal"] is True
+    # three for one onto a full roster: two players
+    three = dict(TWO_FOR_ONE, **{"P|AAA|Spare": {"to": "BBB"}})
+    out = _summary(tmp_path, _roster_league(), ["AAA", "BBB"], three, html=True)
+    assert out["S"]["plan"]["waive"] == [{"abbr": "BBB", "two_way": False, "n": 2}]
+    assert "Works once BBB waives 2 players" in _text(out["html"])
+
+
+def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
+    moves = {"P|AAA|Two Way Guy": {"to": "BBB"}}
+    out = _summary(tmp_path, _roster_league(tw_bbb=3), ["AAA", "BBB"], moves, html=True)
+    assert [v["code"] for v in out["S"]["violations"]] == ["TWO_WAY_SLOTS"]
+    assert out["S"]["plan"] == {"waive": [{"abbr": "BBB", "two_way": True, "n": 1}],
+                                "from": None}
+    assert "Works once BBB waives a two-way player" in _text(out["html"])
+
+
+def test_a_wait_and_a_roster_move_together(tmp_path):
+    out = _summary(tmp_path, _roster_league(fresh=True), ["AAA", "BBB"], TWO_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    text = _text(html)
+    assert sorted(v["code"] for v in S["violations"]) == ["RECENTLY_SIGNED", "ROSTER_MAX"]
+    assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}],
+                         "from": "2026-12-15"}
+    assert "Works from December 15, once BBB waives a player" in text
+    assert ("Nothing else stands in the way; it just has to wait and needs room on the "
+            "roster, as listed below.") in text
+    assert "What it needs first" in text and html.count('class="vio soft"') == 2
+    assert 'class="tsbad soft">Not yet<' in html and 'class="tsbad soft">Roster move<' in html
+
+
+def test_a_roster_move_beside_a_real_problem_stays_red(tmp_path):
+    """AAA at $205M would finish above the first apron taking back more than
+    it sends ($19.8M for $14.5M): a real problem, so red; the full roster
+    beside it is still a roster move, so that item stays amber."""
+    data = _roster_league()
+    data["teams"]["AAA"]["committed"] = data["teams"]["AAA"]["payroll"] = 205.0
+    out = _summary(tmp_path, data, ["AAA", "BBB"], TWO_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    assert sorted(v["code"] for v in S["violations"]) == ["MATCH_APRON", "ROSTER_MAX"]
+    assert S["plan"] is None and 'class="tsverdict no"' in html
+    assert html.count('class="vio soft"') == 1 and html.count('class="vio"') == 1
+
+
+def test_render_colours_the_bar_by_the_plan():
     r = _render_src()
-    assert "const from=res?worksFrom(trade,res):null;" in r
-    assert 'tradeStatus(res,anyMove,from)' in r and 'tradeStatus(res,true,from)' in r
-    assert '<div class="tradebar ${res.legal?"ok":from?"wait":"no"}">' in r
+    assert "const plan=res?softPlan(trade,res):null;" in r
+    assert 'tradeStatus(res,anyMove,plan)' in r and 'tradeStatus(res,true,plan)' in r
+    assert '<div class="tradebar ${res.legal?"ok":plan?"soft":"no"}">' in r
 
 
 # ── wiring (source tripwires; the browser check is the real test) ───────────
@@ -951,9 +1043,9 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     src = TEMPLATE.read_text(encoding="utf-8")
     inks = {sel: _css_mix(src, sel) for sel in (
         ".tstat.ok", ".tstat.no", ".tsverdict.ok .tsvt", ".tsverdict.no .tsvt",
-        ".tsum .gd", ".tsum .bd", ".tstat.wait", ".tsverdict.wait .tsvt", ".tsbad.wait")}
-    wicon = re.search(r"\.tsverdict\.wait \.tsicon\{background:var\(--amberc\);color:(#[0-9a-fA-F]{6})", src)
-    assert wicon, "the wait icon lost its ink"
+        ".tsum .gd", ".tsum .bd", ".tstat.soft", ".tsverdict.soft .tsvt", ".tsbad.soft")}
+    wicon = re.search(r"\.tsverdict\.soft \.tsicon\{background:var\(--amberc\);color:(#[0-9a-fA-F]{6})", src)
+    assert wicon, "the amber icon lost its ink"
     bad_chip = re.search(r"\.tsbad\{[^}]*color:color-mix\(in srgb,var\(--(\w+)\) (\d+)%,var\(--(\w+)\)\)",
                          src)
     assert bad_chip, ".tsbad lost its mixed ink"
@@ -977,7 +1069,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
         panel = tok["panel"]
         tinted = {"ok": _mix(tok["tintg"][0], panel, tok["tintg"][1]),
                   "no": _mix(tok["tintb"][0], panel, tok["tintb"][1]),
-                  "wait": _mix(tok["tinta"][0], panel, tok["tinta"][1])}
+                  "soft": _mix(tok["tinta"][0], panel, tok["tinta"][1])}
 
         def ink(sel):
             a, p, b = inks[sel]
@@ -992,10 +1084,10 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "verdict no": (ink(".tsverdict.no .tsvt"), tinted["no"]),
             "value up": (ink(".tsum .gd"), panel),
             "value down": (ink(".tsum .bd"), panel),
-            "status wait on panel": (ink(".tstat.wait"), panel),
-            "status wait on its bar": (ink(".tstat.wait"), tinted["wait"]),
-            "verdict wait": (ink(".tsverdict.wait .tsvt"), tinted["wait"]),
-            "wait icon": (_rgb(wicon.group(1)), tok["amberc"]),
+            "status soft on panel": (ink(".tstat.soft"), panel),
+            "status soft on its bar": (ink(".tstat.soft"), tinted["soft"]),
+            "verdict soft": (ink(".tsverdict.soft .tsvt"), tinted["soft"]),
+            "soft icon": (_rgb(wicon.group(1)), tok["amberc"]),
             "button": (_rgb(btn.group(1)), tok["teal"]),
             "figures label": (tok["fg4"], panel),
             "item line": (tok["fg2"], tok["card"]),
@@ -1010,7 +1102,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             pairs[f"label on {ab}"] = (tok["fg3"], top)
             pairs[f"issue chip on {ab}"] = (
                 _mix(tok[bad_chip.group(1)], tok[bad_chip.group(3)], int(bad_chip.group(2)) / 100), top)
-            pairs[f"wait chip on {ab}"] = (ink(".tsbad.wait"), top)
+            pairs[f"soft chip on {ab}"] = (ink(".tsbad.soft"), top)
         for what, (fg, bg) in pairs.items():
             worst.append((round(_ratio(fg, bg), 2), theme, what))
     worst.sort()

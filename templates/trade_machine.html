@@ -535,16 +535,17 @@ body{background:transparent;color:var(--fg1);
 .tsverdict.ok .tsvt{color:color-mix(in srgb,var(--teal) 55%,var(--fg1))}
 .tsverdict.no .tsvt{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsvt:focus{outline:none}
-/* Only waiting periods stand in the way (Barrett, 2026-12-10: "it's not that it
-   doesnt work, it just doesnt work at the moment"): amber, its text mixed 70%
-   into --fg1 like the red (AA in both themes, recomputed by the test). */
-.tstat.wait{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
-.tradebar.wait,.tsverdict.wait{background:linear-gradient(var(--tinta),var(--tinta)),var(--panel);
+/* SOFT issues are amber, not red: only a wait or a roster move stands in the
+   way (Barrett, 2026-12-10: "it's not that it doesnt work, it just doesnt work
+   at the moment"; "waiving a player is easy"). Text mixed 70% into --fg1 like
+   the red (AA in both themes, recomputed by the test). */
+.tstat.soft{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
+.tradebar.soft,.tsverdict.soft{background:linear-gradient(var(--tinta),var(--tinta)),var(--panel);
   border-color:color-mix(in srgb,var(--amberc) 45%,var(--line))}
-.tsverdict.wait .tsicon{background:var(--amberc);color:#2b1d05}
-.tsverdict.wait .tsvt{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
-.vio.wait{border-left-color:var(--amberc)}
-.tsbad.wait{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
+.tsverdict.soft .tsicon{background:var(--amberc);color:#2b1d05}
+.tsverdict.soft .tsvt{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
+.vio.soft{border-left-color:var(--amberc)}
+.tsbad.soft{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
 .tsvs{font-size:.84rem;color:var(--fg2);margin-top:.15rem}
 .tsh{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
   color:var(--fg3);margin:1rem 0 .3rem}
@@ -1431,6 +1432,66 @@ function worksFrom(trade,res){
   }
   return null;
 }
+// Rules a team clears on its OWN by waiving players, with nothing in the trade
+// changed (Barrett, 2026-12-10: "waiving a player is easy"): the 15-man limit
+// and the two-way slots. Waiving keeps the salary on the books, so no other
+// rule moves. Together with the waits these are the SOFT issues: amber.
+const ROSTER_CODES=["ROSTER_MAX","TWO_WAY_SLOTS"];
+const isRoster=v=>ROSTER_CODES.includes(v.code);
+const isSoft=v=>isWait(v)||isRoster(v);
+// How many players each team must waive, asked of the engine: the fewest that
+// clear its ROSTER_MAX (standard contracts) and TWO_WAY_SLOTS (two-ways).
+function waivers(trade,res){
+  const out=[];
+  for(const t of trade.teams)
+    for(const [code,key] of [["ROSTER_MAX","roster_size"],["TWO_WAY_SLOTS","two_way_size"]]){
+      if(!res.violations.some(v=>v.team===t.abbr&&v.code===code)) continue;
+      for(let n=1;n<=10;n++){
+        const r=validateTrade({trade_date:trade.trade_date,teams:trade.teams.map(x=>
+          x.abbr!==t.abbr?x:Object.assign({},x,{[key]:(x[key]||0)-n}))});
+        if(!r.violations.some(v=>v.team===t.abbr&&v.code===code)){
+          out.push({abbr:t.abbr,two_way:code==="TWO_WAY_SLOTS",n}); break;
+        }
+      }
+    }
+  return out;
+}
+// How a trade whose every issue is soft goes through: who waives whom, and the
+// day (null if it can be made today). The waivers are made on a copy and the
+// engine asked again: legal now, or legal on the day its waits are over.
+// Anything else in the way, null: red.
+function softPlan(trade,res){
+  if(!res||res.legal||!res.violations.length||!res.violations.every(isSoft)) return null;
+  const waive=waivers(trade,res);
+  const done=v=>waive.some(x=>x.abbr===v.team&&x.two_way===(v.code==="TWO_WAY_SLOTS"));
+  if(!res.violations.filter(isRoster).every(done)) return null;
+  const after={trade_date:trade.trade_date,teams:trade.teams.map(t=>{
+    const mine=waive.filter(x=>x.abbr===t.abbr); if(!mine.length) return t;
+    const c=Object.assign({},t);
+    for(const x of mine){ if(x.two_way) c.two_way_size=(c.two_way_size||0)-x.n; else c.roster_size-=x.n; }
+    return c;
+  })};
+  const r=validateTrade(after);
+  if(r.legal) return {waive,from:null};
+  const from=worksFrom(after,r);
+  return from?{waive,from}:null;
+}
+// "DAL waives a player", "LAL waives 2 two-way players"
+const waiveStep=x=>`${x.abbr} waives `+(x.n===1?(x.two_way?"a two-way player":"a player")
+  :`${x.n} ${x.two_way?"two-way players":"players"}`);
+const joinAnd=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+// The amber headline: "Works from December 15", "Works once DAL waives a player",
+// or both ("Works from December 15, once DAL waives a player"). Short (the
+// status beside the buttons): "Works from Dec 15", "Works once DAL waives a
+// player", "Works with roster moves", "Works from Dec 15 with a roster move".
+function planTitle(p,ref,long){
+  const steps=p.waive.map(waiveStep);
+  const day=p.from?`Works from ${dayLabel(p.from,ref,long)}`:"";
+  if(!steps.length) return day;
+  if(long) return day?`${day}, once ${joinAnd(steps)}`:`Works once ${joinAnd(steps)}`;
+  if(!day) return steps.length===1?`Works once ${steps[0]}`:"Works with roster moves";
+  return `${day} with ${steps.length===1?"a roster move":"roster moves"}`;
+}
 // "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
 function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
 // Where a payroll lands against the CBA lines, on the engine's comparisons:
@@ -1640,9 +1701,10 @@ function tradeSummary(trade,res){
       rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
       value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
       issues:res.violations.filter(v=>v.team===t.abbr).length,
-      // this team's issues are all waiting periods (its chip turns amber)
-      waitOnly:res.violations.some(v=>v.team===t.abbr)
-        &&res.violations.filter(v=>v.team===t.abbr).every(isWait)};
+      // this team's issues are all soft (its chip turns amber): "Not yet" for
+      // a wait, "Roster move" when it only has to waive someone
+      chip:(()=>{const mine=res.violations.filter(v=>v.team===t.abbr);
+        return !mine.length||!mine.every(isSoft)?"":mine.every(isRoster)?"Roster move":"Not yet";})()};
   });
   const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
   // the engine's own test for its "prohibited outright" note text (validateTrade's
@@ -1651,19 +1713,19 @@ function tradeSummary(trade,res){
     .map(x=>x.team))].filter(a=>{const t=trade.teams.find(y=>y.abbr===a);
       return t&&t.apron_salary!=null&&t.apron_salary>CFG.apron2;});
   return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,apronBlocked,
-    worksFrom:worksFrom(trade,res),
+    plan:softPlan(trade,res),
     violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade,res)})),
     winner:res.legal&&best&&best.value>1?{name:best.name,value:best.value}:null};
 }
 // The live status beside each Make trade button. Nothing at all until a move
 // is staged: the page intro already says what to do, and Barrett had the idle
 // banner removed.
-// `from` is worksFrom(): a trade that only has to wait reads amber, with its day.
-function tradeStatus(res,anyMove,from){
+// `plan` is softPlan(): a trade held up only by soft issues reads amber.
+function tradeStatus(res,anyMove,plan){
   if(!anyMove||!res) return "";
   const k=res.violations.length;
   return res.legal?`<span class="tstat ok">${ICON_OK}Trade works</span>`
-    :from?`<span class="tstat wait">${ICON_WAIT}Works from ${esc(dayLabel(from,DATA.today,false))}</span>`
+    :plan?`<span class="tstat soft">${ICON_WAIT}${esc(planTitle(plan,DATA.today,false))}</span>`
     :`<span class="tstat no">${ICON_NO}Doesn't work: ${k} issue${k>1?"s":""}</span>`;
 }
 function makeBtn(anyMove,where){
@@ -1700,28 +1762,32 @@ function summaryItemHTML(it,n){
     +`<div class="tsis">${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
 }
 function summaryHTML(S,url,enter){
-  const k=S.violations.length, wait=!S.legal&&!!S.worksFrom;
-  const tone=S.legal?"ok":wait?"wait":"no";
+  const k=S.violations.length, soft=!S.legal&&!!S.plan;
+  const tone=S.legal?"ok":soft?"soft":"no";
+  // what holds a soft trade up: only waits, only roster moves, or both
+  const roster=soft&&S.plan.waive.length>0, waits=soft&&!!S.plan.from;
   let h=`<div class="tsum${enter?" enter":""}" role="region" aria-labelledby="tsumttl">`
     +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button>`
     +`<span class="tsdate">Rules checked as of ${esc(longDate(S.date))}</span></div>`
-    +`<div class="tsverdict ${tone}"><span class="tsicon">${S.legal?ICON_OK:wait?ICON_WAIT:ICON_NO}</span>`
+    +`<div class="tsverdict ${tone}"><span class="tsicon">${S.legal?ICON_OK:soft?ICON_WAIT:ICON_NO}</span>`
     +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works"
-      :wait?`Works from ${esc(dayLabel(S.worksFrom,S.date,true))}`:"This trade doesn't work"}</h2>`
+      :soft?esc(planTitle(S.plan,S.date,true)):"This trade doesn't work"}</h2>`
     // "issues", like the status beside the button: the count is of violations
     // (two players signed in July are two), and some rules are the By-Laws'
-    +`<div class="tsvs">${wait
-      ?`Nothing else stands in the way; it just can't be made yet, for the reason${k>1?"s":""} below.`
+    +`<div class="tsvs">${soft
+      ?(roster?`Nothing else stands in the way; it just ${waits?"has to wait and needs":"needs"} room on the roster, as listed below.`
+        :`Nothing else stands in the way; it just can't be made yet, for the reason${k>1?"s":""} below.`)
       :!S.legal?`It has ${k} issue${k>1?"s":""}, listed below.`
       :(S.apronBlocked||[]).length
       ?`It works on the tax-basis salary HoopsValue uses. On ${esc(S.apronBlocked.map(a=>a+"'s").join(" and "))} `
         +"published apron-basis salary it would be prohibited outright; see Good to know."
       :"It passes every rule HoopsValue checks: salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates."}</div></div></div>`;
   if(k){
-    h+=`<div class="tsh">${wait?"Why it has to wait":"Why it doesn't work"}</div>`;
-    // a waiting period is amber even beside a real problem: it is only time
+    h+=`<div class="tsh">${roster?"What it needs first":soft?"Why it has to wait":"Why it doesn't work"}</div>`;
+    // a soft issue is amber even beside a real problem: it is only time, or a
+    // player the team can waive
     for(const v of S.violations)
-      h+=`<div class="vio${isWait(v)?" wait":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
+      h+=`<div class="vio${isSoft(v)?" soft":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
         +`<div class="cite">${esc(v.cite)}</div></div>`;
   }
   if(S.notes.length){
@@ -1743,8 +1809,8 @@ function summaryHTML(S,url,enter){
     h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">`
       +`<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
       +`<span class="tsname">${esc(T.name)}</span>`
-      +(T.issues?`<span class="tsbad${T.waitOnly?" wait":""}">`
-        +(T.waitOnly?"Not yet":`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`
+      +(T.issues?`<span class="tsbad${T.chip?" soft":""}">`
+        +(T.chip||`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`
       +`<div class="tslbl">Receives</div><div class="tsget">`
       +(T.get.length?T.get.map(it=>summaryItemHTML(it,S.n)).join(""):`<div class="tsnone">Nothing</div>`)
       +`</div>`
@@ -1781,9 +1847,9 @@ function render(){
   const trade=buildTrade();
   const anyMove=Object.keys(state.moves).length>0||teams.some(a=>Number(state.cash[a]||0)>0);
   const res=anyMove?validateTrade(trade):null;
-  // the day a trade that only has to wait starts to work (null otherwise),
+  // how a trade held up only by soft issues goes through (null otherwise),
   // found once here for both status lines and the bar's colour
-  const from=res?worksFrom(trade,res):null;
+  const plan=res?softPlan(trade,res):null;
 
   let html="";
   if(window.__parity.fails.length)
@@ -1843,7 +1909,7 @@ function render(){
       ?`<button class="reset" id="resetbtn" title="Clear every move, cash amount, and arranged order; keeps the selected teams">Reset trade</button>`:"");
   // With two teams picked the bar carries the live status and Make trade,
   // which waits (disabled) until something moves.
-  const stat=n>=2?tradeStatus(res,anyMove,from):"";
+  const stat=n>=2?tradeStatus(res,anyMove,plan):"";
   const make=n>=2?makeBtn(anyMove,"top"):"";
   if(tools||make)
     html+=`<div class="boardtools">${stat?`<span class="tbstat">${stat}</span>`:""}${tools}${make}</div>`;
@@ -2005,7 +2071,7 @@ function render(){
   // banner was removed at Barrett's request). The full verdict, the payroll
   // and value per team, and the share link now live in the summary.
   if(anyMove)
-    html+=`<div class="tradebar ${res.legal?"ok":from?"wait":"no"}">${tradeStatus(res,true,from)}${makeBtn(true,"bottom")}</div>`;
+    html+=`<div class="tradebar ${res.legal?"ok":plan?"soft":"no"}">${tradeStatus(res,true,plan)}${makeBtn(true,"bottom")}</div>`;
   root.innerHTML=html;
   wire();
   syncParentURL();
