@@ -497,6 +497,24 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     assert order == sorted(order), order
 
 
+def test_each_card_reads_name_figures_then_what_it_gets(tmp_path):
+    """Barrett, 2026-12-10: "is there really nothing we can do about that
+    negative space under sends?" The cards were stretched to the tallest with
+    the figures at the foot. Now the figures sit straight under the name (so
+    their rows still line up across a row of cards) and each card is only as
+    tall as what it holds."""
+    html = _summary(tmp_path, _league(), ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
+                    html=True)["html"]
+    cards = html.split('<div class="tsteam" ')[1:]
+    assert len(cards) == 3
+    for c in cards:
+        assert (c.index('class="tsth"') < c.index('class="tsnums"')
+                < c.index('<div class="tsassets"><div class="tslbl">Receives</div>'))
+    src = TEMPLATE.read_text(encoding="utf-8")
+    grid = src[src.index(".tsteams{"):src.index("}", src.index(".tsteams{"))]
+    assert "align-items:start" in grid, "the cards must not stretch to the tallest"
+    assert ".tstop{" not in src and "flex:1 0 auto" not in src[src.index(".tsteam{"):src.index(".tsth{")]
+
 def test_a_legal_summary_reads_trade_works(tmp_path):
     moves = {"P|AAA|Alpha One": {"to": "BBB"}, "P|BBB|Bravo Two": {"to": "AAA"}}
     html = _summary(tmp_path, _league(), ["AAA", "BBB"], moves, html=True)["html"]
@@ -842,10 +860,10 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
     assert S["plan"] == {"waive": [], "from": "2026-12-15"}
     # Barrett, 2026-12-10: "the 12/15 and waive should be bottom text and top
-    # text should be conditional works"
+    # text should be conditional works", worded "After December 15th; ..."
     assert 'class="tsverdict soft"' in html
     assert '<h2 class="tsvt" id="tsumttl" tabindex="-1">Works with conditions</h2>' in html
-    assert '<div class="tsvs">From December 15.</div>' in html
+    assert '<div class="tsvs">After December 15th.</div>' in html
     assert "This trade doesn't work" not in text and "Why it doesn't work" not in text
     assert "Why it has to wait" in text and "Nothing else stands" not in text
     assert html.count('class="vio soft"') == 1
@@ -860,8 +878,27 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     out = _summary(tmp_path, _wait_league("2026-12-09", via="bird_resign", raise_pct=25.0),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
     assert out["S"]["plan"] == {"waive": [], "from": "2027-01-15"}
-    assert '<div class="tsvs">From January 15, 2027.</div>' in out["html"]
+    assert '<div class="tsvs">After January 15th, 2027.</div>' in out["html"]
 
+
+def test_the_conditions_read_after_the_day_then_each_waiver(tmp_path):
+    """Barrett, 2026-12-10: "do After December 15th; CHA waives 2 players"."""
+    body = r"""
+const w=(from,waive)=>planWhen({from,waive},"2026-12-09");
+const days=[1,2,3,4,11,12,13,21,22,23,31].map(d=>planWhen({from:"2027-01-"+String(d).padStart(2,"0"),waive:[]},"2027-01-01"));
+JSON.stringify({days, both:w("2026-12-15",[{abbr:"CHA",two_way:false,n:2}]),
+  day:w("2026-12-15",[]), year:w("2027-01-15",[]),
+  two:w(null,[{abbr:"DAL",two_way:false,n:1},{abbr:"LAL",two_way:true,n:1}]),
+  three:w("2026-12-15",[{abbr:"DAL",two_way:false,n:1},{abbr:"LAL",two_way:true,n:2}])});
+"""
+    got = _run(_league(), body, tmp_path, "when")
+    assert got["days"] == [f"After January {d}" for d in (
+        "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st")]
+    assert got["both"] == "After December 15th; CHA waives 2 players"
+    assert got["day"] == "After December 15th"
+    assert got["year"] == "After January 15th, 2027"
+    assert got["two"] == "DAL waives a player; LAL waives a two-way player"
+    assert got["three"] == "After December 15th; DAL waives a player; LAL waives 2 two-way players"
 
 def test_a_wait_beside_a_real_problem_stays_red_but_the_wait_is_amber(tmp_path):
     mixed = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Twenty Five": {"to": "AAA"}}
@@ -906,7 +943,7 @@ def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
     assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 1}],
                                 "from": None}
     text = _text(out["html"])
-    assert "Once AAA waives a player." in text and "July" not in text
+    assert '<div class="tsvs">AAA waives a player.</div>' in out["html"] and "July" not in text
 
 
 def _roster_league(std_bbb=15, tw_bbb=0, fresh=False):
@@ -940,7 +977,7 @@ def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
     assert [v["code"] for v in S["violations"]] == ["ROSTER_MAX"]
     assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}], "from": None}
     assert 'class="tsverdict soft"' in html and "Works with conditions" in text
-    assert '<div class="tsvs">Once BBB waives a player.</div>' in html
+    assert '<div class="tsvs">BBB waives a player.</div>' in html
     assert "What it needs first" in text and "Why it doesn't work" not in text
     assert html.count('class="vio soft"') == 1
     assert "tsbad" not in html and "Roster move" not in text
@@ -951,7 +988,7 @@ def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
     three = dict(TWO_FOR_ONE, **{"P|AAA|Spare": {"to": "BBB"}})
     out = _summary(tmp_path, _roster_league(), ["AAA", "BBB"], three, html=True)
     assert out["S"]["plan"]["waive"] == [{"abbr": "BBB", "two_way": False, "n": 2}]
-    assert "Once BBB waives 2 players." in _text(out["html"])
+    assert '<div class="tsvs">BBB waives 2 players.</div>' in out["html"]
 
 
 def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
@@ -960,7 +997,7 @@ def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
     assert [v["code"] for v in out["S"]["violations"]] == ["TWO_WAY_SLOTS"]
     assert out["S"]["plan"] == {"waive": [{"abbr": "BBB", "two_way": True, "n": 1}],
                                 "from": None}
-    assert "Once BBB waives a two-way player." in _text(out["html"])
+    assert '<div class="tsvs">BBB waives a two-way player.</div>' in out["html"]
 
 
 def test_a_wait_and_a_roster_move_together(tmp_path):
@@ -971,7 +1008,7 @@ def test_a_wait_and_a_roster_move_together(tmp_path):
     assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}],
                          "from": "2026-12-15"}
     assert "Works with conditions" in text
-    assert '<div class="tsvs">From December 15, once BBB waives a player.</div>' in html
+    assert '<div class="tsvs">After December 15th; BBB waives a player.</div>' in html
     assert "What it needs first" in text and html.count('class="vio soft"') == 2
     assert "tsbad" not in html
 
