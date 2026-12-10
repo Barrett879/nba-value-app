@@ -561,12 +561,17 @@ body{background:transparent;color:var(--fg1);
    Figures straight under the name with unstretched cards (2c7c82c) removed
    the band, and Barrett preferred this order anyway (2026-12-10: "i like it
    better the other way round, still not sure about what to do with the empty
-   space though"). */
+   space though"); the band now carries the team's faint logo (.tsfill). */
 .tsteam{min-width:0;border:1px solid var(--line);border-top:3px solid var(--tc,var(--teal));
   border-radius:14px;padding:.8rem .85rem .85rem;display:flex;flex-direction:column;
   background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--teal)) 7%,var(--panel)) 0,
     var(--panel) 120px)}
-.tstop{flex:1 0 auto;min-width:0}
+.tstop{min-width:0}
+/* teamFillHTML: the band under a shorter card's Sends, with its team's logo */
+.tsfill{flex:1 1 auto;position:relative;container-type:size;min-height:0}
+.tsfill::before{content:"";position:absolute;inset:14px 0;margin:auto;max-width:150px;max-height:150px;
+  background:var(--tlogo,none) center/contain no-repeat;opacity:.09}
+@container (max-height:72px){.tsfill::before{display:none}}
 .tsth{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1rem;min-width:0}
 .tslogo{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
 .tsname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1864,6 +1869,7 @@ function summaryHTML(S,url,enter){
       +`</div>`
       +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
       +`</div>`
+      +teamFillHTML(T)
       +teamNumsHTML(T,anySnt,anyApron)+`</div>`;
   }
   h+=`</div>`;
@@ -1905,6 +1911,18 @@ function teamNumsHTML(T,anySnt,anyApron){
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
       +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl>`;
+}
+// THE BLANK BAND, FILLED (Barrett, 2026-12-10: "try the faint logo"). A card
+// that gets less than its neighbours is stretched to their height with its
+// figures at the foot, which leaves a band between Sends and the figures.
+// .tsfill takes exactly that band (flex-grow; it is 0 tall in the tallest
+// card and in a stacked phone column) and shows the team's logo in it, large
+// and faint, hidden when the band is too short to show it at a readable size.
+// The URL goes into CSS, so only a plain https address is accepted: a quote or
+// a bracket in it could end the url() and the style.
+function teamFillHTML(T){
+  const ok=/^https:\/\/[\w.\/-]+$/i.test(T.logo||"");
+  return `<div class="tsfill"${ok?` style="--tlogo:url('${T.logo}')"`:""}></div>`;
 }
 // A team card's header: logo, name, and a red count of its issues when one of
 // them is a real problem. A team held up only by soft issues gets no chip.

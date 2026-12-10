@@ -509,11 +509,36 @@ def test_each_card_reads_name_what_it_gets_then_figures(tmp_path):
     assert len(cards) == 3
     for c in cards:
         assert (c.index('class="tsth"') < c.index('<div class="tslbl">Receives</div>')
-                < c.index('class="tsnums"'))
+                < c.index('<div class="tsfill"') < c.index('class="tsnums"'))
     src = TEMPLATE.read_text(encoding="utf-8")
     grid = src[src.index(".tsteams{"):src.index("}", src.index(".tsteams{"))]
     assert "align-items" not in grid, "the cards stretch, so the figures line up"
-    assert ".tstop{flex:1 0 auto" in src
+    # the band between Sends and the figures is the filler's, not .tstop's
+    assert ".tsfill{flex:1 1 auto" in src and ".tstop{min-width:0}" in src
+
+
+def test_the_blank_band_carries_the_team_logo(tmp_path):
+    """Barrett, 2026-12-10, on the band a shorter card has under Sends: "try
+    the faint logo". Each card's filler carries ITS team's logo, faint, and
+    only a plain https address reaches the CSS."""
+    data = _league()
+    data["logos"]["CCC"] = "https://cdn.example/c.svg') ; background:red; x:url('"
+    html = _summary(tmp_path, data, ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
+                    html=True)["html"]
+    fills = re.findall(r'<div class="tsfill"[^>]*></div>', html)
+    assert fills == ['<div class="tsfill" style="--tlogo:url(\'https://cdn.example/a.svg\')"></div>',
+                     '<div class="tsfill" style="--tlogo:url(\'https://cdn.example/b.svg\')"></div>',
+                     '<div class="tsfill"></div>']
+    # the bad address never reaches a style (it is inert text in the header's
+    # <img src>, which takes no CSS)
+    assert not re.search(r'style="[^"]*background:red', html)
+    src = TEMPLATE.read_text(encoding="utf-8")
+    rule = src[src.index(".tsfill::before{"):src.index("}", src.index(".tsfill::before{"))]
+    opacity = float(re.search(r"opacity:([\d.]+)", rule).group(1))
+    assert 0 < opacity <= .15, "faint, never a second header"
+    assert "max-width:150px" in rule and "contain" in rule
+    # hidden in a band too short to show it at a readable size
+    assert re.search(r"@container \(max-height:\d+px\)\{\.tsfill::before\{display:none\}\}", src)
 
 
 def test_each_player_carries_his_barrett_score(tmp_path):
