@@ -300,9 +300,18 @@ def test_a_tap_does_not_raise_the_keyboard_over_a_list():
     assert 'if(nx&&!tapMode()) nx.focus();' in TM
 
 
+def _tm_phone_block():
+    # the 560px block that holds the phone card rules (there is an older 560px
+    # block for the trade bar earlier in the file)
+    i = TM.index("  .card .sub{white-space:normal;overflow:visible;")
+    start = TM.rindex("@media(max-width:560px){", 0, i)
+    return TM[start:TM.index("\n}", i)]
+
+
 def test_stacked_trade_cards_keep_their_whole_stat_line():
-    m = re.search(r"@media\(max-width:560px\)\{\n  \.card \.sub\{white-space:normal;overflow:visible;", TM)
-    assert m
+    block = _tm_phone_block()
+    assert ".card .sub{white-space:normal;overflow:visible;text-overflow:clip" in block
+    assert ".card:not(.pick){flex-wrap:wrap}" in block
 
 
 def test_trade_machine_controls_are_thumb_sized_on_touch():
@@ -345,3 +354,14 @@ def test_redraft_faces_are_the_small_headshot():
 def test_redraft_folds_inactive_teams_and_sizes_its_x_for_touch():
     assert "@media(max-width:700px){.board .tcol:not(.on) .tslots{display:none}}" in RD
     assert ".slot .drop{min-width:40px;min-height:40px;" in RD
+
+
+def test_a_note_that_says_hover_reads_tap_on_a_touch_screen():
+    assert '<span class="hovonly">Hover a surplus for the exact split.</span><span class="tchonly">Open a team for the exact split.</span>' in RO
+    assert "@media (hover:none){.hovonly{display:none}.tchonly{display:inline}}" in RO
+
+
+def test_the_trade_machines_small_print_grows_on_a_phone():
+    block = _tm_phone_block()
+    assert ".zone .zl{font-size:.7rem" in block and ".capticks{font-size:.7rem}" in block
+    assert ".mvsheet .mvt{font-size:.74rem}" in block

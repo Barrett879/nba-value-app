@@ -666,6 +666,14 @@ body{background:transparent;color:var(--fg1);
    losing the per-game line and D-LEBRON; under 560px it wraps, and a received
    card's buttons (return, via TPE) drop to their own row. */
 @media(max-width:560px){
+  /* and the small print a phone has to read: the receive-box instruction
+     (9.9px), the cap bar's end label (9.6px), the apron warning and the
+     "was" line, and the move menu's title */
+  .zone .zl{font-size:.7rem;letter-spacing:.04em}
+  .capticks{font-size:.7rem}
+  .apronwarn{font-size:.76rem}
+  .paywas{font-size:.72rem}
+  .mvsheet .mvt{font-size:.74rem}
   .card .sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
   .card:not(.pick){flex-wrap:wrap}
   .card:not(.pick) .who{flex:1 1 calc(100% - 44px - .6rem)}

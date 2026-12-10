@@ -414,6 +414,16 @@ body:not(.light) .tbtn:not(.on):not(:hover){background:rgba(255,255,255,.05)}
 }
 /* 16px on every touch screen: an iPad is wider than the 760px rule below */
 @media (pointer:coarse){.tools input[type=text]{font-size:16px}}
+/* Touch screens: thumb-sized view and sort buttons and a 20px checkbox (the
+   Contract Opinion box was 14px, the Depth chart / List buttons ~27px). */
+@media (pointer:coarse){
+  .sortbtn,.backbtn{min-height:38px}
+  .vdtog{min-height:40px}
+  .vdtog input{width:20px;height:20px}
+}
+/* A note that says "hover" reads differently where there is no hover. */
+.tchonly{display:none}
+@media (hover:none){.hovonly{display:none}.tchonly{display:inline}}
 .ltable{width:100%;border-collapse:collapse;font-size:.8rem}
 .ltable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:.63rem;
   font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--fg5);
@@ -1236,7 +1246,7 @@ function leagueTable(){
     what it costs, over the part of the payroll the model can price. A rookie who has
     not played, or a veteran who missed all of last season, has no 2026-27 value, so
     his salary sits outside both the model value and the surplus: those two columns
-    can cover less than the full payroll. Hover a surplus for the exact split.
+    can cover less than the full payroll. <span class="hovonly">Hover a surplus for the exact split.</span><span class="tchonly">Open a team for the exact split.</span>
     Two-way deals do not count against the cap.</div></div>`;
 }
 
