@@ -1007,6 +1007,104 @@ def test_the_view_is_not_in_a_share_link():
     assert "tmView" not in ser
 
 
+# ── the details under the boards (2026-12-10) ───────────────────────────────
+# Barrett, on the bar under the boards reading only "Works from Dec 15": "bring
+# the stuff at the bottom back too so i dont have to click make trade every
+# time to see why something doesnt work". The Make trade summary (12-09) had
+# taken the old verdict block off the board; boardDetailsHTML puts it back,
+# drawn by the summary's own functions.
+
+def _board(tmp_path, data, teams, moves, cash=None):
+    body = ("state.teams=" + json.dumps(teams) + ";\n"
+            "state.moves=" + json.dumps(moves) + ";\n"
+            "state.cash=" + json.dumps(cash or {}) + ";\n"
+            "const trade=buildTrade(), res=validateTrade(trade), S=tradeSummary(trade,res);\n"
+            "const url='https://x.test/Trade_Machine?trade=abc';\n"
+            "JSON.stringify({S, res, board:boardDetailsHTML(S,url), "
+            "summary:summaryHTML(S,url,false)});\n")
+    return _run(data, body, tmp_path, "board")
+
+
+def test_the_board_says_why_without_make_trade(tmp_path):
+    out = _board(tmp_path, _league(), ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0})
+    S, res, board, summ = out["S"], out["res"], out["board"], out["summary"]
+    text = _text(board)
+    assert res["violations"] and res["notes"]
+    # every issue and every note, in the summary's own markup: one function
+    # draws both
+    rules = board[board.index('<div class="tsh">'):board.index('<div class="tsteams">')]
+    assert rules and rules in summ
+    for v in S["violations"]:
+        assert " ".join(v["message"].split()) in text
+    for x in res["notes"]:
+        assert " ".join(x["message"].split()) in text
+    # every team's figures, row for row the summary's (CCC's sign-and-trade
+    # row appears on every card in both)
+    nums = re.findall(r'<dl class="tsnums">.*?</dl>', board, re.S)
+    assert len(nums) == 3 and nums == re.findall(r'<dl class="tsnums">.*?</dl>', summ, re.S)
+    assert all("Sign-and-trade out" in x for x in nums)
+    # the link to share it
+    tags = {(t, a.get("id")) for t, a in _parse(board).tags}
+    assert ("button", "sharebtn") in tags and ("input", "shareurl") in tags
+    # why first, right under the status bar; then the figures; the link last
+    order = [board.index(x) for x in ('<div class="tsh">Why it doesn\'t work</div>',
+                                      '<div class="tsh">Good to know</div>',
+                                      'class="tsteams"', 'class="sharerow"')]
+    assert order == sorted(order), order
+    # none of the summary's own parts: the boards above show what each team
+    # gets, the bar above is the verdict, and there is nothing to go back to
+    for part in ("tsback", "tsumttl", "tsverdict", 'class="tslbl"', 'class="tsget"',
+                 "Edit trade", "Receives"):
+        assert part not in board, part
+    assert "<b>Name</b>" not in board
+    assert "\u2014" not in board and "\u2013" not in board
+
+
+def test_the_board_gives_the_closest_fix(tmp_path):
+    # salary matching fails (red, with the amount that clears it) beside a
+    # player who cannot be traded until Dec 15 (amber)
+    mixed = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Twenty Five": {"to": "AAA"}}
+    out = _board(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], mixed)
+    S, board = out["S"], out["board"]
+    fixes = [v["fix"] for v in S["violations"] if v["fix"]]
+    assert len(fixes) == 1 and fixes[0].startswith("To clear this, ")
+    assert " ".join(fixes[0].split()) in _text(board)
+    assert board.count('class="vio soft"') == 1 and board.count('class="vio"') == 1
+    assert "Why it doesn't work" in _text(board)
+
+
+def test_a_legal_trade_on_the_board_names_its_winner(tmp_path):
+    moves = {"P|AAA|Alpha One": {"to": "BBB"}, "P|BBB|Bravo Two": {"to": "AAA"}}
+    board = _board(tmp_path, _league(), ["AAA", "BBB"], moves)["board"]
+    text = _text(board)
+    assert ("By HoopsValue market value, Alpha City Aces win this trade, coming out "
+            "$7.0M ahead.") in text
+    assert 'class="vio' not in board and "Why it doesn't work" not in text
+    assert len(re.findall(r'<dl class="tsnums">', board)) == 2
+
+
+def test_a_trade_that_only_waits_says_so_on_the_board(tmp_path):
+    board = _board(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], ONE_FOR_ONE)["board"]
+    assert "Why it has to wait" in _text(board) and board.count('class="vio soft"') == 1
+    assert 'class="tsbad soft">Not yet<' in board
+    board = _board(tmp_path, _roster_league(), ["AAA", "BBB"], TWO_FOR_ONE)["board"]
+    assert "What it needs first" in _text(board)
+    assert 'class="tsbad soft">Roster move<' in board
+
+
+def test_render_puts_the_details_under_the_bottom_bar():
+    r = _render_src()
+    call = "boardDetailsHTML(tradeSummary(trade,res),shareURL())"
+    assert r.count("boardDetailsHTML(") == 1 and call in r
+    # in the same if(anyMove) as the bar, straight after it: nothing under the
+    # boards until a move is staged
+    assert re.search(r"if\(anyMove\)\s*html\+=`<div class=\"tradebar[^\n]*\n\s*\+"
+                     + re.escape(call), r)
+    # the board only: the summary branch has returned before it
+    i = r.index('if(tmView==="summary"){')
+    assert r.index("return;", i) < r.index(call)
+
+
 # ── colour: every pair the summary adds clears AA ────────────────────────────
 
 def _rgb(h: str) -> list:

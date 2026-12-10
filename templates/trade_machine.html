@@ -549,6 +549,7 @@ body{background:transparent;color:var(--fg1);
 .vio.soft{border-left-color:var(--amberc)}
 .tsbad.soft{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
 .tsvs{font-size:.84rem;color:var(--fg2);margin-top:.15rem}
+.tsboard{margin-top:4px}
 .tsh{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
   color:var(--fg3);margin:1rem 0 .3rem}
 .tsum .vio .cite{color:var(--fg4)}
@@ -1858,22 +1859,36 @@ function summaryHTML(S,url,enter){
   // appears on every card once any card has it.
   const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
   for(const T of S.teams){
-    const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
-    const why=[T.hardCapLabel,T.hardCapNew?"from this trade":""].filter(Boolean).join(", ");
-    const hc=`<dt>Hard cap</dt><dd>`+(T.hardCap==null?"None"
-      :`${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
-        +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`))+`</dd>`;
     h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">`
-      +`<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
-      +`<span class="tsname">${esc(T.name)}</span>`
-      +(T.issues?`<span class="tsbad${T.chip?" soft":""}">`
-        +(T.chip||`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`
+      +teamHeadHTML(T)
       +`<div class="tslbl">Receives</div><div class="tsget">`
       +(T.get.length?T.get.map(it=>summaryItemHTML(it,S.n)).join(""):`<div class="tsnone">Nothing</div>`)
       +`</div>`
       +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
       +`</div>`
-      +`<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
+      +teamNumsHTML(T,anySnt,anyApron)+`</div>`;
+  }
+  h+=`</div>`;
+  h+=winLineHTML(S);
+  // THE RULES COME LAST (Barrett, 2026-12-10: "the restictions should be at
+  // the bottom instead of the top"): the verdict, then what each team gets,
+  // then why (the issues, then the notes), then the link
+  h+=rulesHTML(S);
+  h+=shareRowHTML(url)
+    +`<div class="tsfoot"><button class="tsback">&larr; Edit trade</button></div></div>`;
+  return h;
+}
+// ONE TEAM'S NUMBERS. Shared by the summary's cards and the details under the
+// boards, so the two can never disagree. SYMMETRY (Barrett: "i like
+// symmetry"): every card carries the same rows in the same order; see
+// summaryHTML for which rows appear on every card once any card has them.
+function teamNumsHTML(T,anySnt,anyApron){
+  const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
+  const why=[T.hardCapLabel,T.hardCapNew?"from this trade":""].filter(Boolean).join(", ");
+  const hc=`<dt>Hard cap</dt><dd>`+(T.hardCap==null?"None"
+    :`${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
+      +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`))+`</dd>`;
+  return `<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
       +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
       +(anySnt?`<dt>Sign-and-trade out</dt><dd>`+(T.sntOut>0?fmtM(T.sntOut)
         +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll"):"None")
@@ -1885,16 +1900,26 @@ function summaryHTML(S,url,enter){
       +hc
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
-      +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl></div>`;
-  }
-  h+=`</div>`;
-  if(S.winner)
-    // market value, not "surplus": the card's figure is the players' market
-    // value, with no salary taken off
-    h+=`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, coming out ${fmtM(S.winner.value)} ahead.</div>`;
-  // THE RULES COME LAST (Barrett, 2026-12-10: "the restictions should be at
-  // the bottom instead of the top"): the verdict, then what each team gets,
-  // then why (the issues, then the notes), then the link
+      +`<dt>Market value</dt><dd class="${cls}">${fmtSigned(T.value)}</dd></dl>`;
+}
+// A team card's header: logo, name, and its issues chip.
+function teamHeadHTML(T){
+  return `<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
+    +`<span class="tsname">${esc(T.name)}</span>`
+    +(T.issues?`<span class="tsbad${T.chip?" soft":""}">`
+      +(T.chip||`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`;
+}
+// market value, not "surplus": the card's figure is the players' market value,
+// with no salary taken off
+function winLineHTML(S){
+  return S.winner?`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, coming out ${fmtM(S.winner.value)} ahead.</div>`:"";
+}
+// Why it doesn't work (or what it needs first, or why it has to wait), each
+// issue with its closest fix, then Good to know.
+function rulesHTML(S){
+  const k=S.violations.length, soft=!S.legal&&!!S.plan;
+  const roster=soft&&S.plan.waive.length>0;
+  let h="";
   if(k){
     h+=`<div class="tsh">${roster?"What it needs first":soft?"Why it has to wait":"Why it doesn't work"}</div>`;
     // a soft issue is amber even beside a real problem: it is only time, or a
@@ -1907,10 +1932,28 @@ function summaryHTML(S,url,enter){
     h+=`<div class="tsh">Good to know</div>`;
     for(const x of S.notes) h+=`<div class="note">${esc(x.message)}</div>`;
   }
-  h+=`<div class="sharerow"><button id="sharebtn">Copy trade link</button>`
-    +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div>`
-    +`<div class="tsfoot"><button class="tsback">&larr; Edit trade</button></div></div>`;
   return h;
+}
+function shareRowHTML(url){
+  return `<div class="sharerow"><button id="sharebtn">Copy trade link</button>`
+    +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div>`;
+}
+// UNDER THE BOARDS (Barrett, 2026-12-10: "bring the stuff at the bottom back
+// too so i dont have to click make trade every time to see why something
+// doesnt work"). The Make trade summary had taken this off the board on
+// 12-09. It is back, built by the summary's own functions so the two can never
+// disagree: why it doesn't work with each closest fix, Good to know, every
+// team's numbers, the winner and the link. The status bar right above it is
+// the verdict, and the boards above that already show what each team gets, so
+// neither repeats here. Make trade still opens the full summary.
+function boardDetailsHTML(S,url){
+  const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
+  let h=`<div class="tsum tsboard">`+rulesHTML(S)+`<div class="tsteams">`;
+  for(const T of S.teams)
+    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">${teamHeadHTML(T)}</div>`
+      +teamNumsHTML(T,anySnt,anyApron)+`</div>`;
+  h+=`</div>`+winLineHTML(S)+shareRowHTML(url);
+  return h+`</div>`;
 }
 // ── end of the trade summary ─────────────────────────────────────────────────
 
@@ -2142,11 +2185,12 @@ function render(){
   if(n<2){ root.innerHTML=html; wire(); fitFrame(); syncParentURL(); return; }
 
   // Under the boards: the same status and Make trade again, for whoever is at
-  // the bottom of a long roster. Nothing here until a move is staged (the idle
-  // banner was removed at Barrett's request). The full verdict, the payroll
-  // and value per team, and the share link now live in the summary.
+  // the bottom of a long roster, then the details (boardDetailsHTML): why it
+  // doesn't work, Good to know, each team's numbers, the link. Nothing here
+  // until a move is staged (the idle banner was removed at Barrett's request).
   if(anyMove)
-    html+=`<div class="tradebar ${res.legal?"ok":plan?"soft":"no"}">${tradeStatus(res,true,plan)}${makeBtn(true,"bottom")}</div>`;
+    html+=`<div class="tradebar ${res.legal?"ok":plan?"soft":"no"}">${tradeStatus(res,true,plan)}${makeBtn(true,"bottom")}</div>`
+      +boardDetailsHTML(tradeSummary(trade,res),shareURL());
   root.innerHTML=html;
   wire();
   syncParentURL();
