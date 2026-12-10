@@ -4295,6 +4295,36 @@ class FaMarket:
                 & ~norms.isin(self.unavail))
 
 
+def season_line(prior: dict | None, cur: dict | None, bs_yr, prior_tag: str) -> dict:
+    """The per-game line a player card prints beside its Barrett Score.
+
+    ONE rule for every page that prints one (Trade Machine, Rosters): the line
+    is the season the SCORE is on. `cur` is the player's current-season line
+    and is used only when the score is the current season (bs_yr falsy);
+    otherwise, or when there is no current line, the card shows the prior
+    season's line and `box_yr` carries `prior_tag` (in the page's own tag
+    format) so the line says which season it is. D-LEBRON is a full-season
+    third-party metric with no current-season values, so `dl` always comes
+    from the prior line.
+
+    Rosters printed the PRIOR season's line for everybody until 2026-12-10,
+    next to current-season scores and with no tag: 414 players showed last
+    season's points beside this season's score, and 72 who had played (mostly
+    rookies) showed no line at all. The Trade Machine had this rule in its
+    own copy; both now call this one.
+    """
+    prior = prior or {}
+    cur = None if bs_yr else cur
+    line = cur or prior
+    if not line:
+        return {}
+    out = {"ppg": line["ppg"], "apg": line["apg"], "rpg": line["rpg"],
+           "dl": prior.get("dl")}
+    if cur is None:
+        out["box_yr"] = prior_tag
+    return out
+
+
 def roster_status(players, today: str | None = None) -> dict:
     """{norm: "free agent" / "on waivers" / "retired"} for the board players
     (spellings as the board writes them) who hold no NBA roster spot today.

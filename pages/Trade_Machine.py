@@ -21,7 +21,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
-                   NBA_DIVISIONS, JAN15_RULE_CSV,
+                   NBA_DIVISIONS, JAN15_RULE_CSV, season_line,
                    _headshot_id_map, fetch_dlebron,
                    display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
@@ -136,20 +136,11 @@ def _payload(today: str) -> str:
         values at all (fetch_dlebron returns 0 entries for a live season), so
         it is always the prior season for everybody. A constant true of all
         400 cards is said once in the page caption instead of tagged on each.
+
+        The rule itself is utils.season_line, shared with Rosters since
+        2026-12-10 (Rosters had printed last season's line for everybody).
         """
-        prior = _box_prior.get(name) or {}
-        cur = None if bs_yr else _box_cur.get(name)
-        line = cur or prior
-        if not line:
-            return {}
-        out = {"ppg": line["ppg"], "apg": line["apg"], "rpg": line["rpg"],
-               "dl": prior.get("dl")}
-        if cur is None:
-            # Tag exactly what bs_yr tags, and for the same reason. A player
-            # the blend put on the current season but the artifact has no row
-            # for still lands here, and the tag is still the honest one.
-            out["box_yr"] = bs_yr or _PRIOR
-        return out
+        return season_line(_box_prior.get(name), _box_cur.get(name), bs_yr, _PRIOR)
     # verified master list of 2026-27 hard caps (apron caps triggered by
     # offseason mechanics); missing file or team = not hard-capped
     hard_caps = {}

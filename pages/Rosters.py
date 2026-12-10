@@ -30,7 +30,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    render_footer, render_nav,
                    display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
-                   unavailable_players, today_et, trade_exception_live)
+                   unavailable_players, today_et, trade_exception_live, season_line)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -369,6 +369,7 @@ def _payload(today: str) -> str:
     # old behaviour, not reorder all thirty depth charts at once, so the key is
     # absent rather than null and the template reads absent as "played".
     gp_cur = {}
+    box_cur = NameIndex()
     try:
         import json as _j
         _pg = _ROOT / "cache" / f"per_game_{_CUR.replace('-', '_')}_v54.json"
@@ -382,8 +383,15 @@ def _payload(today: str) -> str:
             # the loader; tests/test_depth_chart_order.py now runs pyflakes over
             # this file, which names an undefined local instantly.
             gp_cur[_nm] = int(_d.get("GP") or 0)
+            # and this season's per-game line from the SAME committed artifact,
+            # for a card whose score is this season (utils.season_line)
+            if _d.get("PTS") is not None:
+                box_cur.add(_nm, {"ppg": round(float(_d["PTS"]), 1),
+                                  "apg": round(float(_d["AST"]), 1),
+                                  "rpg": round(float(_d["REB"]), 1)})
     except Exception:
         gp_cur = {}
+        box_cur = NameIndex()          # all or nothing: every card falls back, tagged
     gp_idx = NameIndex(gp_cur) if gp_cur else None
 
     # last season's per-game line + D-LEBRON
@@ -404,6 +412,18 @@ def _payload(today: str) -> str:
                        if _dl.get(_r.PLAYER_ID) else None)})
     except Exception:
         pass
+
+    def line_of(name, bs_yr) -> dict:
+        """What a card prints after the score: the age (last season's, and the
+        template says so) and the per-game line for the season its SCORE is on,
+        by utils.season_line, the rule the Trade Machine uses too. This spread
+        `box` (last season) into every card until 2026-12-10, so a current
+        score sat beside last season's points with nothing saying so, and a
+        rookie who had played all season showed no line at all."""
+        prior = box.get(name) or {}
+        out = {"age": prior["age"]} if prior.get("age") is not None else {}
+        out.update(season_line(prior, box_cur.get(name), bs_yr, _tag(_PRIOR)))
+        return out
 
     # free-agent market values (the master notes carry an est value too, but
     # the pool is the same number the rest of the site quotes)
@@ -600,7 +620,7 @@ def _payload(today: str) -> str:
                 # 2026-27 games. Absent when the artifact did not load, which
                 # the template reads as "played" so a bad load changes nothing.
                 **({"gp_cur": (gp_idx.get(name) or 0)} if gp_idx else {}),
-                **(box.get(name) or {}),
+                **line_of(name, bar_yr),
                 "opt": o.get("d") or None,
                 "opt_note": o.get("note") or None,
                 # A free agent has no contract with this team, so no contract
@@ -632,7 +652,7 @@ def _payload(today: str) -> str:
                 "value": round(fv["value"], 1) if fv.get("value") is not None else None,
                 "vd": None, "barrett": fv.get("barrett"), "bs_yr": fv.get("bs_yr"),
                 "ord": None,   # free agents sort by model value, not by column
-                **(box.get(nm) or {}),
+                **line_of(nm, fv.get("bs_yr")),
                 "opt": None, "opt_note": None,
                 "headshot": (f"https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png"
                              if pid else None)})

@@ -722,8 +722,13 @@ function statLine(p){
   if (p.age != null)
     bits.push(`<span title="Age during the 2025-26 season">${p.age} yo</span>`);
   if (p.barrett != null) bits.push(p.barrett.toFixed(1) + " BS" + (p.bs_yr ? ` (${p.bs_yr})` : ""));
-  if (p.ppg != null) bits.push(`${p.ppg.toFixed(1)}p ${p.apg.toFixed(1)}a ${p.rpg.toFixed(1)}r`);
-  if (p.dl != null) bits.push("DLEB " + (p.dl > 0 ? "+" : "") + p.dl.toFixed(1));
+  // The line is the season the score is on (utils.season_line); box_yr is set
+  // only when it is NOT the current season, the same shape as bs_yr above.
+  if (p.ppg != null) bits.push(`${p.ppg.toFixed(1)}p ${p.apg.toFixed(1)}a ${p.rpg.toFixed(1)}r`
+    + (p.box_yr ? ` (${esc(p.box_yr)})` : ""));
+  if (p.dl != null)
+    bits.push(`<span title="Defensive LEBRON from last season; it has no values for this season yet">DLEB `
+      + (p.dl > 0 ? "+" : "") + p.dl.toFixed(1) + "</span>");
   if (!bits.length) bits.push("no NBA minutes on record");
   return bits.join(" &middot; ");
 }
