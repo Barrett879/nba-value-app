@@ -31,8 +31,9 @@ precisely because the fix treats them differently:
   Lawson Lovering (MEM, 3 GP, and 20 minutes on 2026-11-27) is STILL dropped
   after this change, on purpose. master_roster calls him an unsigned free agent
   at 0, so there is no figure to fill with, and filling 0 would publish a man
-  on a $0 contract. His roster row is what is wrong, and that is a separate
-  verification, not something this source should paper over.
+  on a $0 contract. (Settled 2026-12-10: his MEM deal was a 10-day hardship
+  contract that ended 2026-12-07, so that row is right again and dropping him
+  is the intended outcome for an ended contract.)
 
 So the rule these tests pin: master_roster fills a BLANK salary and never
 overwrites one, for the current season only, from standard and two_way rows
@@ -238,9 +239,11 @@ def test_the_fill_is_gated_to_the_season_master_roster_describes():
 
 
 def test_dropna_still_deletes_a_player_nothing_can_price():
-    """Absence must stay visible. Lawson Lovering has 3 GP in the feed and no
+    """Absence must stay visible. Lawson Lovering has games in the feed and no
     figure anywhere, and must come out the far side still missing rather than
-    quietly priced at 0 -- his master_roster row is the thing to fix."""
+    quietly priced at 0. His only deal this season, a 10-day hardship contract
+    with MEM, ended 2026-12-07 (settled 2026-12-10), so an unsigned free agent
+    at 0 is what he is."""
     feed = pd.read_parquet(FEED)
     assert (feed["PLAYER_NAME"].astype(str) == "Lawson Lovering").any(), (
         "control failed: he is not in the feed, so this proves nothing")

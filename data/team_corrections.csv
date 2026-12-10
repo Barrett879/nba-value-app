@@ -45,12 +45,15 @@
 # master_roster as of 2026-11-28, and tests/test_roster_salaries.py pins it.
 # He needs no row here and never did.
 #
-# STILL OPEN, the same shape: Lawson Lovering reads MEM with 3 GP in the feed
-# and is dropped for want of a salary, because master_roster calls him an
-# unsigned free agent at 0 after he played 20 minutes for MEM on 2026-11-27.
-# What is wrong is that roster row, not anything on this list. Resolves when
-# master_roster carries his real deal; scripts/check_board_teams.py no longer
-# flags him, because he is no longer on a stale team, he is absent.
+# CLOSED 2026-12-10, and never a row here: Lawson Lovering. This paragraph had
+# him STILL OPEN, dropped for want of a salary while master_roster called him an
+# unsigned free agent, until master_roster carried his real deal. That deal was
+# a 10-day HARDSHIP contract with MEM, signed 2026-11-27, and it ENDED 2026-12-07
+# (Hoops Rumors 2026-11-27; BBRef /contracts/MEM.html), so the free_agent row is
+# right again, and the board dropping him is the intended outcome for an ended
+# contract, as for Tristan Enaruna and Orlando Robinson. The feed reads MEM with
+# 7 GP (2 LAL, 5 MEM). If MEM signs him again, the fix is his master_roster row,
+# not a row in this file.
 #
 # NOT LISTED either: the 28 master_roster free_agent rows whose team disagrees
 # with the board. A free_agent row's team is the RIGHTS HOLDER, not where he

@@ -1,4 +1,13 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Corrected 2026-12-10: Lawson Lovering's MEM row stays free_agent, which is right
+# again from 2026-12-07, and its note now records the deal this file missed: a
+# 10-day hardship contract with MEM, signed 2026-11-27, that ended 2026-12-07
+# (Hoops Rumors 2026-11-27; BBRef /contracts/MEM.html). For those ten days the
+# board dropped a player who was under contract. MEM stays at 15 standard and 3
+# two-way: the hardship exception allowed a temporary 16th, so nobody was waived.
+# Richie Saunders' note also still called him unsigned; he signed his MEM two-way
+# on 2026-11-07 (BBRef). WHAT THIS LINE DOES NOT CLAIM: no other row was
+# re-checked today.
 # Corrected 2026-12-07: Cam Thomas SIGNED with UTA on 2026-11-30 and UTA waived Tony
 # Bradley the same day to open the roster spot (the Jazz press releases, per Hoops Rumors;
 # BBRef /contracts/UTA.html agrees on both). Thomas had been carried here as an unsigned
@@ -339,7 +348,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MEM,Javon Small,0.68,two_way,PG,2025 No. 48 pick; re-signed two-way 7/10/26
 ,MEM,Jahmai Mashack,0.68,two_way,SG,On two-way since Nov 2025
 ,MEM,Karim Lopez,3.75,standard,PF,"2026 No. 21 pick (rights from DET draft night); rookie scale officially signed 7/29/26: 4yr $18.37M, $3,746,760 in 2026-27, first two years gtd"
-,MEM,Richie Saunders,0,two_way,SG,"2026 No. 32 pick, unsigned (Feb 2026 ACL rehab); reported likely two-way when cleared; PROMOTED to official per Barrett 2026-07-27"
+,MEM,Richie Saunders,0,two_way,SG,"MEM TWO-WAY signed 2026-11-07, the same day MEM waived Carson Cooper (BBRef transactions; /contracts/MEM.html, 'Signed two-way contract November 7, 2026.'). 2026 No. 32 pick, unsigned until then (Feb 2026 ACL rehab). Corrected 2026-12-10: this note still called him unsigned, carried from the 2026-07-27 promotion, while MEM's third two-way from 2026-09-28 to 2026-11-07 was Carson Cooper."
 ,MIA,Giannis Antetokounmpo,58.46,standard,PF/C,traded from MIL 7/6/26; 2027-28 player option $62.8M
 ,MIA,Keshad Johnson,0.679,two_way,SF/PF,"two-way re-signed 8/27/26 after 48 games with the Heat last season"
 ,MIA,Nick Richards,3.1,standard,C,"signed 8/27/26: 1yr vet min for frontcourt depth; non-guaranteed until the regular season"
@@ -651,7 +660,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHX,Drew Timme,0,two_way,PF/C,"CLAIMED off waivers by PHX 10/19/26 after MIN released him, and his Exhibit 10 was converted to a TWO-WAY on the last day that was allowed, so $0 against the cap. With Reath and Pat Spencer he is one of PHX's three two-ways. An earlier version of this row had him as a standard contract at an inferred minimum cap hit, which was wrong"
 ,MEM,Eric Gordon,0,free_agent,SF/SG,unsigned free agent; est value $3.9M
 ,MEM,Adama-Alpha Bal,0,free_agent,SF/PF,unsigned free agent
-,MEM,Lawson Lovering,0,free_agent,C,unsigned free agent
+,MEM,Lawson Lovering,0,free_agent,C,"10-DAY HARDSHIP CONTRACT with MEM, signed 2026-11-27, ENDED 2026-12-07 (Hoops Rumors 2026-11-27, 'Grizzlies Sign Lawson Lovering To 10-Day Hardship Deal': through 12-06, $125,581; BBRef /contracts/MEM.html, 'Ended December 7, 2026.', which still counts the $125,581 in MEM's 2026-27 total). MEM was at 15 standard contracts, so the hardship exception gave it a temporary 16th spot and nobody was waived or traded. 5 games for MEM. Unsigned from 2026-12-07: a second 10-day or a rest-of-season deal would make this row wrong, and BBRef /contracts/MEM.html payroll notes would show either. PRIOR: LAL two-way 2026-10-28, waived 2026-11-10 for Carson Cooper (2 games); MEM Exhibit 10 2026-09-26, waived 2026-09-28. Corrected 2026-12-10: this note read only 'unsigned free agent', so the board dropped him while he was under contract."
 ,MEM,Lucas Williamson,0,free_agent,SF/PF,unsigned free agent
 ,MIA,Jahmir Young,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,MIA,Terry Rozier,0,free_agent,PG/SG,unsigned free agent
