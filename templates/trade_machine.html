@@ -535,6 +535,16 @@ body{background:transparent;color:var(--fg1);
 .tsverdict.ok .tsvt{color:color-mix(in srgb,var(--teal) 55%,var(--fg1))}
 .tsverdict.no .tsvt{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsvt:focus{outline:none}
+/* Only waiting periods stand in the way (Barrett, 2026-12-10: "it's not that it
+   doesnt work, it just doesnt work at the moment"): amber, its text mixed 70%
+   into --fg1 like the red (AA in both themes, recomputed by the test). */
+.tstat.wait{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
+.tradebar.wait,.tsverdict.wait{background:linear-gradient(var(--tinta),var(--tinta)),var(--panel);
+  border-color:color-mix(in srgb,var(--amberc) 45%,var(--line))}
+.tsverdict.wait .tsicon{background:var(--amberc);color:#2b1d05}
+.tsverdict.wait .tsvt{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
+.vio.wait{border-left-color:var(--amberc)}
+.tsbad.wait{color:color-mix(in srgb,var(--amberc) 70%,var(--fg1))}
 .tsvs{font-size:.84rem;color:var(--fg2);margin-top:.15rem}
 .tsh{font-size:.66rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
   color:var(--fg3);margin:1rem 0 .3rem}
@@ -542,10 +552,13 @@ body{background:transparent;color:var(--fg1);
 .vio .fix{margin-top:.25rem;font-weight:700;color:var(--fg1)}
 .tsteams{display:grid;gap:12px;margin-top:14px;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+/* Cards in a row are equal height; the figures sit at the foot of each, so
+   their rows line up whatever each team receives (Barrett: "i like symmetry"). */
 .tsteam{min-width:0;border:1px solid var(--line);border-top:3px solid var(--tc,var(--teal));
-  border-radius:14px;padding:.8rem .85rem .85rem;
+  border-radius:14px;padding:.8rem .85rem .85rem;display:flex;flex-direction:column;
   background:linear-gradient(180deg,color-mix(in srgb,var(--tc,var(--teal)) 7%,var(--panel)) 0,
     var(--panel) 120px)}
+.tstop{flex:1 0 auto;min-width:0}
 .tsth{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1rem;min-width:0}
 .tslogo{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
 .tsname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1388,6 +1401,36 @@ function longDate(iso){
   const [y,m,d]=String(iso).split("-").map(Number);
   return m>=1&&m<=12&&d?`${MONTHS[m-1]} ${d}, ${y}`:String(iso);
 }
+// "December 15" / "Dec 15", with the year only when it is not the reference's
+function dayLabel(iso,ref,long){
+  const [y,m,d]=String(iso).split("-").map(Number);
+  if(!(m>=1&&m<=12&&d)) return String(iso);
+  return `${long?MONTHS[m-1]:MONTHS[m-1].slice(0,3)} ${d}`
+    +(String(ref).slice(0,4)===String(y)?"":`, ${y}`);
+}
+const ICON_WAIT=`<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 6.3V10l2.7 1.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Rules a trade can simply WAIT out: each clears on a date with nothing in the
+// trade changed (Barrett, 2026-12-10: "it's not that it doesnt work, it just
+// doesnt work at the moment"). They show amber, not red.
+const WAIT_CODES=["RECENTLY_SIGNED","AGGREGATION_WAIT"];
+const isWait=v=>WAIT_CODES.includes(v.code);
+// The day a trade whose every issue is a wait first passes every rule, asked
+// of the engine itself, never read out of a message: the first day the waits
+// are all over, and only if the whole trade passes THAT day. A later date can
+// also close a window (sign-and-trades end when the season starts, the
+// roster limit drops to 15), and then waiting does not fix it: null, red.
+function worksFrom(trade,res){
+  if(!res||res.legal||!res.violations.length||!res.violations.every(isWait)) return null;
+  const d=new Date(String(trade.trade_date)+"T00:00:00Z");
+  if(isNaN(d.getTime())) return null;
+  for(let i=0;i<400;i++){
+    d.setUTCDate(d.getUTCDate()+1);
+    const iso=d.toISOString().slice(0,10);
+    const r=validateTrade({trade_date:iso,teams:trade.teams});
+    if(!r.violations.some(isWait)) return r.legal?iso:null;
+  }
+  return null;
+}
 // "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
 function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
 // Where a payroll lands against the CBA lines, on the engine's comparisons:
@@ -1596,7 +1639,10 @@ function tradeSummary(trade,res){
       apronBasis:pubOver?`${fmtM(pub)} published, over the ${pubOver} apron`:"",
       rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
       value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
-      issues:res.violations.filter(v=>v.team===t.abbr).length};
+      issues:res.violations.filter(v=>v.team===t.abbr).length,
+      // this team's issues are all waiting periods (its chip turns amber)
+      waitOnly:res.violations.some(v=>v.team===t.abbr)
+        &&res.violations.filter(v=>v.team===t.abbr).every(isWait)};
   });
   const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
   // the engine's own test for its "prohibited outright" note text (validateTrade's
@@ -1605,16 +1651,19 @@ function tradeSummary(trade,res){
     .map(x=>x.team))].filter(a=>{const t=trade.teams.find(y=>y.abbr===a);
       return t&&t.apron_salary!=null&&t.apron_salary>CFG.apron2;});
   return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,apronBlocked,
+    worksFrom:worksFrom(trade,res),
     violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade,res)})),
     winner:res.legal&&best&&best.value>1?{name:best.name,value:best.value}:null};
 }
 // The live status beside each Make trade button. Nothing at all until a move
 // is staged: the page intro already says what to do, and Barrett had the idle
 // banner removed.
-function tradeStatus(res,anyMove){
+// `from` is worksFrom(): a trade that only has to wait reads amber, with its day.
+function tradeStatus(res,anyMove,from){
   if(!anyMove||!res) return "";
   const k=res.violations.length;
   return res.legal?`<span class="tstat ok">${ICON_OK}Trade works</span>`
+    :from?`<span class="tstat wait">${ICON_WAIT}Works from ${esc(dayLabel(from,DATA.today,false))}</span>`
     :`<span class="tstat no">${ICON_NO}Doesn't work: ${k} issue${k>1?"s":""}</span>`;
 }
 function makeBtn(anyMove,where){
@@ -1651,23 +1700,28 @@ function summaryItemHTML(it,n){
     +`<div class="tsis">${esc(bits.filter(Boolean).join(" · "))}</div></div></div>`;
 }
 function summaryHTML(S,url,enter){
-  const k=S.violations.length;
+  const k=S.violations.length, wait=!S.legal&&!!S.worksFrom;
+  const tone=S.legal?"ok":wait?"wait":"no";
   let h=`<div class="tsum${enter?" enter":""}" role="region" aria-labelledby="tsumttl">`
     +`<div class="tsumtop"><button class="tsback" id="tsback">&larr; Edit trade</button>`
     +`<span class="tsdate">Rules checked as of ${esc(longDate(S.date))}</span></div>`
-    +`<div class="tsverdict ${S.legal?"ok":"no"}"><span class="tsicon">${S.legal?ICON_OK:ICON_NO}</span>`
-    +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works":"This trade doesn't work"}</h2>`
+    +`<div class="tsverdict ${tone}"><span class="tsicon">${S.legal?ICON_OK:wait?ICON_WAIT:ICON_NO}</span>`
+    +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works"
+      :wait?`Works from ${esc(dayLabel(S.worksFrom,S.date,true))}`:"This trade doesn't work"}</h2>`
     // "issues", like the status beside the button: the count is of violations
     // (two players signed in July are two), and some rules are the By-Laws'
-    +`<div class="tsvs">${!S.legal?`It has ${k} issue${k>1?"s":""}, listed below.`
+    +`<div class="tsvs">${wait
+      ?`Nothing else stands in the way; it just can't be made yet, for the reason${k>1?"s":""} below.`
+      :!S.legal?`It has ${k} issue${k>1?"s":""}, listed below.`
       :(S.apronBlocked||[]).length
       ?`It works on the tax-basis salary HoopsValue uses. On ${esc(S.apronBlocked.map(a=>a+"'s").join(" and "))} `
         +"published apron-basis salary it would be prohibited outright; see Good to know."
       :"It passes every rule HoopsValue checks: salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates."}</div></div></div>`;
   if(k){
-    h+=`<div class="tsh">Why it doesn't work</div>`;
+    h+=`<div class="tsh">${wait?"Why it has to wait":"Why it doesn't work"}</div>`;
+    // a waiting period is amber even beside a real problem: it is only time
     for(const v of S.violations)
-      h+=`<div class="vio">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
+      h+=`<div class="vio${isWait(v)?" wait":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
         +`<div class="cite">${esc(v.cite)}</div></div>`;
   }
   if(S.notes.length){
@@ -1675,29 +1729,36 @@ function summaryHTML(S,url,enter){
     for(const x of S.notes) h+=`<div class="note">${esc(x.message)}</div>`;
   }
   h+=`<div class="tsteams">`;
+  // SYMMETRY (Barrett: "i like symmetry"): every card carries the same rows in
+  // the same order. Hard cap always ("None" without one); a row only some
+  // teams have (a sign-and-trade going out, a published apron-basis flag)
+  // appears on every card once any card has it.
+  const anySnt=S.teams.some(T=>T.sntOut>0), anyApron=S.teams.some(T=>T.apronBasis);
   for(const T of S.teams){
     const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
     const why=[T.hardCapLabel,T.hardCapNew?"from this trade":""].filter(Boolean).join(", ");
-    const hc=T.hardCap!=null
-      ?`<dt>Hard cap</dt><dd>${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
-        +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`)+`</dd>`
-      :"";
-    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}">`
+    const hc=`<dt>Hard cap</dt><dd>`+(T.hardCap==null?"None"
+      :`${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
+        +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`))+`</dd>`;
+    h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}"><div class="tstop">`
       +`<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
       +`<span class="tsname">${esc(T.name)}</span>`
-      +(T.issues?`<span class="tsbad">${T.issues} issue${T.issues>1?"s":""}</span>`:"")+`</div>`
+      +(T.issues?`<span class="tsbad${T.waitOnly?" wait":""}">`
+        +(T.waitOnly?"Not yet":`${T.issues} issue${T.issues>1?"s":""}`)+`</span>`:"")+`</div>`
       +`<div class="tslbl">Receives</div><div class="tsget">`
       +(T.get.length?T.get.map(it=>summaryItemHTML(it,S.n)).join(""):`<div class="tsnone">Nothing</div>`)
       +`</div>`
       +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
+      +`</div>`
       +`<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
       +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
-      +(T.sntOut>0?`<dt>Sign-and-trade</dt><dd>${fmtM(T.sntOut)} out`
-        +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll")+`</dd>`:"")
+      +(anySnt?`<dt>Sign-and-trade out</dt><dd>`+(T.sntOut>0?fmtM(T.sntOut)
+        +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll"):"None")
+        +`</dd>`:"")
       +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}</dd>`
       +`<dt title="${esc(BASIS_NOTE)}">After the trade<sup class="bq">?</sup></dt><dd>${esc(T.status)}</dd>`
-      +(T.apronBasis?`<dt title="${esc(BASIS_NOTE)}">Apron basis<sup class="bq">?</sup></dt>`
-        +`<dd>${esc(T.apronBasis)} before the trade</dd>`:"")
+      +(anyApron?`<dt title="${esc(BASIS_NOTE)}">Apron basis<sup class="bq">?</sup></dt>`
+        +`<dd>${T.apronBasis?esc(T.apronBasis)+" before the trade":"—"}</dd>`:"")
       +hc
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
@@ -1720,6 +1781,9 @@ function render(){
   const trade=buildTrade();
   const anyMove=Object.keys(state.moves).length>0||teams.some(a=>Number(state.cash[a]||0)>0);
   const res=anyMove?validateTrade(trade):null;
+  // the day a trade that only has to wait starts to work (null otherwise),
+  // found once here for both status lines and the bar's colour
+  const from=res?worksFrom(trade,res):null;
 
   let html="";
   if(window.__parity.fails.length)
@@ -1779,7 +1843,7 @@ function render(){
       ?`<button class="reset" id="resetbtn" title="Clear every move, cash amount, and arranged order; keeps the selected teams">Reset trade</button>`:"");
   // With two teams picked the bar carries the live status and Make trade,
   // which waits (disabled) until something moves.
-  const stat=n>=2?tradeStatus(res,anyMove):"";
+  const stat=n>=2?tradeStatus(res,anyMove,from):"";
   const make=n>=2?makeBtn(anyMove,"top"):"";
   if(tools||make)
     html+=`<div class="boardtools">${stat?`<span class="tbstat">${stat}</span>`:""}${tools}${make}</div>`;
@@ -1941,7 +2005,7 @@ function render(){
   // banner was removed at Barrett's request). The full verdict, the payroll
   // and value per team, and the share link now live in the summary.
   if(anyMove)
-    html+=`<div class="tradebar ${res.legal?"ok":"no"}">${tradeStatus(res,true)}${makeBtn(true,"bottom")}</div>`;
+    html+=`<div class="tradebar ${res.legal?"ok":from?"wait":"no"}">${tradeStatus(res,true,from)}${makeBtn(true,"bottom")}</div>`;
   root.innerHTML=html;
   wire();
   syncParentURL();

@@ -406,6 +406,44 @@ def _parse(html: str) -> _Text:
     return p
 
 
+class _Cards(HTMLParser):
+    """Each team card's figures as {label: value}, in order (the "?" a label
+    carries for its tooltip dropped)."""
+    def __init__(self):
+        super().__init__()
+        self.cards, self._in, self._key, self._buf = [], None, None, []
+
+    def handle_starttag(self, tag, attrs):
+        cls = dict(attrs).get("class") or ""
+        if tag == "dl" and "tsnums" in cls.split():
+            self.cards.append({})
+        elif tag in ("dt", "dd") and self.cards:
+            self._in, self._buf = tag, []
+        elif tag == "sup" and self._in == "dt":
+            self._in = "sup"
+
+    def handle_endtag(self, tag):
+        if tag == "sup" and self._in == "sup":
+            self._in = "dt"
+        elif tag in ("dt", "dd") and self._in == tag:
+            txt = " ".join("".join(self._buf).split())
+            if tag == "dt":
+                self._key = txt
+            else:
+                self.cards[-1][self._key] = txt
+            self._in = None
+
+    def handle_data(self, data):
+        if self._in in ("dt", "dd"):
+            self._buf.append(data)
+
+
+def _card_rows(html: str) -> list:
+    p = _Cards()
+    p.feed(html)
+    return p.cards
+
+
 def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     out = _summary(tmp_path, _league(), ["AAA", "BBB", "CCC"], ALL_MOVES, {"AAA": 2.0},
                    html=True)
@@ -418,7 +456,19 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     assert k >= 1 and f"It has {k} issue{'s' if k > 1 else ''}, listed below." in text
     assert "rules of the 2023 CBA" not in text
     # the sign-and-trade's salary is shown going out, with why payroll ignores it
-    assert "Sign-and-trade $12.5M out, not on the payroll" in text
+    assert "Sign-and-trade out $12.5M, not on the payroll" in text
+    # SYMMETRY: every card carries the same rows in the same order; the row
+    # only CCC has a value for reads "None" on the others, and so does a
+    # missing hard cap
+    cards = _card_rows(html)
+    assert len(cards) == 3 and all(list(c) == list(cards[0]) for c in cards), cards
+    assert list(cards[0]) == ["Salary in", "Salary out", "Sign-and-trade out", "Payroll",
+                              "After the trade", "Hard cap", "Roster", "Market value"]
+    assert [c["Sign-and-trade out"] for c in cards] == [
+        "None", "None", "$12.5M, not on the payroll"]
+    # AAA takes the sign-and-trade, which hard-caps it at the first apron
+    assert cards[0]["Hard cap"].startswith("$209.0M (1st apron, from this trade), ")
+    assert [c["Hard cap"] for c in cards[1:]] == ["None", "None"]
     assert "Rules checked as of December 9, 2026" in text
     for v in res["violations"]:
         assert " ".join(v["message"].split()) in text
@@ -466,6 +516,7 @@ const ok={legal:true,violations:[]}, one={legal:false,violations:[{}]},
       two={legal:false,violations:[{},{}]};
 JSON.stringify({idle:tradeStatus(null,false), ok:tradeStatus(ok,true),
   one:tradeStatus(one,true), two:tradeStatus(two,true),
+  wait:tradeStatus(one,true,"2026-12-15"), wait2:tradeStatus(one,true,"2027-01-15"),
   off:makeBtn(false,"top"), on:makeBtn(true,"bottom")});
 """
     got = _run(_league(), body, tmp_path, "status_btn")
@@ -473,6 +524,10 @@ JSON.stringify({idle:tradeStatus(null,false), ok:tradeStatus(ok,true),
     assert "Trade works" in got["ok"] and 'class="tstat ok"' in got["ok"]
     assert "Doesn't work: 1 issue<" in got["one"] + "<"
     assert "Doesn't work: 2 issues" in got["two"]
+    # a trade that only has to wait is amber and says when (the year only when
+    # it is not this year's; the league's "today" is 2026-12-09)
+    assert 'class="tstat wait"' in got["wait"] and got["wait"].endswith("Works from Dec 15</span>")
+    assert got["wait2"].endswith("Works from Jan 15, 2027</span>")
     assert "disabled" in got["off"] and 'data-make="top"' in got["off"]
     assert "disabled" not in got["on"] and 'data-make="bottom"' in got["on"]
 
@@ -508,6 +563,10 @@ def test_a_hard_cap_the_trade_creates_is_the_one_on_the_card(tmp_path):
         pytest.approx(c["apron1"]), "1st apron", True)
     assert (f"Hard cap $209.0M (1st apron, from this trade), "
             f"${c['apron1'] - aaa['after']:.1f}M under") in text
+    # Barrett: "i like symmetry so do Hard Cap N/A or something like that":
+    # the uncapped partner's card has the row too
+    cards = _card_rows(out["html"])
+    assert list(cards[0]) == list(cards[1]) and cards[1]["Hard cap"] == "None"
     # uncapped, combines two salaries under the second apron: capped there now
     out, aaa, text = _hc_case(tmp_path, 218.137, None, "", [5.0, 5.0], [10.0])
     assert out["S"]["legal"] and any(x["code"] == "HARDCAP_APRON2_AGG" for x in out["res"]["notes"])
@@ -553,6 +612,11 @@ def test_a_team_published_above_the_second_apron_is_told_so(tmp_path):
             "apron-basis salary it would be prohibited outright; see Good to know.") in text
     assert "It passes every rule" not in text
     assert "$224.8M published, over the second apron before the trade" in text
+    # symmetry: the partner's card carries the row too, with nothing to flag
+    cards = _card_rows(out["html"])
+    assert list(cards[0]) == list(cards[1]) and "Apron basis" in cards[1]
+    assert [c["Apron basis"] for c in cards] == [
+        "$224.8M published, over the second apron before the trade", "—"]
     aaa = next(t for t in out["S"]["teams"] if t["abbr"] == "AAA")
     assert aaa["status"].startswith("Over the first apron")   # tax basis, untouched
     # a one-for-one has no apron-2 note: the plain verdict, the row stays
@@ -714,6 +778,103 @@ def test_an_open_summary_survives_a_remount_of_the_frame():
     assert i < tail.index("render();"), "the summary must be taken back BEFORE the first render"
 
 
+def _wait_league(today, signed="2026-07-10", via="standard", raise_pct=None):
+    data = _league()
+    data["today"] = today
+    fresh = _player("Fresh Signing", 10.0, 3.0)
+    fresh.update({"signed_date": signed, "signed_via": via})
+    if raise_pct is not None:
+        fresh["raise_pct"] = raise_pct
+    data["teams"]["AAA"] = _team("Alpha City Aces", [fresh, _player("Big Salary", 30.0)],
+                                 committed=200.0)
+    data["teams"]["BBB"]["players"] = [_player("Ten Back", 10.0, 2.0),
+                                       _player("Twenty Five", 25.0)]
+    return data
+
+
+ONE_FOR_ONE = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Ten Back": {"to": "AAA"}}
+
+
+def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
+    """Barrett, 2026-12-10, on a Lakers/Nets trade held up by the Dec 15 rule:
+    "if theres a concern that revolves around time you can make it yellow
+    instead of red. cause it's not that it doesnt work, it just doesnt work at
+    the moment." The day is asked of the engine, never read out of a message."""
+    out = _summary(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    text = _text(html)
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["worksFrom"] == "2026-12-15"
+    assert 'class="tsverdict wait"' in html and "Works from December 15" in text
+    assert "This trade doesn't work" not in text and "Why it doesn't work" not in text
+    assert "Why it has to wait" in text
+    assert ("Nothing else stands in the way; it just can't be made yet, for the reason "
+            "below.") in text
+    assert html.count('class="vio wait"') == 1
+    assert 'class="tsbad wait">Not yet<' in html
+    # the engine agrees: the day before, still the rule; that day, a legal trade
+    body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(ONE_FOR_ONE)
+            + ";const t=buildTrade();JSON.stringify(['2026-12-14','2026-12-15']"
+            ".map(d=>validateTrade({trade_date:d,teams:t.teams}).legal));")
+    assert _run(_wait_league("2026-12-09"), body, tmp_path, "wait_days") == [False, True]
+    # the Jan 15 rule (a Bird re-signing with a raise over 20%): next year's day
+    out = _summary(tmp_path, _wait_league("2026-12-09", via="bird_resign", raise_pct=25.0),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    assert out["S"]["worksFrom"] == "2027-01-15"
+    assert "Works from January 15, 2027" in _text(out["html"])
+
+
+def test_a_wait_beside_a_real_problem_stays_red_but_the_wait_is_amber(tmp_path):
+    mixed = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Twenty Five": {"to": "AAA"}}
+    out = _summary(tmp_path, _wait_league("2026-12-09"), ["AAA", "BBB"], mixed, html=True)
+    S, html = out["S"], out["html"]
+    assert sorted(v["code"] for v in S["violations"]) == ["MATCH_APRON", "RECENTLY_SIGNED"]
+    assert S["worksFrom"] is None
+    assert 'class="tsverdict no"' in html and "This trade doesn't work" in _text(html)
+    assert html.count('class="vio wait"') == 1 and html.count('class="vio"') == 1
+    assert 'class="tsbad">2 issues<' in html
+
+
+def test_a_wait_that_ends_after_a_window_closes_stays_red(tmp_path):
+    """October 1, a sign-and-trade plus a player who can be traded from Dec 20:
+    by Dec 20 the regular season has started and sign-and-trades are over, so
+    waiting does not make this trade work."""
+    data = _wait_league("2026-10-01", signed="2026-09-20")
+    moves = {"F|CCC|Free Agent Guy": {"to": "AAA", "salary": 10.0},
+             "P|AAA|Fresh Signing": {"to": "CCC"}}
+    out = _summary(tmp_path, data, ["AAA", "CCC"], moves, html=True)
+    S = out["S"]
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["worksFrom"] is None
+    assert 'class="tsverdict no"' in out["html"]
+    # the wait itself is still a wait
+    assert out["html"].count('class="vio wait"') == 1
+
+
+def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
+    """June 30, a team taking two players for one goes to 16 contracts: illegal
+    in season, legal the next morning when the offseason limit (21) starts.
+    That is not a waiting period on the trade, so it stays red, not "Works
+    from July 1"; only the waiting rules count as waits."""
+    data = _league()
+    data["today"] = "2027-06-30"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Solo", 6.0)], std=15)
+    data["teams"]["BBB"]["players"] = [_player("Three A", 3.0), _player("Three B", 3.0)]
+    moves = {"P|AAA|Solo": {"to": "BBB"}, "P|BBB|Three A": {"to": "AAA"},
+             "P|BBB|Three B": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    assert [v["code"] for v in out["S"]["violations"]] == ["ROSTER_MAX"]
+    assert out["S"]["worksFrom"] is None
+    assert 'class="tsverdict no"' in out["html"] and 'class="vio wait"' not in out["html"]
+
+
+def test_render_colours_the_bar_by_the_wait():
+    r = _render_src()
+    assert "const from=res?worksFrom(trade,res):null;" in r
+    assert 'tradeStatus(res,anyMove,from)' in r and 'tradeStatus(res,true,from)' in r
+    assert '<div class="tradebar ${res.legal?"ok":from?"wait":"no"}">' in r
+
+
 # ── wiring (source tripwires; the browser check is the real test) ───────────
 
 def _render_src() -> str:
@@ -790,7 +951,9 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     src = TEMPLATE.read_text(encoding="utf-8")
     inks = {sel: _css_mix(src, sel) for sel in (
         ".tstat.ok", ".tstat.no", ".tsverdict.ok .tsvt", ".tsverdict.no .tsvt",
-        ".tsum .gd", ".tsum .bd")}
+        ".tsum .gd", ".tsum .bd", ".tstat.wait", ".tsverdict.wait .tsvt", ".tsbad.wait")}
+    wicon = re.search(r"\.tsverdict\.wait \.tsicon\{background:var\(--amberc\);color:(#[0-9a-fA-F]{6})", src)
+    assert wicon, "the wait icon lost its ink"
     bad_chip = re.search(r"\.tsbad\{[^}]*color:color-mix\(in srgb,var\(--(\w+)\) (\d+)%,var\(--(\w+)\)\)",
                          src)
     assert bad_chip, ".tsbad lost its mixed ink"
@@ -813,7 +976,8 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     for theme, tok in _themes():
         panel = tok["panel"]
         tinted = {"ok": _mix(tok["tintg"][0], panel, tok["tintg"][1]),
-                  "no": _mix(tok["tintb"][0], panel, tok["tintb"][1])}
+                  "no": _mix(tok["tintb"][0], panel, tok["tintb"][1]),
+                  "wait": _mix(tok["tinta"][0], panel, tok["tinta"][1])}
 
         def ink(sel):
             a, p, b = inks[sel]
@@ -828,6 +992,10 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "verdict no": (ink(".tsverdict.no .tsvt"), tinted["no"]),
             "value up": (ink(".tsum .gd"), panel),
             "value down": (ink(".tsum .bd"), panel),
+            "status wait on panel": (ink(".tstat.wait"), panel),
+            "status wait on its bar": (ink(".tstat.wait"), tinted["wait"]),
+            "verdict wait": (ink(".tsverdict.wait .tsvt"), tinted["wait"]),
+            "wait icon": (_rgb(wicon.group(1)), tok["amberc"]),
             "button": (_rgb(btn.group(1)), tok["teal"]),
             "figures label": (tok["fg4"], panel),
             "item line": (tok["fg2"], tok["card"]),
@@ -842,6 +1010,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             pairs[f"label on {ab}"] = (tok["fg3"], top)
             pairs[f"issue chip on {ab}"] = (
                 _mix(tok[bad_chip.group(1)], tok[bad_chip.group(3)], int(bad_chip.group(2)) / 100), top)
+            pairs[f"wait chip on {ab}"] = (ink(".tsbad.wait"), top)
         for what, (fg, bg) in pairs.items():
             worst.append((round(_ratio(fg, bg), 2), theme, what))
     worst.sort()
