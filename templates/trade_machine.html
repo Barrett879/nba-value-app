@@ -662,6 +662,27 @@ body{background:transparent;color:var(--fg1);
   .hcline .hcap.dup + .dead{margin-left:.4rem}
 }
 @media(max-width:400px){.ptab{padding:.34rem .42rem;letter-spacing:0}}
+/* The stacked cards cut the stat line about 60% of the way ("... 28.1p 7..."),
+   losing the per-game line and D-LEBRON; under 560px it wraps, and a received
+   card's buttons (return, via TPE) drop to their own row. */
+@media(max-width:560px){
+  .card .sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+  .card:not(.pick){flex-wrap:wrap}
+  .card:not(.pick) .who{flex:1 1 calc(100% - 44px - .6rem)}
+  .card:not(.pick) > .mv{margin-left:auto;margin-top:.3rem}
+}
+/* Touch screens at any width: thumb-sized controls (Add team and Reset were
+   ~15px tall text, the team x 22px, return / via TPE ~25px, the start list's
+   rows ~28px) and 16px inputs, which an iPad in landscape (wider than 760px)
+   did not get and Safari zoomed on. */
+@media (pointer:coarse){
+  .boardtools button:not(.maketrade){min-height:40px;padding:0 .6rem}
+  .prm{min-width:40px;min-height:40px}
+  .card .mv{min-height:36px;padding:.45rem .7rem}
+  .ptab{padding-top:.6rem;padding-bottom:.6rem}
+  .gtile,.gstart .gtile{min-height:42px}
+  .tfilter,.gfilter,.gsearch .gfilter,.fasal,.cashrow input,.sharerow input{font-size:16px}
+}
     .bq{font-size:.62em;opacity:.5;margin-left:2px;cursor:help}
 </style>
 <script>
@@ -2143,6 +2164,10 @@ function fitFrame(){
     // an open menu is absolutely positioned and can hang below the boards
     for(const m of rootEl.querySelectorAll(".tmenu"))
       if(!m.hidden) content=Math.max(content,m.getBoundingClientRect().bottom+top);
+    // so can a phone's move menu, which lives on <body>, outside the root: a
+    // card near the bottom of the last board opened it past the frame's edge
+    for(const s of document.querySelectorAll(".mvsheet"))
+      content=Math.max(content,s.getBoundingClientRect().bottom+top);
     const h=Math.ceil(content)+24;
     const fe=window.frameElement;
     if(!fe) return;
@@ -2541,7 +2566,8 @@ function wire(){
         m.querySelectorAll(".tcol").forEach(c=>c.hidden=false);
         clampMenu(m);                     // BEFORE focus: focusing a field that
         fitFrame();                       // sits outside the frame scrolls the
-        const f=m.querySelector(".tfilter"); if(f){f.value="";f.focus();}
+        // not on a tap: the phone keyboard would cover the list just opened
+        const f=m.querySelector(".tfilter"); if(f){f.value=""; if(!tapMode()) f.focus();}
       }
     };
   });
@@ -2591,7 +2617,7 @@ function wire(){
       left[0].click();                    // re-renders the page
       // ...which destroyed this box. Hand the keyboard to the next open seat's
       // box, so "hou" Enter "bos" Enter builds a trade without the mouse.
-      const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();
+      const nx=root.querySelector("[data-gfilter]"); if(nx&&!tapMode()) nx.focus();
     };
   });
   root.querySelectorAll(".topt,.gtile").forEach(o=>{
@@ -2755,8 +2781,10 @@ function tapMode(){
   return !!(window.matchMedia&&matchMedia("(hover: none)").matches);
 }
 function closeMoveSheet(){
-  document.querySelectorAll(".mvsheet").forEach(s=>s.remove());
+  const open=document.querySelectorAll(".mvsheet");
+  open.forEach(s=>s.remove());
   document.querySelectorAll(".card.picked").forEach(c=>c.classList.remove("picked"));
+  if(open.length) fitFrame();
 }
 function placeFloat(el,card){
   const r=card.getBoundingClientRect(), W=document.documentElement.clientWidth;
@@ -2772,7 +2800,16 @@ function openMoveSheet(card){
   const src=key.split("|")[1];
   const at=(state.moves[key]||{}).to||src;
   const dests=picked().filter(t=>t!==at);
-  if(!dests.length) return;
+  // A pick in a Receives box with others can move up or down there. The box
+  // order is what the summary and the share link carry (Barrett, 2026-12-04:
+  // "move the celtics 2027 1st to the top"); on a desktop that is a drag.
+  const box=at!==src&&isZoneKey(key)?zoneKeys(at):[];
+  const bi=box.indexOf(key);
+  const order=box.length>1&&bi>=0
+    ?(bi>0?`<button type="button" data-mvord="-1">Move up</button>`:"")
+     +(bi<box.length-1?`<button type="button" data-mvord="1">Move down</button>`:"")
+    :"";
+  if(!dests.length&&!order) return;
   const nm=(card.querySelector(".nm")||card).textContent.trim();
   const logo=t=>DATA.logos&&DATA.logos[t]?`<img src="${DATA.logos[t]}" alt="">`:"";
   const sheet=document.createElement("div");
@@ -2781,13 +2818,19 @@ function openMoveSheet(card){
   sheet.innerHTML=`<div class="mvt">Move ${esc(nm)}</div>`
     +dests.map(t=>`<button type="button" data-mvto="${t}"${t===src?' class="home"':""}>${logo(t)}`
       +`${t===src?"Back to ":"Send to "}${esc(DATA.teams[t].name)}</button>`).join("")
-    +`<button type="button" class="cancel">Cancel</button>`;
+    +order+`<button type="button" class="cancel">Cancel</button>`;
   document.body.appendChild(sheet);
   placeFloat(sheet,card);
   card.classList.add("picked");
+  fitFrame();
   sheet.addEventListener("click",e=>{
     e.stopPropagation();
     const b=e.target.closest("button"); if(!b) return;
+    if(b.dataset.mvord){
+      const ord=zoneKeys(at), i=ord.indexOf(key), j=i+Number(b.dataset.mvord);
+      if(i>=0&&j>=0&&j<ord.length){ ord.splice(i,1); ord.splice(j,0,key); orderZone(at,ord); }
+      closeMoveSheet(); render(); return;
+    }
     const dest=b.dataset.mvto;
     if(!dest){ closeMoveSheet(); return; }
     // a sign-and-trade card carries the salary typed into it, as a drag does

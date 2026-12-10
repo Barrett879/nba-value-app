@@ -272,3 +272,76 @@ def test_the_league_table_freezes_a_compact_team_column():
     m = re.search(r"@media\(max-width:620px\)\{\n  \.lteam b\{display:none\}\n  \.ltable td:first-child,\.ltable th:first-child\{position:sticky;left:0;", RO)
     assert m
     assert ".ltable td:first-child{background:var(--card)}" in RO
+
+
+# -------------------------------------- third pass (components audit) ----
+
+RD = (ROOT / "templates" / "redraft.html").read_text(encoding="utf-8")
+ROSTERS_PY = (ROOT / "pages" / "Rosters.py").read_text(encoding="utf-8")
+
+
+def test_the_frame_grows_to_hold_an_open_move_menu():
+    fit = TM[TM.index("function fitFrame(){"):TM.index("function fitFrame(){") + 2600]
+    assert 'for(const s of document.querySelectorAll(".mvsheet"))' in fit
+    assert "if(open.length) fitFrame();" in TM                    # and shrinks back on close
+    sheet = TM[TM.index("function openMoveSheet(card){"):TM.index("function moveTo(key,dest){")]
+    assert "placeFloat(sheet,card);\n  card.classList.add(\"picked\");\n  fitFrame();" in sheet
+
+
+def test_a_received_pick_reorders_by_tap():
+    sheet = TM[TM.index("function openMoveSheet(card){"):TM.index("function moveTo(key,dest){")]
+    assert "const box=at!==src&&isZoneKey(key)?zoneKeys(at):[];" in sheet
+    assert 'data-mvord="-1">Move up</button>' in sheet and 'data-mvord="1">Move down</button>' in sheet
+    assert "orderZone(at,ord);" in sheet                         # the box order the summary carries
+
+
+def test_a_tap_does_not_raise_the_keyboard_over_a_list():
+    assert 'if(f){f.value=""; if(!tapMode()) f.focus();}' in TM
+    assert 'if(nx&&!tapMode()) nx.focus();' in TM
+
+
+def test_stacked_trade_cards_keep_their_whole_stat_line():
+    m = re.search(r"@media\(max-width:560px\)\{\n  \.card \.sub\{white-space:normal;overflow:visible;", TM)
+    assert m
+
+
+def test_trade_machine_controls_are_thumb_sized_on_touch():
+    m = re.search(r"@media \(pointer:coarse\)\{(.*?)\n\}", TM, re.S)
+    assert m
+    block = m.group(1)
+    assert ".boardtools button:not(.maketrade){min-height:40px" in block
+    assert ".gtile,.gstart .gtile{min-height:42px}" in block
+    assert ".gsearch .gfilter" in block and "{font-size:16px}" in block
+
+
+def test_a_team_page_folds_the_picker_on_a_phone():
+    assert 'const folded = state.team && !state.pickerOpen;' in RO
+    assert "@media(max-width:47em){\n  .pickbtn{display:inline-flex;align-items:center}\n  .striprow.folded .strip{display:none}\n}" in RO
+    assert "state.pickerOpen = false; render();" in RO          # picking a team folds it again
+
+
+def test_a_tap_shows_a_picks_terms_and_a_chips_meaning():
+    js = RO[RO.index("// PHONES (2026-12-10). The depth card's tooltip"):RO.index("state.team = DATA.initial")]
+    assert 'const pk = e.target.closest(".pk");' in js
+    assert '.chip[title], .caplegend span[title], .optchip[title], .tpe .who[title]' in js
+    assert 'd.className = "dtip free";' in js
+
+
+def test_the_teams_page_prints_one_footer():
+    assert len(re.findall(r"^render_footer\(\)", ROSTERS_PY, re.M)) == 1
+    assert "@media(max-width:640px){.rw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}" in ROSTERS_PY
+
+
+def test_redraft_names_are_readable_and_frozen_on_a_phone():
+    m = re.search(r"@media\(max-width:700px\)\{\n  \.ptable\{min-width:576px\}\n  \.ptable th:first-child,\.ptable td:first-child\{position:sticky;left:0;", RD)
+    assert m
+
+
+def test_redraft_faces_are_the_small_headshot():
+    assert "/headshots/nba/latest/260x190/" in RD
+    assert "1040x760" not in RD                                  # 16x the pixels for a 26px circle
+
+
+def test_redraft_folds_inactive_teams_and_sizes_its_x_for_touch():
+    assert "@media(max-width:700px){.board .tcol:not(.on) .tslots{display:none}}" in RD
+    assert ".slot .drop{min-width:40px;min-height:40px;" in RD

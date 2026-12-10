@@ -235,8 +235,10 @@ def test_the_page_draws_the_grid_in_every_open_seat():
     assert "firstOpen" not in src
     assert "slotpick" not in src and "Its roster, picks and cap sheet load here." not in src
     assert re.search(r'root\.querySelectorAll\("\.topt,\.gtile"\)\.forEach', src)
-    # Enter's pick re-renders the page; the keyboard moves to the next grid
-    assert 'const nx=root.querySelector("[data-gfilter]"); if(nx) nx.focus();' in src
+    # Enter's pick re-renders the page; the keyboard moves to the next grid.
+    # Not after a TAP (2026-12-10): focusing the box raised the phone keyboard
+    # over the list just opened.
+    assert 'const nx=root.querySelector("[data-gfilter]"); if(nx&&!tapMode()) nx.focus();' in src
 
 
 def test_every_team_is_shown_by_its_name(tmp_path):

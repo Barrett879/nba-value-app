@@ -770,11 +770,16 @@ st.markdown(
     ".rw-card:hover{border-color:var(--tc)}"
     ".rw-name{display:block;font-weight:700;color:var(--fg-1);font-size:.88rem}"
     ".rw-meta{display:block;color:var(--fg-4);font-size:.75rem;font-variant-numeric:tabular-nums}"
+    # phones: two across, not one column of 30 cards (~1,700px)
+    "@media(max-width:640px){.rw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"
+    ".rw-meta{font-size:.7rem}}"
     "</style>"
     f'<div class="rw-grid">{_cards}</div>',
     unsafe_allow_html=True)
 
-render_footer()
+# (One footer, after the freshness stamp below. A second render_footer() here
+# printed the whole footer twice on this page, desktop included, until
+# 2026-12-10.)
 # Freshness stamp. This page's spine IS data/master_roster.csv, so the roster
 # date is the one that matters most here; the cap figures it also shows (dead
 # money, hard caps, exceptions, picks) are verified on a separate and older

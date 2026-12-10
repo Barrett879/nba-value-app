@@ -405,6 +405,15 @@ body:not(.light) .tbtn:not(.on):not(:hover){background:rgba(255,255,255,.05)}
 .dtip div+div{margin-top:.25rem}
 .dcard.tipopen{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .card .deal.full{white-space:normal;overflow:visible;text-overflow:clip}
+/* a tap note under a pick row or a chip row stands on its own */
+.dtip.free{margin:.35rem 0 .55rem;border-top:1px solid var(--line);border-radius:9px}
+.pickbtn{display:none}
+@media(max-width:47em){
+  .pickbtn{display:inline-flex;align-items:center}
+  .striprow.folded .strip{display:none}
+}
+/* 16px on every touch screen: an iPad is wider than the 760px rule below */
+@media (pointer:coarse){.tools input[type=text]{font-size:16px}}
 .ltable{width:100%;border-collapse:collapse;font-size:.8rem}
 .ltable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:.63rem;
   font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--fg5);
@@ -619,8 +628,14 @@ function teamLeaderboard(){
 }
 
 function teamStrip(){
-  let h = `<div class="striprow"><div class="stripwrap"><div class="striphead">
+  // On a phone the 30-logo picker is ~650px tall, so an open team started ~900px
+  // down, below the first screen. Once a team is open it folds to this header
+  // there (CSS .striprow.folded, phones only); "Show teams" opens it again.
+  const folded = state.team && !state.pickerOpen;
+  let h = `<div class="striprow${folded ? " folded" : ""}"><div class="stripwrap"><div class="striphead">
     <span class="lbl">${state.team ? "Switch team" : "Pick a team"}</span>
+    ${state.team ? `<button class="backbtn pickbtn" id="pickopen">${
+      state.pickerOpen ? "Hide teams" : "Show teams"}</button>` : ""}
     ${state.team ? `<button class="backbtn" id="back" style="margin-left:auto"
       title="Back to the league table">All 30 teams</button>` : ""}
   </div><div class="strip">`;
@@ -1238,7 +1253,9 @@ function render(){
 
 function wire(){
   for (const b of document.querySelectorAll(".tbtn, .tlrow"))
-    b.onclick = () => { state.team = b.dataset.team; state.q = ""; render(); };
+    b.onclick = () => { state.team = b.dataset.team; state.q = ""; state.pickerOpen = false; render(); };
+  const po = document.getElementById("pickopen");
+  if (po) po.onclick = () => { state.pickerOpen = !state.pickerOpen; render(); };
   // keyboard parity: these are table cells doing button work, so Enter and
   // Space have to do what a click does
   const key = fn => ev => {
@@ -1363,6 +1380,26 @@ document.addEventListener("click", e => {
   if (!tapMode() || e.target.closest("a,button,input,select,label,textarea")) return;
   const deal = e.target.closest(".card .deal");
   if (deal) { deal.classList.toggle("full"); return; }
+  // A draft pick's protection terms and swap side, and what a header chip
+  // means (hard-cap trigger, cap holds, roster limits), were tooltips only.
+  const pk = e.target.closest(".pk");
+  const chip = !pk && e.target.closest(".chip[title], .caplegend span[title], .optchip[title], .tpe .who[title]");
+  if (pk || chip) {
+    const host = pk || chip.closest(".chips, .caplegend, .tpe") || chip;
+    const lines = (pk ? [...pk.querySelectorAll("[title]")] : [chip])
+      .map(x => (x.getAttribute("title") || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+    const text = lines.join(" ");
+    const nx = host.nextElementSibling;
+    const same = nx && nx.classList.contains("dtip") && nx.dataset.for === text;
+    document.querySelectorAll(".dtip").forEach(x => x.remove());
+    document.querySelectorAll(".dcard.tipopen").forEach(x => x.classList.remove("tipopen"));
+    if (same || !lines.length) return;
+    const d = document.createElement("div");
+    d.className = "dtip free"; d.dataset.for = text;
+    d.innerHTML = lines.map(x => `<div>${esc(x)}</div>`).join("");
+    host.after(d);
+    return;
+  }
   const c = e.target.closest(".dcard");
   if (!c) return;
   const wasOpen = !!(c.nextElementSibling && c.nextElementSibling.classList.contains("dtip"));
