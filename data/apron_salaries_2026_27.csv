@@ -1,6 +1,7 @@
-# 2026-27 APRON-BASIS team salary, as published, per team. REFERENCE DATA WITH
-# EXACTLY ONE READER: the Trade Machine's apron-2 NOTE TEXT. Nothing here feeds
-# a verdict, and nothing here is summed into `committed`.
+# 2026-27 APRON-BASIS team salary, as published, per team. REFERENCE DATA READ
+# AS TEXT ONLY: the Trade Machine's apron-2 NOTE TEXT, and its trade summary's
+# "Apron basis" line and verdict wording (since 2026-12-10). Nothing here feeds
+# a verdict or a room figure, and nothing here is summed into `committed`.
 #
 # WHY IT EXISTS. HoopsValue publishes and enforces on TAX-BASIS team salary.
 # The CBA tests the aprons on APRON-BASIS team salary, which additionally

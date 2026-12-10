@@ -161,10 +161,11 @@ def _payload(today: str) -> str:
                     hard_caps[r["team"].strip()] = {
                         "cap": r["cap"].strip(),
                         "why": (r.get("trigger") or "").strip()}
-    # Published apron-basis team salary where a source gives one. ONE READER:
-    # the apron-2 note text in the engine. Never summed into payroll/committed
-    # and never compared against a hard cap -- data/apron_salaries_2026_27.csv
-    # says at length why.
+    # Published apron-basis team salary where a source gives one. READ AS TEXT
+    # ONLY: the apron-2 note text in the engine, and the trade summary's
+    # "Apron basis" line and verdict wording. Never summed into
+    # payroll/committed and never compared against a hard cap --
+    # data/apron_salaries_2026_27.csv says at length why.
     apron_sal = {}
     ap_path = _ROOT / "data" / "apron_salaries_2026_27.csv"
     if ap_path.exists():
@@ -444,6 +445,10 @@ def _payload(today: str) -> str:
                 "n": f["n"],
                 "pos": display_position(f["n"], f.get("pos"), _posov).split("/")[0],
                 "value": round(f.get("value") or 2.1, 1),
+                # the market value itself, or None: `value` above doubles as
+                # the starting salary and is seeded at 2.1 when there is none,
+                # so the summary's market-value total reads this instead
+                "mv": round(f["value"], 1) if f.get("value") else None,
                 "barrett": f.get("barrett"), "bs_yr": f.get("bs_yr"),
                 # Same rule as a roster card: fa_pool carries its own bs_yr,
                 # so a sign-and-trade candidate's line names the season his

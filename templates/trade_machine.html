@@ -406,11 +406,14 @@ body{background:transparent;color:var(--fg1);
 .card.pick .nm{color:var(--fg2)}
 .pkwrap{position:relative;flex:0 0 40px;width:40px;height:40px}
 .pkwrap img{width:40px;height:40px;object-fit:contain}
+/* Badge ink clears AA on its own fill in both themes: dark ink on teal (white
+   was 1.9:1 dark, 2.8:1 light), the panel colour on grey and blue (white was
+   3.2:1 on both in the dark theme). The summary reuses these badges. */
 .pkrnd{position:absolute;bottom:-3px;right:-5px;width:18px;height:18px;border-radius:50%;
-  background:var(--teal);color:#fff;font-size:.7rem;font-weight:800;line-height:18px;
+  background:var(--teal);color:#062320;font-size:.7rem;font-weight:800;line-height:18px;
   text-align:center;border:1.5px solid var(--card)}
-.pkrnd.r2{background:var(--fg4)}
-.pkrnd.sw{background:var(--blue);font-size:.7rem;cursor:help}
+.pkrnd.r2{background:var(--fg4);color:var(--panel)}
+.pkrnd.sw{background:var(--blue);color:var(--panel);font-size:.7rem;cursor:help}
 .hcap{display:inline-block;flex:0 0 auto;margin-left:.55rem;padding:.08rem .45rem;border:1px solid var(--amberc);
   color:var(--amberc);border-radius:99px;font-size:.66rem;font-weight:800;vertical-align:2px;
   letter-spacing:.02em;white-space:nowrap;cursor:help}
@@ -486,7 +489,8 @@ body{background:transparent;color:var(--fg1);
    what to know, then each team's side) and "Edit trade" swaps them back.
    Status colours are MIXED into --fg1 for text: plain --teal text is 2.8:1 on
    white and plain --bad 4.4, both under AA. The button carries dark ink on
-   teal for the same reason (white on teal is 1.8 dark, 2.8 light).
+   teal for the same reason (white on teal is 1.8 dark, 2.8 light), and so
+   does Copy trade link.
    tests/test_trade_machine_summary.py recomputes every pair at AA. */
 .tstat{display:inline-flex;align-items:center;gap:.35rem;font-weight:800;font-size:.84rem}
 .tstat svg{width:16px;height:16px;flex:0 0 16px}
@@ -573,6 +577,9 @@ body{background:transparent;color:var(--fg1);
 .tsum .gd{color:color-mix(in srgb,var(--good) 70%,var(--fg1))}
 .tsum .bd{color:color-mix(in srgb,var(--bad) 70%,var(--fg1))}
 .tsum .winline{margin-top:.8rem;font-size:.84rem;color:var(--fg2)}
+/* the way back, again at the bottom: on a phone a three-team summary runs
+   past two screens and Back leaves the page */
+.tsfoot{margin-top:.9rem}
 @media(max-width:560px){
   .boardtools .tbstat{flex:1 0 100%}
   .tradebar{padding:.7rem .75rem}
@@ -584,7 +591,7 @@ body{background:transparent;color:var(--fg1);
 .parity-fail{background:var(--tintb);color:var(--bad);border:1px solid var(--bad);
   border-radius:10px;padding:.6rem .9rem;font-weight:700;font-size:.82rem;margin-bottom:10px}
 .sharerow{display:flex;gap:.5rem;align-items:center;margin-top:.7rem;flex-wrap:wrap}
-.sharerow button{background:var(--teal);color:#fff;border:none;border-radius:9px;
+.sharerow button{background:var(--teal);color:#062320;border:none;border-radius:9px;
   padding:.45rem .9rem;font-weight:800;font-size:.8rem;cursor:pointer}
 .sharerow button:hover{filter:brightness(1.08)}
 .sharerow input{flex:1;min-width:220px;background:var(--card);color:var(--fg3);
@@ -1257,6 +1264,9 @@ function buildTrade(){
     const c=Number(state.cash[a]||0);
     if(c>0){
       const dest=picked().find(x=>x!==a);
+      // cash typed before a partner is picked (or after the last one left)
+      // has nowhere to go yet; it threw here and froze every later render
+      if(!dest) continue;
       tt[a].cash_out+=c; tt[dest].cash_in+=c;
       tt[a].cash_to=dest;            // the summary names the receiver from here, not a copy of the rule
     }
@@ -1382,17 +1392,20 @@ function longDate(iso){
 function fmtSigned(x){return Math.abs(x)<0.05?fmtM(0):(x>0?"+":"-")+fmtM(Math.abs(x));}
 // Where a payroll lands against the CBA lines, on the engine's comparisons:
 // strictly above a line is over it (validateTrade tests after>CFG.apron1).
+// An amount OVER a line rounds up, never to "$0.0M over": $40K over the hard
+// cap printed "$0.0M over" beside a violation saying "$209.1M".
+const fmtOver=x=>fmtM(Math.max(0.1,Math.ceil(x*10-1e-6)/10));
 function capStatus(after){
   const m=v=>fmtM(Math.max(0,v));
   if(after<=CFG.cap) return `Under the cap, ${m(CFG.cap-after)} of room`;
   if(after<=CFG.tax_line) return `Over the cap, ${m(CFG.tax_line-after)} under the tax`;
   if(after<=CFG.apron1) return `Over the tax, ${m(CFG.apron1-after)} under the first apron`;
   if(after<=CFG.apron2) return `Over the first apron, ${m(CFG.apron2-after)} under the second`;
-  return `Over the second apron by ${m(after-CFG.apron2)}`;
+  return `Over the second apron by ${fmtOver(after-CFG.apron2)}`;
 }
 const BASIS_NOTE="Measured on TAX-basis team salary, like every figure on this page. The CBA "
   +"tests the aprons on APRON-basis salary, which also counts unlikely incentives, so a team "
-  +"carrying them has a little less room than this shows.";
+  +"carrying them has less room than this shows.";
 // A pick's second line, the same words its card shows (pickHTML reads this
 // too): a pick staged as a new swap spells out both sides (stagedSwapLine),
 // otherwise the ledger's card terms, or "draft pick". Plain text.
@@ -1427,21 +1440,32 @@ const SALARY_FIX=["MATCH_APRON","MATCH_BELOW_APRON","HARD_CAP_EXCEEDED","SNT_APR
 // The two matching codes are ONE rule in two regimes: shedding salary can drop
 // a team below the first apron, where the 100% test gives way to the formula,
 // and a fix that cleared MATCH_APRON only to fail MATCH_BELOW_APRON would be no
-// fix. So matching clears only when neither is left.
-const ruleFamily=code=>/^MATCH_/.test(code)?["MATCH_APRON","MATCH_BELOW_APRON"]:[code];
-function clearsRule(trade,abbr,code,less,more){
+// fix. So matching is one key here, and clears only when neither is left.
+const famKey=code=>/^MATCH_/.test(code)?"MATCH":code;
+function teamCodes(res,abbr){
+  return new Set(res.violations.filter(v=>v.team===abbr).map(v=>famKey(v.code)));
+}
+// Does the trade, with this team taking back `less` less salary or sending out
+// `more` more, break none of the `gone` keys AND nothing the trade as staged
+// did not already break (`base`)? The second half is the one that bit: above
+// the second apron a team cannot combine outgoing salaries, so "send out $2.0M
+// more" as a second contract cleared MATCH_APRON only to fail
+// APRON2_AGGREGATION. A fix that trades one failure for another is no fix.
+function clearsRule(trade,abbr,gone,less,more,base){
   const teams=trade.teams.map(t=>{
     if(t.abbr!==abbr) return t;
     const c=Object.assign({},t,{in_players:t.in_players.slice(),out_players:t.out_players.slice()});
-    // a bare amount of salary: no two_way flag (absent reads as a standard
-    // contract to every engine filter), no dates, no exception
-    if(less>0) c.in_players.push({name:"",salary:-less,signed_via:"standard"});
-    if(more>0) c.out_players.push({name:"",salary:more,signed_via:"standard"});
+    // a bare amount of salary, not a player: no two_way flag (absent reads as
+    // a standard contract to every engine filter), no dates, no exception,
+    // and the roster spot the engine would count for it is handed back (a
+    // ghost arriving at a full roster read as a 16th contract)
+    if(less>0){c.in_players.push({name:"",salary:-less,signed_via:"standard"}); c.roster_size-=1;}
+    if(more>0){c.out_players.push({name:"",salary:more,signed_via:"standard"}); c.roster_size+=1;}
     return c;
   });
-  const fam=ruleFamily(code);
-  return !validateTrade({trade_date:trade.trade_date,teams})
-    .violations.some(v=>v.team===abbr&&fam.includes(v.code));
+  for(const k of teamCodes(validateTrade({trade_date:trade.trade_date,teams}),abbr))
+    if(gone.includes(k)||!base.has(k)) return false;
+  return true;
 }
 function smallestClear(test,hi){
   if(!(hi>0)||!test(hi)) return null;
@@ -1451,20 +1475,47 @@ function smallestClear(test,hi){
   const x=Math.ceil(hi*10-1e-6)/10;
   return test(x)?x:(test(x+0.1)?Math.round((x+0.1)*10)/10:null);
 }
-function fixFor(v,trade){
+function fixFor(v,trade,res){
   if(!SALARY_FIX.includes(v.code)) return "";
   const t=trade.teams.find(x=>x.abbr===v.team); if(!t) return "";
+  const base=teamCodes(res,t.abbr), gone=[famKey(v.code)], match=/^MATCH_/.test(v.code);
   // matching only counts incoming salary that needs matching, so that is all
   // there is to take back less of; the payroll rules can lose any of it
-  const room=/^MATCH_/.test(v.code)?matchIn(t):salIn(t);
-  const less=smallestClear(x=>clearsRule(trade,t.abbr,v.code,x,0),room);
-  const more=smallestClear(x=>clearsRule(trade,t.abbr,v.code,0,x),
-    Math.max(400,2*(payAfter(t)+salIn(t))));
-  if(less!=null&&more!=null)
-    return `To clear this, ${t.abbr} takes back ${fmtM(less)} less salary or sends out ${fmtM(more)} more.`;
-  if(more!=null) return `To clear this, ${t.abbr} sends out ${fmtM(more)} more salary.`;
-  if(less!=null) return `To clear this, ${t.abbr} takes back ${fmtM(less)} less salary.`;
-  return "";
+  const room=match?matchIn(t):salIn(t), hi=Math.max(400,2*(payAfter(t)+salIn(t)));
+  const less=smallestClear(x=>clearsRule(trade,t.abbr,gone,x,0,base),room);
+  const more=smallestClear(x=>clearsRule(trade,t.abbr,gone,0,x,base),hi);
+  // salary going into a trade exception is never matched, so a plain "less
+  // salary" sent readers to cut the wrong player
+  const tpeIn=match&&t.in_players.some(p=>p.via_tpe&&!p.two_way);
+  const lessTxt=less==null?"":`takes back ${fmtM(less)} less `
+    +(tpeIn?"matched salary (salary going into a trade exception does not count)":"salary");
+  // still above the second apron after it, the team cannot combine outgoing
+  // salaries, and the amount was sized as ONE added contract: say so
+  const one=more!=null&&payAfter(t)-more>CFG.apron2+1e-9;
+  const moreTxt=more==null?"":`sends out ${fmtM(more)} more`
+    +(one?" in one contract":lessTxt?"":" salary");
+  const s=lessTxt&&moreTxt?`To clear this, ${t.abbr} ${lessTxt} or ${moreTxt}.`
+    :lessTxt||moreTxt?`To clear this, ${t.abbr} ${lessTxt||moreTxt}.`:"";
+  if(v.code!=="TPE_PRIOR_APRON1") return s;
+  const alt=tpeOffFix(t,trade,base,more,hi);
+  return !alt?s:s?`${s} Or ${alt}`:`To clear this, ${alt}`;
+}
+// TPE_PRIOR_APRON1 has a second way out: match the player instead of putting
+// him in last season's exception (turn off "via TPE"). The salary fix can only
+// get the team under the first apron, which asked ORL for $18.2M where
+// matching needed $6.9M, and for $10.6M on a trade that matched already.
+function tpeOffFix(t,trade,base,more,hi){
+  const tpes=t.tpes||[];
+  const prior=new Set(assignTpes(t).assign.filter(([,i])=>tpes[i]&&tpes[i].prior_season).map(([p])=>p));
+  if(!prior.size) return "";
+  const off={trade_date:trade.trade_date,teams:trade.teams.map(x=>x.abbr!==t.abbr?x
+    :Object.assign({},x,{in_players:x.in_players.map(p=>prior.has(p)?Object.assign({},p,{via_tpe:false}):p)}))};
+  // matching must work too: that is the point of turning the exception off
+  const ok=x=>clearsRule(off,t.abbr,["MATCH","TPE_PRIOR_APRON1"],0,x,base);
+  if(ok(0)) return `turn off via TPE and match the salary instead: what ${t.abbr} sends out already covers it.`;
+  const m=smallestClear(ok,hi);
+  if(m==null||(more!=null&&m>=more-1e-9)) return "";
+  return `turn off via TPE and match the salary instead, sending out ${fmtM(m)} more.`;
 }
 function tradeSummary(trade,res){
   const n=trade.teams.length, side={};
@@ -1481,8 +1532,12 @@ function tradeSummary(trade,res){
           two_way:!!p.two_way,tpe:!!mv.tpe,headshot:p.headshot||"",value:p.value||0};
     }else if(kind==="F"){
       const fa=(DATA.fas&&DATA.fas[src]||[]).find(x=>x.n===id); if(!fa) continue;
+      // his market value moves with him, as a roster player's does (it was 0,
+      // which handed the "win" to the team that gave him up). `mv`, not
+      // `value`: value is the editable starting salary, seeded at $2.1M for a
+      // free agent with no market value
       it={kind:"snt",name:fa.n,src,dest,salary:mv.salary,pos:fa.pos||"",tpe:!!mv.tpe,
-          headshot:fa.headshot||"",value:0};
+          headshot:fa.headshot||"",value:fa.mv||0};
     }else{
       const pk=DATA.teams[src].picks[Number(id)]; if(!pk) continue;
       const asSwap=isSwapMove(pk,mv), face=pickFace(pk,asSwap);
@@ -1508,17 +1563,49 @@ function tradeSummary(trade,res){
     // two-way slots, on the engine's own count (TWO_WAY_SLOTS)
     const tw=(t.two_way_size||0)+t.in_players.filter(p=>p.two_way).length
       -t.out_players.filter(p=>p.two_way&&!p.snt_out).length;
+    // A hard cap this trade itself triggers binds from now on, and the lowest
+    // cap binds: HOU (capped at the second apron) taking back more than it
+    // sent was shown $16.3M under the second apron while the note on the
+    // same screen capped it at the first, $3.6M away. Read off the engine's
+    // HARDCAP_* notes by code and team, the lowest line winning.
+    let hardCap=t.hard_cap, hardCapLabel=T.hard_cap_label||"", hardCapNew=false;
+    for(const x of res.notes){
+      if(x.team!==t.abbr||!/^HARDCAP_APRON[12]/.test(x.code)) continue;
+      const line=/^HARDCAP_APRON1/.test(x.code)?CFG.apron1:CFG.apron2;
+      if(hardCap==null||line<hardCap-1e-9){
+        hardCap=line; hardCapLabel=line===CFG.apron1?"1st apron":"2nd apron"; hardCapNew=true;
+      }
+    }
+    // TEXT ONLY, like the engine's apron-2 note: where the team's published
+    // APRON-basis salary sits above an apron its tax-basis payroll is under,
+    // the card says so beside the figures that are measured on tax basis. The
+    // published figure is a September number and never enters a room figure
+    // (data/apron_salaries_2026_27.csv says why).
+    const pub=t.apron_salary;
+    const pubOver=pub==null?"":pub>CFG.apron2&&t.payroll<=CFG.apron2?"second"
+      :pub>CFG.apron1&&t.payroll<=CFG.apron1?"first":"";
+    // a sign-and-trade leaves no payroll behind (he was never on the books),
+    // but it is salary sent out, and base year compensation can count less of
+    // it for matching than it pays
+    const snt=t.out_players.filter(p=>p.snt_out&&!p.two_way);
     return {abbr:t.abbr,name:T.name||t.abbr,color:TEAM_COLORS[t.abbr]||"",
       logo:(DATA.logos||{})[t.abbr]||"",get:order(side[t.abbr].get),send:order(side[t.abbr].send),
       salIn:salIn(t),salOut:salOut(t),before:t.payroll,after,status:capStatus(after),
-      hardCap:t.hard_cap,hardCapLabel:T.hard_cap_label||"",
+      sntOut:snt.reduce((s,p)=>s+p.salary,0),sntCredit:snt.reduce((s,p)=>s+outCredit(t,p),0),
+      hardCap,hardCapLabel,hardCapNew,
+      apronBasis:pubOver?`${fmtM(pub)} published, over the ${pubOver} apron`:"",
       rosterBefore:t.roster_size,rosterAfter:imp.roster,twBefore:t.two_way_size||0,twAfter:tw,
       value:worth(side[t.abbr].get)-worth(side[t.abbr].send),
       issues:res.violations.filter(v=>v.team===t.abbr).length};
   });
   const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
-  return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,
-    violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade)})),
+  // the engine's own test for its "prohibited outright" note text (validateTrade's
+  // apron-2 notes), matched by code and team, never by the wording
+  const apronBlocked=[...new Set(res.notes.filter(x=>/^HARDCAP_APRON2_(AGG|CASH)$/.test(x.code))
+    .map(x=>x.team))].filter(a=>{const t=trade.teams.find(y=>y.abbr===a);
+      return t&&t.apron_salary!=null&&t.apron_salary>CFG.apron2;});
+  return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,apronBlocked,
+    violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade,res)})),
     winner:res.legal&&best&&best.value>1?{name:best.name,value:best.value}:null};
 }
 // The live status beside each Make trade button. Nothing at all until a move
@@ -1570,9 +1657,13 @@ function summaryHTML(S,url,enter){
     +`<span class="tsdate">Rules checked as of ${esc(longDate(S.date))}</span></div>`
     +`<div class="tsverdict ${S.legal?"ok":"no"}"><span class="tsicon">${S.legal?ICON_OK:ICON_NO}</span>`
     +`<div><h2 class="tsvt" id="tsumttl" tabindex="-1">${S.legal?"Trade works":"This trade doesn't work"}</h2>`
-    +`<div class="tsvs">${S.legal
-      ?"It clears salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates under the 2023 CBA."
-      :`It breaks ${k} rule${k>1?"s":""} of the 2023 CBA, listed below.`}</div></div></div>`;
+    // "issues", like the status beside the button: the count is of violations
+    // (two players signed in July are two), and some rules are the By-Laws'
+    +`<div class="tsvs">${!S.legal?`It has ${k} issue${k>1?"s":""}, listed below.`
+      :(S.apronBlocked||[]).length
+      ?`It works on the tax-basis salary HoopsValue uses. On ${esc(S.apronBlocked.map(a=>a+"'s").join(" and "))} `
+        +"published apron-basis salary it would be prohibited outright; see Good to know."
+      :"It passes every rule HoopsValue checks: salary matching, the aprons, hard caps, roster limits, the pick rules and trade dates."}</div></div></div>`;
   if(k){
     h+=`<div class="tsh">Why it doesn't work</div>`;
     for(const v of S.violations)
@@ -1586,9 +1677,10 @@ function summaryHTML(S,url,enter){
   h+=`<div class="tsteams">`;
   for(const T of S.teams){
     const cls=T.value>=0.05?"gd":T.value<=-0.05?"bd":"";
+    const why=[T.hardCapLabel,T.hardCapNew?"from this trade":""].filter(Boolean).join(", ");
     const hc=T.hardCap!=null
-      ?`<dt>Hard cap</dt><dd>${fmtM(T.hardCap)}${T.hardCapLabel?` (${esc(T.hardCapLabel)})`:""}, `
-        +(T.after>T.hardCap+1e-9?`${fmtM(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`)+`</dd>`
+      ?`<dt>Hard cap</dt><dd>${fmtM(T.hardCap)}${why?` (${esc(why)})`:""}, `
+        +(T.after>T.hardCap+1e-9?`${fmtOver(T.after-T.hardCap)} over`:`${fmtM(T.hardCap-T.after)} under`)+`</dd>`
       :"";
     h+=`<div class="tsteam" style="--tc:${T.color||"var(--teal)"}">`
       +`<div class="tsth">${T.logo?`<img class="tslogo" src="${esc(T.logo)}" alt="" loading="lazy">`:""}`
@@ -1600,8 +1692,12 @@ function summaryHTML(S,url,enter){
       +(T.send.length?`<div class="tssend"><b>Sends</b>${esc(T.send.map(it=>it.name).join(", "))}</div>`:"")
       +`<dl class="tsnums"><dt>Salary in</dt><dd>${fmtM(T.salIn)}</dd>`
       +`<dt>Salary out</dt><dd>${fmtM(T.salOut)}</dd>`
+      +(T.sntOut>0?`<dt>Sign-and-trade</dt><dd>${fmtM(T.sntOut)} out`
+        +(T.sntCredit<T.sntOut-1e-9?`, counts ${fmtM(T.sntCredit)} for matching`:", not on the payroll")+`</dd>`:"")
       +`<dt>Payroll</dt><dd>${fmtM(T.before)} &rarr; ${fmtM(T.after)}</dd>`
       +`<dt title="${esc(BASIS_NOTE)}">After the trade<sup class="bq">?</sup></dt><dd>${esc(T.status)}</dd>`
+      +(T.apronBasis?`<dt title="${esc(BASIS_NOTE)}">Apron basis<sup class="bq">?</sup></dt>`
+        +`<dd>${esc(T.apronBasis)} before the trade</dd>`:"")
       +hc
       +`<dt>Roster</dt><dd>${T.rosterBefore} &rarr; ${T.rosterAfter}`
       +(T.twAfter!==T.twBefore?` (two-way ${T.twBefore} &rarr; ${T.twAfter})`:"")+`</dd>`
@@ -1609,9 +1705,12 @@ function summaryHTML(S,url,enter){
   }
   h+=`</div>`;
   if(S.winner)
-    h+=`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, adding ${fmtM(S.winner.value)} in surplus value.</div>`;
+    // market value, not "surplus": the card's figure is the players' market
+    // value, with no salary taken off
+    h+=`<div class="winline">By HoopsValue market value, ${esc(S.winner.name)} win this trade, coming out ${fmtM(S.winner.value)} ahead.</div>`;
   h+=`<div class="sharerow"><button id="sharebtn">Copy trade link</button>`
-    +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div></div>`;
+    +`<input id="shareurl" readonly value="${esc(url)}" aria-label="Trade link"></div>`
+    +`<div class="tsfoot"><button class="tsback">&larr; Edit trade</button></div></div>`;
   return h;
 }
 // ── end of the trade summary ─────────────────────────────────────────────────
@@ -1939,9 +2038,20 @@ function navBottom(){
     return b;
   }catch(e){return 0;}
 }
+// A theme toggle mounts a NEW frame document (the light theme adds one element
+// above the frame, so React keys it afresh), which dropped an open summary
+// back to the builder. The parent window outlives the frame, so the open view
+// is parked there, keyed by the trade, and taken back at load only when the
+// trade restored is the same one.
+function stashSummary(open){
+  try{
+    if(open) window.parent.__tmSummary={tok:serialize(),scroll:tmScroll,opener:tmOpener};
+    else delete window.parent.__tmSummary;
+  }catch(e){}
+}
 function openSummary(){
   const before=pageScroller(); tmScroll=before?before.scrollTop:null;
-  tmView="summary"; tmEnter=true; render();
+  tmView="summary"; tmEnter=true; render(); stashSummary(true);
   try{
     const fe=window.frameElement, sc=pageScroller();
     if(fe&&sc){
@@ -1953,6 +2063,7 @@ function openSummary(){
   const h=document.getElementById("tsumttl"); if(h) h.focus({preventScroll:true});
 }
 function closeSummary(){
+  stashSummary(false);
   tmView="build"; tmEnter=true; render();
   const sc=pageScroller(); if(sc&&tmScroll!=null) sc.scrollTop=tmScroll;
   tmScroll=null;
@@ -2374,8 +2485,8 @@ function wire(){
   root.querySelectorAll("[data-make]").forEach(b=>{
     b.onclick=()=>{ if(!b.disabled){ tmOpener=b.dataset.make; openSummary(); } };
   });
-  const back=document.getElementById("tsback");
-  if(back) back.onclick=closeSummary;
+  // Edit trade, at the top of the summary and again at its foot
+  root.querySelectorAll(".tsback").forEach(b=>{b.onclick=closeSummary;});
   // drag and drop
   root.querySelectorAll(".card").forEach(c=>{
     c.addEventListener("dragstart",e=>{
@@ -2459,5 +2570,10 @@ function moveTo(key,dest){
   render();
 }
 if(DATA.initial) restore(DATA.initial);
+// an open summary survives a remount of this frame (stashSummary)
+try{
+  const s=window.parent.__tmSummary;
+  if(s&&s.tok&&s.tok===serialize()){tmView="summary"; tmScroll=s.scroll; tmOpener=s.opener||"top";}
+}catch(e){}
 render();
 </script>

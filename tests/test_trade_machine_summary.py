@@ -22,8 +22,14 @@ What is held here:
   and in a stable order;
 - every figure is the engine's: payroll moves by salary in minus salary out,
   roster and two-way counts follow the engine's own counts;
-- a "closest fix" is enough to clear its rule and no more than $0.1M too much,
-  checked by actually changing the trade and asking the engine again;
+- a "closest fix" is enough to clear its rule, breaks no rule the trade did not
+  already break, and is no more than $0.1M too much, checked by actually
+  changing the trade and asking the engine again; a prior-season exception
+  also offers matching instead;
+- the card's hard cap is the one in force AFTER the trade (a cap the trade
+  creates binds, the lowest wins), a published apron-basis salary above the
+  second apron is said beside the tax-basis figures, and a sign-and-trade
+  carries its market value;
 - the HTML escapes names, carries the verdict and every message, and has no em
   dashes or emoji (house style);
 - the colours the summary adds clear WCAG AA in both themes.
@@ -130,7 +136,8 @@ def _league():
         "colors": {"AAA": "#007A33", "BBB": "#0E2240", "CCC": "#CE1141"},
         "logos": {"AAA": "https://cdn.example/a.svg", "BBB": "https://cdn.example/b.svg",
                   "CCC": "https://cdn.example/c.svg"},
-        "fas": {"CCC": [{"n": "Free Agent Guy", "value": 10.0, "pos": "PG", "headshot": ""}]},
+        "fas": {"CCC": [{"n": "Free Agent Guy", "value": 10.0, "mv": 10.0, "pos": "PG",
+                          "headshot": ""}]},
         "teams": {
             "AAA": _team("Alpha City Aces", [
                 _player("Alpha One", 20.0, 5.0),
@@ -236,9 +243,17 @@ def test_every_figure_follows_the_engine(tmp_path):
     assert [by[a]["rosterAfter"] for a in "AAA BBB CCC".split()] == [14, 15, 14]
     assert (by["BBB"]["twBefore"], by["BBB"]["twAfter"]) == (0, 1)
     assert (by["CCC"]["twBefore"], by["CCC"]["twAfter"]) == (1, 0)
-    # market value: players only, in minus out, and it nets to zero
+    # a sign-and-trade is salary sent out but never left CCC's payroll; below
+    # the cap base year compensation does not shrink its matching credit
+    assert (by["CCC"]["sntOut"], by["CCC"]["sntCredit"]) == (pytest.approx(12.5),
+                                                             pytest.approx(12.5))
+    assert by["AAA"]["sntOut"] == by["BBB"]["sntOut"] == 0
+    # market value: what a team gets minus what it sends, the signed-and-traded
+    # free agent included (he was counted 0, which credited the team that gave
+    # him up), and it nets to zero
     assert [by[a]["value"] for a in "AAA BBB CCC".split()] == [
-        pytest.approx(8.0), pytest.approx(-7.5), pytest.approx(-0.5)]
+        pytest.approx(18.0), pytest.approx(-7.5), pytest.approx(-10.5)]
+    assert sum(by[a]["value"] for a in by) == pytest.approx(0)
     # the verdict is the engine's, message for message
     assert S["legal"] is res["legal"] is False
     assert [v["message"] for v in S["violations"]] == [v["message"] for v in res["violations"]]
@@ -269,14 +284,15 @@ def test_cap_status_reads_the_engines_lines(tmp_path):
     assert got["a1"].startswith("Over the tax, $0.0M under the first apron")
     assert got["a1+"].startswith("Over the first apron, ")
     assert got["a2"].startswith("Over the first apron, $0.0M under the second")
-    assert got["a2+"] == "Over the second apron by $0.0M"
+    # over a line by any amount never prints "$0.0M over": it rounds UP
+    assert got["a2+"] == "Over the second apron by $0.1M"
 
 
 # ── the closest fix ──────────────────────────────────────────────────────────
 
 FIX_BODY = r"""
 const out=[];
-const FAM=c=>/^MATCH_/.test(c)?["MATCH_APRON","MATCH_BELOW_APRON"]:[c];
+const KEY=c=>/^MATCH_/.test(c)?"MATCH":c;
 function verdict(pay,outA,inA,hard,extraOut){
   DATA.teams.AAA.committed=pay; DATA.teams.AAA.payroll=pay; DATA.teams.AAA.hard_cap=hard;
   DATA.teams.AAA.players=[{n:"Out One",salary:outA,value:0,two_way:false}];
@@ -287,9 +303,14 @@ function verdict(pay,outA,inA,hard,extraOut){
   if(extraOut>0) state.moves["P|AAA|Out Two"]={to:"BBB"};
   const trade=buildTrade(); return {trade,res:validateTrade(trade)};
 }
-const breaks=(r,code)=>r.violations.some(v=>v.team==="AAA"&&FAM(code).includes(v.code));
+const codes=r=>new Set(r.violations.filter(v=>v.team==="AAA").map(v=>KEY(v.code)));
+// a fix fails if its rule is still broken OR the fixed trade breaks anything
+// the staged trade did not (above the second apron a second outgoing contract
+// cleared MATCH_APRON and failed APRON2_AGGREGATION)
+const breaks=(r,code,base)=>{const c=codes(r); return c.has(KEY(code))||[...c].some(x=>!base.has(x));};
 for(const pay of PAYS) for(const outA of OUTS) for(const inA of INS) for(const hard of HARDS){
   const {trade,res}=verdict(pay,outA,inA,hard,0);
+  const base=codes(res);
   const S=tradeSummary(trade,res);
   for(const v of S.violations.filter(v=>v.team==="AAA"&&SALARY_FIX.includes(v.code))){
     const row={pay,outA,inA,hard,code:v.code,fix:v.fix};
@@ -297,13 +318,17 @@ for(const pay of PAYS) for(const outA of OUTS) for(const inA of INS) for(const h
     const M=(v.fix.match(/sends out \$([\d.]+)M more/)||[])[1];
     if(L!==undefined){
       const l=Number(L); row.less=l;
-      row.lessClears=!breaks(verdict(pay,outA,inA-l,hard,0).res,v.code);
-      row.lessTight=l<0.2||breaks(verdict(pay,outA,inA-(l-0.1),hard,0).res,v.code);
+      row.lessClears=!breaks(verdict(pay,outA,inA-l,hard,0).res,v.code,base);
+      row.lessTight=l<0.2||breaks(verdict(pay,outA,inA-(l-0.1),hard,0).res,v.code,base);
     }
     if(M!==undefined){
       const m=Number(M); row.more=m;
-      row.moreClears=!breaks(verdict(pay,outA,inA,hard,m).res,v.code);
-      row.moreTight=m<0.2||breaks(verdict(pay,outA,inA,hard,m-0.1).res,v.code);
+      const fixed=verdict(pay,outA,inA,hard,m);
+      row.moreClears=!breaks(fixed.res,v.code,base);
+      row.moreTight=m<0.2||breaks(verdict(pay,outA,inA,hard,m-0.1).res,v.code,base);
+      row.one=/ in one contract/.test(v.fix);
+      row.aboveA2=payAfter(fixed.trade.teams[0])>CFG.apron2+1e-9;
+      row.newCodes=[...codes(fixed.res)].filter(x=>!base.has(x));
     }
     out.push(row);
   }
@@ -315,7 +340,8 @@ JSON.stringify(out);
 def test_the_closest_fix_clears_its_rule_and_is_no_bigger_than_it_must_be(tmp_path):
     """Across every matching regime and both hard caps: apply the fix to the
     REAL trade (shrink the incoming salary, or send another player out) and ask
-    the engine again. Each amount clears the rule; $0.1M less does not."""
+    the engine again. Each amount clears the rule and breaks nothing the trade
+    did not already break; $0.1M less does not clear it."""
     c = CFG_JSON
     data = _league()
     pays = [120.0, 160.0, 190.0, 205.0, 212.0, 219.0, 230.0]
@@ -328,17 +354,29 @@ def test_the_closest_fix_clears_its_rule_and_is_no_bigger_than_it_must_be(tmp_pa
     codes = {r["code"] for r in rows}
     # the grid reaches every salary rule the summary sizes a fix for, but the
     # two sign-and-trade/exception ones, which need an S&T or a prior TPE
+    # (test_a_prior_season_exception_offers_matching_instead has that one)
     assert {"MATCH_APRON", "MATCH_BELOW_APRON", "HARD_CAP_EXCEEDED"} <= codes, codes
     assert len(rows) > 40, len(rows)
     for r in rows:
         assert r["fix"], f"no fix offered for {r}"
         assert "more" in r, f"sending out more salary always clears these rules: {r}"
         assert r["moreClears"], f"the fix does not clear the rule: {r}"
+        assert not r["newCodes"], f"the fix breaks another rule: {r}"
         assert r["moreTight"], f"the fix asks for more than it must: {r}"
+        # still above the second apron after it, the added salary must be ONE
+        # contract (the team cannot aggregate), and the hint says so; never
+        # otherwise
+        assert r["one"] == r["aboveA2"], r
         if "less" in r:
             assert r["lessClears"], f"the fix does not clear the rule: {r}"
             assert r["lessTight"], f"the fix asks for more than it must: {r}"
             assert r["less"] <= r["inA"] + 1e-9
+    # the case the review found: above the second apron, $6.0M more as a second
+    # contract (out $4M, in $10M) cleared matching and failed aggregation
+    worst = [r for r in rows if r["pay"] == 230.0 and r["outA"] == 4.0 and r["inA"] == 10.0
+             and r["hard"] is None and r["code"] == "MATCH_APRON"]
+    assert worst and worst[0]["more"] == pytest.approx(10.0) and worst[0]["one"], worst
+    assert any(r["one"] for r in rows) and not all(r["one"] for r in rows)
 
 
 def test_rules_that_are_not_about_salary_get_no_fix(tmp_path):
@@ -375,6 +413,12 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     p = _parse(html)
     text = " ".join(" ".join(p.chunks).split())
     assert "This trade doesn't work" in text and "Edit trade" in text
+    # a count of violations, worded like the status beside the button
+    k = len(res["violations"])
+    assert k >= 1 and f"It has {k} issue{'s' if k > 1 else ''}, listed below." in text
+    assert "rules of the 2023 CBA" not in text
+    # the sign-and-trade's salary is shown going out, with why payroll ignores it
+    assert "Sign-and-trade $12.5M out, not on the payroll" in text
     assert "Rules checked as of December 9, 2026" in text
     for v in res["violations"]:
         assert " ".join(v["message"].split()) in text
@@ -396,6 +440,10 @@ def test_the_summary_html_says_everything_and_escapes_names(tmp_path):
     tags = {(t, a.get("id")) for t, a in p.tags}
     assert ("button", "tsback") in tags and ("button", "sharebtn") in tags
     assert ("input", "shareurl") in tags
+    # Edit trade at the top AND at the foot: on a phone a three-team summary
+    # runs past two screens and Back leaves the page
+    backs = [a for t, a in p.tags if t == "button" and "tsback" in (a.get("class") or "")]
+    assert len(backs) == 2, backs
 
 
 def test_a_legal_summary_reads_trade_works(tmp_path):
@@ -404,7 +452,11 @@ def test_a_legal_summary_reads_trade_works(tmp_path):
     text = " ".join(" ".join(_parse(html).chunks).split())
     assert "Trade works" in text and "doesn't work" not in text
     assert "Why it doesn't work" not in text
-    assert "By HoopsValue market value, Alpha City Aces win this trade, adding $7.0M" in text
+    assert ("By HoopsValue market value, Alpha City Aces win this trade, coming out "
+            "$7.0M ahead.") in text
+    assert "surplus" not in text
+    assert ("It passes every rule HoopsValue checks: salary matching, the aprons, hard "
+            "caps, roster limits, the pick rules and trade dates.") in text
     assert "Under the cap" in text
 
 
@@ -423,6 +475,243 @@ JSON.stringify({idle:tradeStatus(null,false), ok:tradeStatus(ok,true),
     assert "Doesn't work: 2 issues" in got["two"]
     assert "disabled" in got["off"] and 'data-make="top"' in got["off"]
     assert "disabled" not in got["on"] and 'data-make="bottom"' in got["on"]
+
+
+# ── what the review of 8397426 found (2026-12-10) ───────────────────────────
+
+def _text(html: str) -> str:
+    return " ".join(" ".join(_parse(html).chunks).split())
+
+
+def _hc_case(tmp_path, committed, hard, label, outs, ins):
+    data = _league()
+    data["teams"]["AAA"] = _team("Alpha City Aces",
+                                 [_player(f"Out {i}", x) for i, x in enumerate(outs)],
+                                 committed=committed, hard_cap=hard, label=label)
+    data["teams"]["BBB"]["players"] = [_player(f"In {i}", x) for i, x in enumerate(ins)]
+    moves = {f"P|AAA|Out {i}": {"to": "BBB"} for i in range(len(outs))}
+    moves.update({f"P|BBB|In {i}": {"to": "AAA"} for i in range(len(ins))})
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    aaa = next(t for t in out["S"]["teams"] if t["abbr"] == "AAA")
+    return out, aaa, _text(out["html"])
+
+
+def test_a_hard_cap_the_trade_creates_is_the_one_on_the_card(tmp_path):
+    """HOU, hard-capped at the second apron, took back more than it sent: the
+    note capped it at the FIRST apron, and the card under it still read
+    "$221.7M (2nd apron), $16.3M under" with $3.6M of real room. The lowest
+    cap binds, and an uncapped team the trade caps gets the row too."""
+    c = CFG_JSON
+    out, aaa, text = _hc_case(tmp_path, 200.414, c["apron2"], "2nd apron", [7.0], [11.8])
+    assert out["S"]["legal"] and any(x["code"] == "HARDCAP_APRON1" for x in out["res"]["notes"])
+    assert (aaa["hardCap"], aaa["hardCapLabel"], aaa["hardCapNew"]) == (
+        pytest.approx(c["apron1"]), "1st apron", True)
+    assert (f"Hard cap $209.0M (1st apron, from this trade), "
+            f"${c['apron1'] - aaa['after']:.1f}M under") in text
+    # uncapped, combines two salaries under the second apron: capped there now
+    out, aaa, text = _hc_case(tmp_path, 218.137, None, "", [5.0, 5.0], [10.0])
+    assert out["S"]["legal"] and any(x["code"] == "HARDCAP_APRON2_AGG" for x in out["res"]["notes"])
+    assert (aaa["hardCap"], aaa["hardCapLabel"], aaa["hardCapNew"]) == (
+        pytest.approx(c["apron2"]), "2nd apron", True)
+    assert "Hard cap $221.7M (2nd apron, from this trade)" in text
+    # already capped LOWER: a new cap at a higher line changes nothing
+    out, aaa, text = _hc_case(tmp_path, 200.0, c["apron1"], "1st apron", [5.0, 5.0], [9.0])
+    assert any(x["code"] == "HARDCAP_APRON2_AGG" for x in out["res"]["notes"])
+    assert (aaa["hardCap"], aaa["hardCapNew"]) == (pytest.approx(c["apron1"]), False)
+    assert "Hard cap $209.0M (1st apron), $10.0M under" in text
+    # takes back less than it sends: no new cap, the old row as it was
+    out, aaa, text = _hc_case(tmp_path, 200.414, c["apron2"], "2nd apron", [13.0], [11.8])
+    assert not any(x["code"].startswith("HARDCAP") for x in out["res"]["notes"])
+    assert (aaa["hardCap"], aaa["hardCapNew"]) == (pytest.approx(c["apron2"]), False)
+    assert "Hard cap $221.7M (2nd apron), " in text and "from this trade" not in text
+    # over a cap by $40K reads "$0.1M over", never "$0.0M over"
+    out, aaa, text = _hc_case(tmp_path, 198.658, c["apron1"], "1st apron", [5.0], [15.4])
+    assert any(v["code"] == "HARD_CAP_EXCEEDED" for v in out["res"]["violations"])
+    assert "Hard cap $209.0M (1st apron), $0.1M over" in text
+    # two violations: the plural, and no claim that they are CBA rules
+    assert len(out["res"]["violations"]) == 2 and "It has 2 issues, listed below." in text
+
+
+def test_a_team_published_above_the_second_apron_is_told_so(tmp_path):
+    """DEN: $218.1M on the tax basis the site prices on, $224.8M on the apron
+    basis it published. The summary said "It clears ... the aprons" and "$3.5M
+    under the second" above a note saying the trade is prohibited outright on
+    that published basis. TEXT ONLY: no room figure is derived from it."""
+    data = _league()
+    data["teams"]["AAA"] = _team("Alpha City Aces", [
+        _player("Five A", 5.0), _player("Five B", 5.0), _player("Twelve", 12.0)],
+        committed=218.137)
+    data["teams"]["AAA"]["apron_salary"] = 224.8
+    data["teams"]["BBB"]["players"] = [_player("Ten", 10.0), _player("Twelve B", 12.0)]
+    agg = {"P|AAA|Five A": {"to": "BBB"}, "P|AAA|Five B": {"to": "BBB"},
+           "P|BBB|Ten": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], agg, html=True)
+    text = _text(out["html"])
+    assert out["S"]["legal"] and out["S"]["apronBlocked"] == ["AAA"]
+    assert any("prohibited outright" in x["message"] for x in out["res"]["notes"])
+    assert ("It works on the tax-basis salary HoopsValue uses. On AAA's published "
+            "apron-basis salary it would be prohibited outright; see Good to know.") in text
+    assert "It passes every rule" not in text
+    assert "$224.8M published, over the second apron before the trade" in text
+    aaa = next(t for t in out["S"]["teams"] if t["abbr"] == "AAA")
+    assert aaa["status"].startswith("Over the first apron")   # tax basis, untouched
+    # a one-for-one has no apron-2 note: the plain verdict, the row stays
+    one = {"P|AAA|Twelve": {"to": "BBB"}, "P|BBB|Twelve B": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], one, html=True)
+    text = _text(out["html"])
+    assert out["S"]["legal"] and out["S"]["apronBlocked"] == []
+    assert "It passes every rule HoopsValue checks" in text
+    assert "$224.8M published, over the second apron before the trade" in text
+    # published in the same band as the tax basis: no row, no caveat
+    data["teams"]["AAA"]["apron_salary"] = 219.0
+    out = _summary(tmp_path, data, ["AAA", "BBB"], agg, html=True)
+    assert out["S"]["apronBlocked"] == []
+    assert all(t["apronBasis"] == "" for t in out["S"]["teams"])
+    assert "Apron basis" not in out["html"]
+
+
+def test_a_sign_and_trade_carries_his_market_value(tmp_path):
+    """The free agent counted $0, so the winner line could name the team that
+    gave him up. Offseason (sign-and-trades are legal), $20.0M of market value
+    for a $20.0M player worth $5.0M."""
+    data = _league()
+    data["today"] = "2026-08-01"
+    data["fas"] = {"CCC": [{"n": "Star Free Agent", "value": 20.0, "mv": 20.0, "pos": "SG",
+                            "headshot": ""}]}
+    data["teams"]["AAA"]["players"] = [_player("Role Twenty", 20.0, 5.0)]
+    moves = {"F|CCC|Star Free Agent": {"to": "AAA", "salary": 20.0},
+             "P|AAA|Role Twenty": {"to": "CCC"}}
+    S = _summary(tmp_path, data, ["AAA", "CCC"], moves)["S"]
+    by = {t["abbr"]: t for t in S["teams"]}
+    assert S["legal"] is True, S["violations"]
+    assert (by["AAA"]["value"], by["CCC"]["value"]) == (pytest.approx(15.0), pytest.approx(-15.0))
+    assert S["winner"] == {"name": "Alpha City Aces", "value": pytest.approx(15.0)}
+    # no market value: he counts nothing, NOT the $2.1M his salary is seeded at
+    data["fas"]["CCC"][0].update({"value": 2.1, "mv": None})
+    S = _summary(tmp_path, data, ["AAA", "CCC"], moves)["S"]
+    by = {t["abbr"]: t for t in S["teams"]}
+    assert by["AAA"]["value"] == pytest.approx(-5.0)
+
+
+def test_the_page_ships_the_free_agents_market_value_apart_from_his_salary():
+    """`value` seeds the editable starting salary (2.1 when there is none), so
+    the market value rides in its own key, None when there is none."""
+    src = PAGE.read_text(encoding="utf-8")
+    assert '"value": round(f.get("value") or 2.1, 1),' in src
+    assert '"mv": round(f["value"], 1) if f.get("value") else None,' in src
+
+
+def test_cash_with_no_partner_yet_does_not_break_the_board(tmp_path):
+    """One team picked, cash typed: buildTrade threw on tt[undefined] and every
+    later render (tabs, + Add team, the x) threw with it."""
+    body = r"""
+state.teams=["AAA",""]; state.moves={}; state.cash={AAA:"2"};
+const a=buildTrade();
+state.teams=["AAA","",""];
+const b=buildTrade();
+state.teams=["AAA","BBB"];
+const c=buildTrade();
+JSON.stringify({a:a.teams.map(t=>[t.abbr,t.cash_out,t.cash_to||null]), b:b.teams.length,
+  c:c.teams.map(t=>[t.abbr,t.cash_out,t.cash_in,t.cash_to||null])});
+"""
+    got = _run(_league(), body, tmp_path, "cash_one")
+    assert got["a"] == [["AAA", 0, None]]
+    assert got["b"] == 1
+    # with a partner the same cash goes to it
+    assert got["c"] == [["AAA", 2, 0, "BBB"], ["BBB", 0, 2, None]]
+    # and a lone team never gets a status or a Make trade button
+    r = _render_src()
+    assert r.index("if(n<2){") < r.index('<div class="tradebar')
+
+
+TPE_PRIOR_BODY = r"""
+function go(moves){ state.teams=["AAA","BBB"]; state.cash={}; state.moves=moves;
+  const trade=buildTrade(), res=validateTrade(trade); return {trade,res,S:tradeSummary(trade,res)}; }
+const aaa=r=>r.violations.filter(v=>v.team==="AAA").map(v=>v.code).sort();
+const fixOf=r=>(r.S.violations.find(v=>v.code==="TPE_PRIOR_APRON1")||{}).fix;
+const out={};
+// absorbs $6.9M into last season's $7.0M exception, sends nothing back
+let r=go({"P|BBB|Absorbed":{to:"AAA",tpe:true}});
+out.solo={codes:aaa(r.res),fix:fixOf(r)};
+const m=Number((out.solo.fix.match(/sending out \$([\d.]+)M more/)||[])[1]);
+out.m=m;
+// do what it says: turn the exception off, send that much out, ask again
+DATA.teams.AAA.players.push({n:"Extra",salary:m,value:0,two_way:false});
+out.applied=aaa(go({"P|BBB|Absorbed":{to:"AAA"},"P|AAA|Extra":{to:"BBB"}}).res);
+DATA.teams.AAA.players.push({n:"Short",salary:Math.round((m-0.1)*10)/10,value:0,two_way:false});
+out.short=aaa(go({"P|BBB|Absorbed":{to:"AAA"},"P|AAA|Short":{to:"BBB"}}).res);
+// one for one: the $7.6M going out already matches the $6.9M coming in
+r=go({"P|BBB|Absorbed":{to:"AAA",tpe:true},"P|AAA|Out One":{to:"BBB"}});
+out.pair={codes:aaa(r.res),fix:fixOf(r)};
+out.pairApplied=aaa(go({"P|BBB|Absorbed":{to:"AAA"},"P|AAA|Out One":{to:"BBB"}}).res);
+JSON.stringify(out);
+"""
+
+
+def test_a_prior_season_exception_offers_matching_instead(tmp_path):
+    """The only salary fix for TPE_PRIOR_APRON1 is getting under the first
+    apron: it asked ORL for $18.2M where matching the player needed $6.9M,
+    and for $10.6M on a trade that already matched with the toggle off."""
+    data = _league()
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Out One", 7.6)], committed=220.0)
+    data["teams"]["AAA"]["tpes"] = [{"amt": 7.0, "player": "Old Guy", "prior": True, "snt": False}]
+    data["teams"]["BBB"]["players"] = [_player("Absorbed", 6.9)]
+    got = _run(data, TPE_PRIOR_BODY, tmp_path, "tpe_prior")
+    assert got["solo"]["codes"] == ["TPE_PRIOR_APRON1"]
+    assert got["solo"]["fix"] == (
+        "To clear this, AAA sends out $17.9M more salary. Or turn off via TPE and match "
+        "the salary instead, sending out $6.9M more.")
+    assert got["applied"] == [], "the matching route it names does not work"
+    assert got["short"] == ["MATCH_APRON"], "the matching route asks for more than it must"
+    assert got["pair"]["codes"] == ["TPE_PRIOR_APRON1"]
+    assert got["pair"]["fix"] == (
+        "To clear this, AAA sends out $10.3M more salary. Or turn off via TPE and match "
+        "the salary instead: what AAA sends out already covers it.")
+    assert got["pairApplied"] == []
+    # just over the first apron the salary fix is the SMALLER one, and the
+    # matching route is not offered ($3.4M to match against $2.9M to get under)
+    data["teams"]["AAA"]["committed"] = data["teams"]["AAA"]["payroll"] = 205.0
+    got = _run(data, TPE_PRIOR_BODY, tmp_path, "tpe_prior_205")
+    assert got["solo"]["fix"] == (
+        "To clear this, AAA takes back $2.9M less salary or sends out $2.9M more."), got["solo"]
+
+
+def test_a_matching_fix_says_matched_salary_when_some_goes_into_an_exception(tmp_path):
+    """Cutting the player absorbed into an exception never helps matching; the
+    hint is sized on matched salary and now says so. AAA also finishes at 15
+    standard contracts, so the 'less' ghost must not read as a 16th."""
+    data = _league()
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Five", 5.0)], committed=195.0)
+    data["teams"]["AAA"]["tpes"] = [{"amt": 15.0, "player": "New Guy", "prior": False,
+                                     "snt": False}]
+    data["teams"]["BBB"]["players"] = [_player("Absorbed", 15.0), _player("Matched", 12.0)]
+    moves = {"P|BBB|Absorbed": {"to": "AAA", "tpe": True}, "P|BBB|Matched": {"to": "AAA"},
+             "P|AAA|Five": {"to": "BBB"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    assert next(t for t in out["S"]["teams"] if t["abbr"] == "AAA")["rosterAfter"] == 15
+    v = next(v for v in out["S"]["violations"] if v["code"] == "MATCH_APRON")
+    assert v["fix"] == (
+        "To clear this, AAA takes back $7.0M less matched salary (salary going into a "
+        "trade exception does not count) or sends out $7.0M more.")
+    # without an exception in the trade, the plain words
+    moves["P|BBB|Absorbed"] = {"to": "AAA"}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    v = next(v for v in out["S"]["violations"] if v["code"] == "MATCH_APRON")
+    assert "less salary" in v["fix"] and "matched salary" not in v["fix"]
+
+
+def test_an_open_summary_survives_a_remount_of_the_frame():
+    """A theme toggle mounts a new frame document; the open summary is parked
+    on the parent window, keyed by the trade, and taken back at load."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    st = _lift(src, "function stashSummary(open){", "\n}")
+    assert "window.parent.__tmSummary={tok:serialize(),scroll:tmScroll,opener:tmOpener}" in st
+    assert "delete window.parent.__tmSummary" in st
+    assert "stashSummary(true)" in _lift(src, "function openSummary(){", "\n}")
+    assert "stashSummary(false)" in _lift(src, "function closeSummary(){", "\n}")
+    tail = src[src.index("if(DATA.initial) restore(DATA.initial);"):]
+    i = tail.index("s.tok===serialize()")
+    assert i < tail.index("render();"), "the summary must be taken back BEFORE the first render"
 
 
 # ── wiring (source tripwires; the browser check is the real test) ───────────
@@ -511,6 +800,15 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     tint = re.search(r"\.tsteam\{[^}]*color-mix\(in srgb,var\(--tc,var\(--teal\)\) (\d+)%,var\(--panel\)\)",
                      src)
     assert tint, "the team card lost its tint"
+    # Copy trade link and the pick badges the summary shows (white on teal was
+    # 1.9:1 dark, 2.8:1 light; white on grey and blue 3.2:1 dark)
+    share = re.search(r"\.sharerow button\{background:var\(--teal\);color:(#[0-9a-fA-F]{6})", src)
+    assert share, "Copy trade link lost its ink"
+    rnd = re.search(r"\.pkrnd\{[^}]*background:var\(--teal\);color:(#[0-9a-fA-F]{6})", src)
+    assert rnd, "the round badge lost its ink"
+    r2 = re.search(r"\.pkrnd\.r2\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
+    sw = re.search(r"\.pkrnd\.sw\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
+    assert r2 and sw, "a pick badge lost its ink"
     worst = []
     for theme, tok in _themes():
         panel = tok["panel"]
@@ -534,6 +832,10 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "figures label": (tok["fg4"], panel),
             "item line": (tok["fg2"], tok["card"]),
             "citation": (tok["fg4"], panel),
+            "copy link": (_rgb(share.group(1)), tok["teal"]),
+            "round 1 badge": (_rgb(rnd.group(1)), tok["teal"]),
+            "round 2 badge": (tok[r2.group(2)], tok[r2.group(1)]),
+            "swap badge": (tok[sw.group(2)], tok[sw.group(1)]),
         }
         for ab, h in TEAM_HEX.items():
             top = _mix(_rgb(h), panel, int(tint.group(1)) / 100)   # the tint at its strongest
