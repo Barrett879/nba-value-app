@@ -254,7 +254,7 @@ def test_touch_screens_get_bigger_nav_targets_and_no_zoom():
     m = re.search(r"@media \(pointer: coarse\) \{(.*?)\n    \}\n", utils.COMMON_CSS, re.S)
     assert m
     block = m.group(1)
-    assert '.top-nav a::before { content: ""; position: absolute; inset: -8px -2px; }' in block
+    assert '.top-nav > a::before { content: ""; position: absolute; inset: -8px -2px; }' in block
     assert ".hv-ns > input { font-size: 16px; }" in block      # iPads are wider than 1000px
 
 

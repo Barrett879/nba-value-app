@@ -2642,8 +2642,10 @@ COMMON_CSS = """
        And 16px in the nav search at any width: an iPad in landscape is wider
        than 1000px, where the box is 12.8px, and Safari zoomed on focus. */
     @media (pointer: coarse) {
-        .top-nav a { position: relative; }
-        .top-nav a::before { content: ""; position: absolute; inset: -8px -2px; }
+        /* "> a": the section links only. The search results are anchors
+           inside .top-nav too, and they need no help. */
+        .top-nav > a { position: relative; }
+        .top-nav > a::before { content: ""; position: absolute; inset: -8px -2px; }
         .hv-ns > input { font-size: 16px; }
     }
 
@@ -3512,6 +3514,14 @@ _FOOTER_HTML = f"""
 .hv-foot-ico {{ display:inline-flex; line-height:0; }}
 .hv-foot-ico svg {{ width:15px; height:15px; fill:var(--fg-3); transition:fill .12s ease; }}
 .hv-foot-ico:hover svg {{ fill:var(--fg-1); }}
+/* Touch screens: the footer links were ~22px tall and the X icon a 15px
+   target beside the @HoopsValue link. Padding grows the tap area; the
+   negative margin keeps the row where it was. */
+@media (pointer: coarse) {{
+  .hv-foot-bottom a, .hv-foot-top a {{ display:inline-block; padding:0.55rem 0.2rem;
+      margin:-0.55rem 0; }}
+  .hv-foot-ico {{ padding:0.7rem; margin:-0.7rem; }}
+}}
 </style>
 <div class="hv-footer">
   <div class="hv-foot-top">Enjoying HoopsValue? <a href="mailto:contact@hoopsvalue.com">Share feedback</a></div>
