@@ -572,10 +572,12 @@ body{background:transparent;color:var(--fg1);
    ink that sits on it is checked at AA for all 30 teams in both themes
    (test_every_colour_the_summary_adds_reads_at_aa): that is why the figure
    labels are --fg3, not --fg4 (4.05:1 on the Lakers' tint), and the green is
-   65% --good, not 70% (4.36:1). The team colour's 3px border runs all the way
+   65% --good, not 70% (4.36:1). The team colour's border runs all the way
    round (Barrett, 2026-12-10: "make the border around the top go all the way
-   around the box"); it was the top edge only, over a grey 1px. */
-.tsteam{min-width:0;border:3px solid var(--tc,var(--teal));
+   around the box"; it was a 3px top edge over a grey 1px), 2px and 60% into
+   the panel, since 3px of the full colour all round was "a little less harsh"
+   away from right. */
+.tsteam{min-width:0;border:2px solid color-mix(in srgb,var(--tc,var(--teal)) 60%,var(--panel));
   border-radius:14px;padding:.8rem .85rem .85rem;display:flex;flex-direction:column;
   background:color-mix(in srgb,var(--tc,var(--teal)) 10%,var(--panel))}
 .tstop{min-width:0}
