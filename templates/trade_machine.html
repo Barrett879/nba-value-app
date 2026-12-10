@@ -411,9 +411,13 @@ body{background:transparent;color:var(--fg1);
 .pkwrap img{width:40px;height:40px;object-fit:contain}
 /* Badge ink clears AA on its own fill in both themes: dark ink on teal (white
    was 1.9:1 dark, 2.8:1 light), the panel colour on grey and blue (white was
-   3.2:1 on both in the dark theme). The summary reuses these badges. */
+   3.2:1 on both in the dark theme). The summary reuses these badges.
+   line-height is the height INSIDE the border: box-sizing is border-box, so
+   the 18px includes the 1.5px border twice, and an 18px line box overhung the
+   15px inside and set the digit 1.45px below the circle's centre (Barrett,
+   2026-12-10: "the 2 isn't centered"). Measured after: within 0.1px. */
 .pkrnd{position:absolute;bottom:-3px;right:-5px;width:18px;height:18px;border-radius:50%;
-  background:var(--teal);color:#062320;font-size:.7rem;font-weight:800;line-height:18px;
+  background:var(--teal);color:#062320;font-size:.7rem;font-weight:800;line-height:15px;
   text-align:center;border:1.5px solid var(--card)}
 .pkrnd.r2{background:var(--fg4);color:var(--panel)}
 .pkrnd.sw{background:var(--blue);color:var(--panel);font-size:.7rem;cursor:help}

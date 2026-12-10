@@ -1212,6 +1212,19 @@ def test_render_puts_the_details_under_the_bottom_bar():
     assert r.index("return;", i) < r.index(call)
 
 
+def test_the_round_badge_centres_its_digit():
+    """Barrett, 2026-12-10: "the 2 isn't centered". The page is border-box, so
+    the badge's 18px includes its border; a line box as tall as the whole
+    badge overhung the space inside the border and set the digit 1.45px low.
+    The line box must be exactly the inside height."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert "*{box-sizing:border-box" in src
+    rule = src[src.index(".pkrnd{"):src.index("}", src.index(".pkrnd{"))]
+    px = lambda prop: float(re.search(prop + r":([\d.]+)px", rule).group(1))
+    border = float(re.search(r"border:([\d.]+)px solid", rule).group(1))
+    assert px("width") == px("height")
+    assert px("line-height") == px("height") - 2 * border, rule
+
 # ── colour: every pair the summary adds clears AA ────────────────────────────
 
 def _rgb(h: str) -> list:
