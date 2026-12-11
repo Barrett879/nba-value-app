@@ -149,6 +149,10 @@ _pos_map = _ts.load_player_positions()
 #                           nothing saying so (60 players on 2026-11-13,
 #                           four centres and six point guards among them)
 _posov_idx, _roster_pos = position_layers(CUR)
+# The suitor MODEL keeps its own positions (the hand-set file, then the curated
+# files): the roster-first layer above is a display rule (2026-12-11), and the
+# live Contract Predictor's suitors never see it either.
+_posov_model, _ = position_layers(CUR, roster_first=False)
 
 
 def _pos(name: str) -> str:
@@ -383,7 +387,7 @@ _detect = _ns["detect_caveats"]
 _full = _ns["build_ranked_projected"](CUR).copy()
 # build_rosters needs a position column on the ranked frame; add the curated one.
 _full["pos"] = _full["Player"].map(
-    lambda n: _posov_idx.get(str(n))
+    lambda n: _posov_model.get(str(n))
     or _ts.resolve_position(str(n), "", _pos_map, _roster_pos))
 try:
     _next_c = _ns["fetch_next_year_contracts"](_ns["season_to_espn_year"](CUR), cache_v=7)
@@ -496,7 +500,7 @@ def render_player(p: dict) -> bool:
     if _SUIT:
         try:
             _rost = _ROST[_ROST["player"].map(normalize) != normalize(name)]
-            _pos_ts = _posov_idx.get(name) or _ts.resolve_position(
+            _pos_ts = _posov_model.get(name) or _ts.resolve_position(
                 name, f.get("position_detailed") or f.get("position") or "",
                 _pos_map, _roster_pos)
             _sui = _ts.rank_suitors(

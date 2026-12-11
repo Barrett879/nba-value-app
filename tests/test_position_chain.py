@@ -327,6 +327,11 @@ _SHOWS_A_POSITION = ["app.py", "pages/Rosters.py", "pages/Rankings.py",
 # The two that resolve a position WITHOUT resolve_position, so the AST walk
 # below has nothing to anchor on and they are checked by call instead.
 _BY_CALL = {"pages/Rosters.py", "pages/Trade_Machine.py"}
+# What counts as consulting the hand-set file. _posov_model is scripts/
+# build_static.py's suitor-model layer: position_layers(CUR, roster_first=
+# False), the hand-set file without the roster-first display layer
+# (test_the_static_suitor_model_keeps_its_own_positions pins where it comes from).
+_CONSULTS = ("_posov_idx.get(", "_posov_model.get(")
 
 
 @pytest.mark.parametrize("rel", _SHOWS_A_POSITION)
@@ -354,7 +359,7 @@ def test_every_displayed_position_applies_the_overrides(rel):
     exprs = _enclosing_exprs(ROOT / rel)
     assert exprs, f"{rel}: no expression contains a resolve_position call"
     unguarded = [e for e in exprs
-                 if "_posov_idx.get(" not in e and "_curated_pos_map(" not in e]
+                 if not any(g in e for g in _CONSULTS) and "_curated_pos_map(" not in e]
     # an enclosing Call node is reported as well as the BoolOp around it, so
     # only fail when NO expression at that site consults the override
     by_site = {}
@@ -362,7 +367,7 @@ def test_every_displayed_position_applies_the_overrides(rel):
         if c["token"] in (e[1] for e in _EXEMPT):
             continue
         hits = [e for e in exprs if c["src"] in e]
-        by_site[c["lineno"]] = any("_posov_idx.get(" in h for h in hits)
+        by_site[c["lineno"]] = any(g in h for g in _CONSULTS for h in hits)
     assert by_site, f"{rel}: every resolve_position call is exempt; check _EXEMPT"
     bad = [ln for ln, ok in by_site.items() if not ok]
     assert not bad, (
@@ -802,3 +807,96 @@ def test_every_rendered_position_goes_through_the_shared_function(rel):
     assert not bad, (
         f"{rel} renders a position without the shared resolver at: "
         + "; ".join(f"line {ln}: {src!r}" for ln, src in bad))
+
+
+# ── the roster file first, on the board side too (Barrett, 2026-12-10) ───────
+@pytest.fixture
+def _no_injury_swaps(monkeypatch):
+    """position_overrides() resolves its alt rows on fetch_injuries, which can
+    refresh from ESPN and save over the tracked cache/injuries_v1.pkl."""
+    import utils
+    cached = utils.position_overrides          # the real one, which a test may patch over
+    monkeypatch.setattr(utils, "fetch_injuries", lambda *a, **k: {})
+    cached.clear()
+    yield
+    cached.clear()
+
+
+def test_the_first_layer_is_the_hand_set_file_then_the_roster(monkeypatch, _no_injury_swaps):
+    """A disagreement on purpose: the curated map, the roster file and the
+    hand-set file each say something different, and the order is the rule."""
+    import utils
+    monkeypatch.setattr(utils, "position_overrides", lambda: {"Over Ridden": "PF/C"})
+    monkeypatch.setattr(utils, "master_roster_pos_rows", lambda path=None: [
+        ("Over Ridden", "C"), ("Roster Guy", "SF/SG"), ("Group Guard", "G"),
+        ("Dash Guy", "—"), ("Blank Guy", "")])
+    first = utils.current_position_index()
+    assert first.get("Over Ridden") == "PF/C"           # the hand-set file wins
+    assert first.get("Roster Guy") == "SF/SG"           # the roster's own order, raw
+    for nm in ("Group Guard", "Dash Guy", "Blank Guy"):  # no real spot: left out
+        assert first.get(nm) is None, nm
+    # on a board page the roster now beats the curated 2K map...
+    pos2k = {"roster guy": "PG", "group guard": "SG/PG"}
+    pick = lambda n: first.get(n) or ts.resolve_position(n, "", pos2k, None)
+    assert pick("Roster Guy") == "SF/SG"
+    # ...and a group label still resolves through the curated files, to spots
+    assert pick("Group Guard") == "SG/PG"
+
+
+def test_the_board_pages_read_what_teams_shows(_no_injury_swaps):
+    """Every player the roster file gives a specific position reads, through
+    the gate the four board pages use, exactly what /Rosters shows him at.
+
+    Looked up by the BOARD's spelling, the key those pages hold ("Herbert
+    Jones", "CJ McCollum"), which reaches the roster's ("Herb Jones", "C.J.
+    McCollum") only through the name matcher's punctuation and first-name
+    stages. Looking up by the roster's own spelling cannot fail that way."""
+    import utils
+    first, _ = utils.position_layers(utils.SEASONS[0])
+    idx = utils.position_override_index()
+    board = utils.current_name_index()
+    rows = utils.master_roster_pos_rows()
+    assert len(rows) > 500
+    checked, differ, renamed = 0, [], set()
+    for nm, pos in rows:
+        teams = utils.display_position(nm, pos, idx)
+        if not ts._spot_parts(teams):
+            continue                    # a bare G/F: the board resolves it to spots
+        shown = board.get(nm)
+        if not shown:
+            continue                    # not on the board: no board page shows him
+        checked += 1
+        if shown != nm:
+            renamed.add(shown)
+        if first.get(shown) != teams:
+            differ.append((nm, shown, teams, first.get(shown)))
+    assert checked > 450
+    assert not differ, differ[:10]
+    # the matcher's first-name stage is among what was checked
+    assert {"Herbert Jones", "Nic Claxton", "CJ McCollum"} <= renamed, sorted(renamed)[:20]
+    # the examples from the audit that started this
+    assert first.get("C.J. McCollum") == "PG/SG" and first.get("CJ McCollum") == "PG/SG"
+    assert first.get("Rui Hachimura") == "PF/SF"
+
+
+def test_the_static_suitor_model_keeps_its_own_positions(monkeypatch, _no_injury_swaps):
+    """The roster-first layer is a DISPLAY rule. scripts/build_static.py feeds
+    positions into the suitor model (every team's roster needs, and each free
+    agent's fit), which the live Contract Predictor keeps on the curated
+    files; reading the roster first there moved 21 suitor-model positions
+    (review, 2026-12-11). It asks the gate for the hand-set layer alone."""
+    import utils
+    monkeypatch.setattr(utils, "position_overrides", lambda: {"Over Ridden": "PF/C"})
+    monkeypatch.setattr(utils, "master_roster_pos_rows", lambda path=None: [
+        ("Over Ridden", "C"), ("Roster Guy", "SF/SG")])
+    shown, _ = utils.position_layers(utils.SEASONS[0])
+    model, _ = utils.position_layers(utils.SEASONS[0], roster_first=False)
+    assert shown.get("Roster Guy") == "SF/SG" and model.get("Roster Guy") is None
+    assert shown.get("Over Ridden") == model.get("Over Ridden") == "PF/C"
+    old, _ = utils.position_layers("1999-00", roster_first=False)
+    assert old.get("Over Ridden") is None
+    src = (ROOT / "scripts" / "build_static.py").read_text(encoding="utf-8")
+    assert "_posov_model, _ = position_layers(CUR, roster_first=False)" in src
+    assert "lambda n: _posov_model.get(str(n))" in src
+    assert "_pos_ts = _posov_model.get(name) or _ts.resolve_position(" in src
+    assert "_posov_idx.get(str(n))" not in src and "_pos_ts = _posov_idx" not in src

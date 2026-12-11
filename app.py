@@ -24,6 +24,8 @@ from utils import (
     fmt_next_contract, classify_fa_status,
     season_to_espn_year,
     normalize,
+    player_param_key,
+    _apply_name_canon,
     SEASONS,
     DEFAULT_MIN_THRESHOLD,
     get_all_player_names,
@@ -468,6 +470,9 @@ with _search_col:
         unsafe_allow_html=True,
     )
     _all_player_names = get_all_player_names() or []
+    # every name the site can show, so a link to a historical player is never
+    # sent to a modern namesake (utils.player_param_key)
+    _known_player_keys = {normalize(str(n)) for n in _all_player_names}
     # Mirror a ?player= deep link into the search box: resolve the param the
     # same way the hub does (normalized-name match) and seed the widget key
     # ONCE, before the box is built, so box and hub agree on shared-link
@@ -476,7 +481,9 @@ with _search_col:
     # run, and never reorder the options.
     _qp_option = None
     if "player" in st.query_params:
-        _qp_norm = normalize(st.query_params.get("player", ""))
+        # the named player, or a current player's other spelling ("C.J.
+        # McCollum" from Teams before 2026-12-11): utils.player_param_key
+        _qp_norm = player_param_key(st.query_params.get("player", ""), _known_player_keys)
         _qp_option = next(
             (str(n) for n in _all_player_names if normalize(str(n)) == _qp_norm), None)
     if _qp_option and "home_search_select" not in st.session_state:
@@ -666,6 +673,11 @@ def _hub_career() -> pd.DataFrame:
             df["PLAYER_ID"] = df["Player"].map(normalize).factorize()[0]
         except Exception:
             return pd.DataFrame(columns=cols + ["norm"])
+    # data/name_canon.csv on read, as build_raw applies it: the parquet keeps
+    # the spelling of the night it was built, so without this a decision (the
+    # NBA feed's "Terrence Shannon Jr" is "Terrence Shannon Jr.") showed in
+    # the Career Twins list a night late, beside the corrected panel.
+    df = _apply_name_canon(df)
     df["norm"] = df["Player"].map(normalize)
     return df
 
@@ -859,7 +871,7 @@ def _hub_dead_money() -> dict:
     what makes it safe to show waived players on the free-agent board at all."""
     out = {}
     try:
-        with open(Path(__file__).parent / "data" / "dead_money_2026_27.csv") as fh:
+        with open(Path(__file__).parent / "data" / "dead_money_2026_27.csv", encoding="utf-8") as fh:
             for r in _csv.DictReader(l for l in fh if l.strip()
                                      and not l.lstrip().startswith("#")):
                 if r.get("player") and r.get("amount_M"):
@@ -1055,7 +1067,7 @@ if not _hub_df.empty:
 # ── Selection from ?player= ──────────────────────────────────────────────────
 _sel = None
 if "player" in st.query_params:
-    _sel = _by_norm.get(normalize(st.query_params.get("player", "")))
+    _sel = _by_norm.get(player_param_key(st.query_params.get("player", ""), _known_player_keys))
 
 # ── Hub panel — four quadrants ────────────────────────────────────────────────
 # Q1 Right Now (score/rank/contract) · Q2 Career (scores + contracts by season)

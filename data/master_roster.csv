@@ -1,4 +1,8 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-11, spelling only: two notes now name players as every page does
+# (Dennis Schröder in Tre Mann's, Luguentz Dort in Zaccharie Risacher's). The player
+# column keeps this file's own spellings, which are lookup keys; utils.display_name
+# decides what a page shows. WHAT THIS LINE DOES NOT CLAIM: no row was re-checked.
 # Corrected 2026-12-10: Lawson Lovering's MEM row stays free_agent, which is right
 # again from 2026-12-07, and its note now records the deal this file missed: a
 # 10-day hardship contract with MEM, signed 2026-11-27, that ended 2026-12-07
@@ -191,7 +195,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,DAL,Daniel Gafford,17.26,standard,C,Vet extension through 2028-29
 ,DAL,Santi Aldama,17.01,standard,PF/SF,"Acquired from MEM in July 8, 2026 six-team trade (AJ Johnson + 2030 1st + 2nds out); 2027-28 team option $17.0M"
 ,DAL,Cooper Flagg,14.52,standard,SF/PF,"2025 No. 1 pick, yr 2; 2027-28 club option due 10/31/26"
-,DAL,Zaccharie Risacher,13.83,standard,SF/PF,"Acquired from ATL July 20, 2026 in 3-team Lu Dort deal (Nembhard + 2027 2nd out); rookie scale yr 3"
+,DAL,Zaccharie Risacher,13.83,standard,SF/PF,"Acquired from ATL July 20, 2026 in 3-team Luguentz Dort deal (Nembhard + 2027 2nd out); rookie scale yr 3"
 ,DAL,Caleb Martin,10,standard,SG/SF,Cap hit incl. likely incentives (base $8.96M); 2027-28 player option $9.4M
 ,DAL,Naji Marshall,9.43,standard,SF/PF,Final year
 ,DAL,Max Christie,8.29,standard,SG/SF,2027-28 player option $8.9M
@@ -598,7 +602,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,WAS,Tre Johnson,8.65,standard,SG/SF,"2025 No. 6, yr 2; TO 2027-28"
 ,WAS,Deandre Ayton,8.1,standard,C,traded from LAL 7/7/26; expiring
 ,WAS,Khris Middleton,5.59,standard,PF/SF,signed 3yr/$17.6M as FA 7/8/26 (partial gtd yrs 2-3)
-,WAS,Tre Mann,8,standard,PG/SG,"acquired 8/20/26 in the five-team Watson deal (the 8/14 CHA-CLE Schroder swap folded in, rerouting Mann to WAS); $8M expiring + $8M 2027-28 team option (non-gtd); WAS also got LAC 2027 2nd + cash"
+,WAS,Tre Mann,8,standard,PG/SG,"acquired 8/20/26 in the five-team Watson deal (the 8/14 CHA-CLE Schröder swap folded in, rerouting Mann to WAS); $8M expiring + $8M 2027-28 team option (non-gtd); WAS also got LAC 2027 2nd + cash"
 ,WAS,Bub Carrington,4.9,standard,PG/SG,"2024 No. 14, yr 3; TO 2027-28"
 ,WAS,Will Riley,3.69,standard,PF/SF,"2025 No. 21, yr 2; TO 2027-28"
 ,WAS,Kyshawn George,3.11,standard,SF/SG,"2024 No. 24, yr 3; TO 2027-28"

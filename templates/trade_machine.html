@@ -1191,6 +1191,14 @@ function serialize(){
   if(!m.length&&!c.length) return null;
   return b64uEnc(JSON.stringify({v:1,t:picked(),m,c}));
 }
+// The last resort for a link's name: folded (accents, case, punctuation, a
+// trailing Jr./Sr./II/III), so a later respelling of a player cannot drop his
+// leg from links already shared. One team's roster never holds two names
+// that fold alike.
+const linkKey=s=>String(s==null?"":s).replace(/[Đđ]/g, "dj").replace(/[Łł]/g, "l").replace(/[Øø]/g, "o").replace(/ı/g, "i").replace(/ß/g, "ss").replace(/[Ææ]/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+(jr|sr|ii|iii|iv|v)$/,"").replace(/\s+/g," ").trim();
+const findNamed=(list,id)=>list.find(p=>p.n===id||p.a===id)
+  ||list.find(p=>linkKey(p.n)===linkKey(id)||(p.a!=null&&linkKey(p.a)===linkKey(id)));
 function restore(token){
   try{
     const o=JSON.parse(b64uDec(token));
@@ -1200,14 +1208,21 @@ function restore(token){
     state.teams=t; state.moves={}; state.cash={}; state.order={}; state.tab={};
     for(const [kind,src,id,dest] of (o.m||[])){
       if(!DATA.teams[src]||!DATA.teams[dest]||!t.includes(src)||!t.includes(dest)) continue;
+      // A link names a player by the spelling the card had when it was made.
+      // Cards now show the accurate one (utils.display_name) and keep the old
+      // as `a`, so a link from before the respelling ("Nikola Jokic") finds
+      // "Nikola Jokić" and the move is re-keyed to the name on the card. A
+      // later respelling leaves no alias, so findNamed falls back to the
+      // folded name (linkKey) rather than dropping the leg.
       if(kind==="P"||kind==="T"){
-        if(DATA.teams[src].players.some(p=>p.n===id))
-          state.moves["P|"+src+"|"+id]={to:dest,swap:false,tpe:kind==="T"};
+        const p=findNamed(DATA.teams[src].players,id);
+        if(p) state.moves["P|"+src+"|"+p.n]={to:dest,swap:false,tpe:kind==="T"};
       }else if(kind==="F"||kind==="G"){
         const at=String(id).lastIndexOf("@");
         const nm=String(id).slice(0,at), sal=Number(String(id).slice(at+1));
-        if(at>0&&sal>0&&(DATA.fas&&DATA.fas[src]||[]).some(x=>x.n===nm))
-          state.moves["F|"+src+"|"+nm]={to:dest,swap:false,salary:sal,tpe:kind==="G"};
+        const fa=findNamed(DATA.fas&&DATA.fas[src]||[],nm);
+        if(at>0&&sal>0&&fa)
+          state.moves["F|"+src+"|"+fa.n]={to:dest,swap:false,salary:sal,tpe:kind==="G"};
       }else{
         const [yr,org,rnd]=String(id).split(":");
         let idx=DATA.teams[src].picks.findIndex(p=>String(p.year)===yr&&p.origin===org

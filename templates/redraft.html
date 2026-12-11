@@ -524,7 +524,9 @@ const whoTitle = p => {
 const POS_GROUP = {G: ["PG", "SG"], F: ["SF", "PF"]};
 const posSpots = p => (p.pos || "").split("/").flatMap(x => POS_GROUP[x.trim()] || [x.trim()]);
 // Search ignores accents on both sides: "jokic" finds Jokić, "sengun" Şengün
-const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Letters NFD cannot take apart are spelled out first, the way the roster
+// file writes them in ASCII: Đ is "dj" (Djurisic), Ł "l", Ø "o".
+const fold = s => String(s).replace(/[Đđ]/g, "dj").replace(/[Łł]/g, "l").replace(/[Øø]/g, "o").replace(/ı/g, "i").replace(/ß/g, "ss").replace(/[Ææ]/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const ORD = n => n + (["th","st","nd","rd"][(n % 100 - n % 10 !== 10) * (n % 10)] || "th");
 const byId = {};

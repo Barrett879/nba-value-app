@@ -31,7 +31,7 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import (all_seasons_path, NameIndex, _headshot_id_map,   # noqa: E402
-                   normalize, primary_team, team_identity)
+                   normalize, primary_team, team_identity, _apply_name_canon, name_keys)
 
 LADDER_SEASON = "2025-26"
 PER_SEASON = 40           # deep enough for a 30-team draft, small enough to ship
@@ -85,8 +85,42 @@ def season_team(name: str, season: str, board_team, board_gp, stints: dict):
     return tm, "board"
 
 
+def headshot_finder(ids: dict, pool_names):
+    """head_of(name) -> the league's player id for a photo, or None.
+
+    `ids` is the league's player table ({normalized name: id}); `pool_names`
+    every name in the all-time pool, which is what tells a namesake apart.
+    """
+    id_keys: dict = {}
+    for nm, pid in ids.items():
+        for k in name_keys(nm):
+            id_keys.setdefault(k, pid)
+    id_owner = {}
+    for nm, pid in ids.items():
+        id_owner.setdefault(pid, nm)
+    fuzzy = NameIndex(ids)
+    pool_keys = {k for nm in pool_names for k in name_keys(normalize(str(nm)))}
+
+    def head_of(name: str):
+        key = normalize(name)
+        pid = ids.get(key) or next((id_keys[k] for k in name_keys(key) if k in id_keys), None)
+        if pid:
+            return pid
+        pid = fuzzy.get(name)
+        owner = id_owner.get(pid)
+        if pid and owner and not set(name_keys(key)) & set(name_keys(owner)) \
+                and set(name_keys(owner)) & pool_keys:
+            return None                  # a different pool player's photo
+        return pid
+    return head_of
+
+
 def main():
-    df = pd.read_parquet(all_seasons_path(500))
+    # data/name_canon.csv applied on read, as build_raw applies it: the parquet
+    # holds the spelling of the night it was built, and a spelling decision
+    # (Bobby Portis Jr., Terrence Shannon Jr., Dario Šarić) must reach this
+    # board without waiting for a rebuild of the pool.
+    df = _apply_name_canon(pd.read_parquet(all_seasons_path(500)))
     df = df[df["score_rank"].notna() & df["barrett_score"].notna()]
     # Complete seasons only, through the ladder season. The board also holds
     # the season being played, whose ranks move every night, and this file is
@@ -101,7 +135,16 @@ def main():
     print(f"  ladder: {len(ladder)} salaries, top ${ladder[0]/1e6:.1f}M, "
           f"floor ${ladder[-1]/1e6:.2f}M", flush=True)
 
-    heads = NameIndex(_headshot_id_map())
+    # Headshots: the league's player table by exact key first (suffix and
+    # punctuation tolerant), then the name matcher's first-name prefix stage,
+    # which is what finds "Clar. Weatherspoon", "Garfield Heard" and "Steven
+    # Smith" for the pool's Clarence Weatherspoon, Gar Heard and Steve Smith.
+    # That stage also finds NAMESAKES on seasons back to 1973-74: it gave
+    # 1981-82 Cliff Robinson the photo of Clifford Robinson (1989-2007). A
+    # prefix match is refused when the player it lands on is in the pool under
+    # his own name, because then he is somebody else.
+    # (headshot_finder, above main, so tests/test_display_names.py can run it)
+    head_of = headshot_finder(_headshot_id_map(), df["Player"].astype(str))
 
     # Per-game points, rebounds and assists, kept SEPARATE rather than summed
     # into a PRA: the sum hid which of the three a player actually produced.
@@ -184,7 +227,7 @@ def main():
                 "ts": (None if r.ts_pct != r.ts_pct else round(float(r.ts_pct) * 100, 1)),
                 "dleb": (None if r.d_lebron != r.d_lebron else round(float(r.d_lebron), 1)),
                 "gp": int(r.GP), "mpg": round(float(r.MPG), 1),
-                "pid": heads.get(name),
+                "pid": head_of(name),
                 "tm": tm,
             })
 

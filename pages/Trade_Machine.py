@@ -23,7 +23,7 @@ import streamlit.components.v1 as components
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    NBA_DIVISIONS, JAN15_RULE_CSV, season_line,
                    _headshot_id_map, fetch_dlebron,
-                   display_position, position_override_index, render_nav,
+                   display_name, display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
                    swap_right_folds, fold_pick_debts, owed_cards,
@@ -192,7 +192,7 @@ def _payload(today: str) -> str:
                     created = (r.get("created") or "").strip()
                     tpes.setdefault(r["team"].strip(), []).append({
                         "amt": float(r["amount_M"]),
-                        "player": (r.get("player") or "").strip(),
+                        "player": display_name((r.get("player") or "").strip()),
                         "expires": (r.get("expires") or "").strip(),
                         # created before this league year (or unknown, taken
                         # conservatively) = prior-season -> apron-1 trigger
@@ -280,7 +280,13 @@ def _payload(today: str) -> str:
             else:
                 _yrs = (years.get(abbr) or NameIndex()).get(p["n"])
             players.append({
-                "n": p["n"], "salary": float(p["salary"]),
+                # The accurate spelling (utils.display_name); `a` keeps the
+                # roster file's, because a move is keyed by the name and every
+                # trade link shared before 2026-12-11 carries that spelling:
+                # restore() takes either, so those links keep their players.
+                "n": display_name(p["n"]),
+                **({"a": p["n"]} if display_name(p["n"]) != p["n"] else {}),
+                "salary": float(p["salary"]),
                 "pos": display_position(p["n"], p.get("pos"), _posov).split("/")[0],
                 "value": p.get("value"), "barrett": p.get("barrett"),
                 "bs_yr": p.get("bs_yr"),
@@ -435,7 +441,8 @@ def _payload(today: str) -> str:
                 continue
             pid = heads.get(f["n"])
             fas.setdefault(ab, []).append({
-                "n": f["n"],
+                "n": display_name(f["n"]),
+                **({"a": f["n"]} if display_name(f["n"]) != f["n"] else {}),
                 "pos": display_position(f["n"], f.get("pos"), _posov).split("/")[0],
                 "value": round(f.get("value") or 2.1, 1),
                 # the market value itself, or None: `value` above doubles as

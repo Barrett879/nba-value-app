@@ -389,10 +389,11 @@ def quiet_injuries(monkeypatch):
     refreshes from ESPN on a background thread and saves over the tracked
     cache/injuries_v1.pkl (tests/test_trade_machine_dates.py has the same
     stub). No injuries: no swaps, on both sides of every comparison."""
+    cached = utils.position_overrides
     monkeypatch.setattr(utils, "fetch_injuries", lambda *a, **k: {})
-    utils.position_overrides.clear()
+    cached.clear()
     yield
-    utils.position_overrides.clear()
+    cached.clear()
 
 
 def test_today_positions_match_teams_and_the_trade_machine(quiet_injuries):

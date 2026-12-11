@@ -3261,11 +3261,33 @@ def _headshot_id_map() -> dict:
         return {}
 
 
+@st.cache_resource(show_spinner=False)
+def _headshot_key_map() -> dict:
+    """_headshot_id_map() under every exact-key variant name_keys() gives
+    (suffix- and punctuation-insensitive). cache_resource, not cache_data:
+    face_img runs once per row of a table and a 10,000-key copy per call
+    would be the cost of the lookup."""
+    out: dict = {}
+    for nm, pid in _headshot_id_map().items():
+        for k in name_keys(nm):
+            out.setdefault(k, pid)
+    return out
+
+
 def face_img(name: str, css_class: str) -> str:
     """Lazy circular headshot <img> from the NBA CDN, or '' when the id is
     unknown. 404s hide themselves via the capture-phase guard in the chrome
     (Streamlit strips inline onerror= attributes)."""
-    pid = _headshot_id_map().get(normalize(str(name)))
+    key = normalize(str(name))
+    pid = _headshot_id_map().get(key)
+    if not pid:
+        # "Bobby Portis Jr." and "Terrence Shannon Jr" against the league
+        # table's "Bobby Portis" and "Terrence Shannon Jr.": the exact-key
+        # stage of the repo's name matcher (suffix and punctuation tolerant),
+        # never its first-name prefix stage, which picks a modern namesake for
+        # a historical player on the surfaces this also draws (Legacy, Search).
+        km = _headshot_key_map()
+        pid = next((km[k] for k in name_keys(key) if k in km), None)
     if not pid:
         return ""
     return (f'<img class="{css_class}" loading="lazy" decoding="async" '
@@ -4842,27 +4864,32 @@ def redraft_today(players: list, blend, box_prior, box_cur, season: str,
     return out
 
 
-def master_roster_positions(path=None) -> "NameIndex":
-    """{display spelling: pos} from data/master_roster.csv: the RAW string,
-    exactly what /Rosters hands display_position ("PG/SG", "G", "").
+def master_roster_pos_rows(path=None) -> list:
+    """[(display spelling, pos)] from data/master_roster.csv, in file order:
+    the RAW position string, exactly what /Rosters hands display_position
+    ("PG/SG", "G", "").
 
-    Not team_suitors.roster_position_index(), which canonicalizes: it reorders
-    a pair into spectrum order and expands "G" and "F", so the same function
-    over it would be a different source. Comment and blank lines are dropped
-    the way /Rosters' reader drops them (a blank left above the header makes
-    DictReader read the blank AS the header). The first row of a name wins,
-    as in scripts/build_redraft_pool.py.
+    Not team_suitors.roster_position_index(), which widens a bare group label
+    ("G", "F") through group_flex, so the same function over it would answer
+    differently for those rows. Comment and blank lines are dropped the way
+    /Rosters' reader drops them (a blank left above the header makes
+    DictReader read the blank AS the header).
     """
     p = Path(path) if path else Path(__file__).parent / "data" / "master_roster.csv"
-    idx = NameIndex()
     if not p.exists():
-        return idx
+        return []
     lines = [ln for ln in p.read_text(encoding="utf-8").splitlines()
              if ln.strip() and not ln.lstrip().startswith("#")]
-    for r in csv.DictReader(lines):
-        nm = (r.get("player") or "").strip()
-        if nm:
-            idx.add(nm, (r.get("pos") or "").strip())
+    return [((r.get("player") or "").strip(), (r.get("pos") or "").strip())
+            for r in csv.DictReader(lines) if (r.get("player") or "").strip()]
+
+
+def master_roster_positions(path=None) -> "NameIndex":
+    """master_roster_pos_rows() behind the repo's name matcher. The first row
+    of a name wins, as in scripts/build_redraft_pool.py."""
+    idx = NameIndex()
+    for nm, pos in master_roster_pos_rows(path):
+        idx.add(nm, pos)
     return idx
 
 
@@ -6494,7 +6521,9 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
             _cpath = all_seasons_path(0, playoffs=True)
         else:
             _cpath = all_seasons_path(0)
-        combined = pd.read_parquet(_cpath) if _cpath.exists() else pd.DataFrame()
+        # name_canon on read, as build_raw applies it (see app._hub_career)
+        combined = (_apply_name_canon(pd.read_parquet(_cpath)) if _cpath.exists()
+                    else pd.DataFrame())
         need = {"Player", "Season", "barrett_score", "score_rank", "GP", "MPG",
                 "Team", "avail_mult", "ts_pct", "d_lebron", "efficiency_adj", "salary"}
         if len(combined) and need.issubset(combined.columns):
@@ -6507,7 +6536,10 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                     season = br["Season"]
                     stat_row = None
                     try:
-                        stats = fetch_league_stats(season, season_type)
+                        # The feed is NOT canonicalised; the name it is matched against is (Bobby
+                        # Portis Jr., Terrence Shannon Jr.: data/name_canon.csv), so the decisions
+                        # go on this copy too, or a respelled player loses every earlier season.
+                        stats = _apply_name_canon(fetch_league_stats(season, season_type).copy())
                         if not stats.empty and "PLAYER_NAME" in stats.columns:
                             m2 = stats["PLAYER_NAME"].apply(normalize) == name_norm
                             if m2.any():
@@ -6565,6 +6597,10 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                     stats = pd.DataFrame()
             if stats.empty or "PLAYER_NAME" not in stats.columns:
                 continue
+            # The feed is NOT canonicalised; the name it is matched against is (Bobby
+            # Portis Jr., Terrence Shannon Jr.: data/name_canon.csv), so the decisions
+            # go on this copy too, or a respelled player loses every earlier season.
+            stats = _apply_name_canon(stats.copy())
             mask = stats["PLAYER_NAME"].apply(normalize) == name_norm
             if not mask.any():
                 continue
@@ -6653,6 +6689,10 @@ def fetch_season_component_distribution(season: str, playoffs: bool = False) -> 
             raw_stats = pd.DataFrame()
     if raw_stats.empty or "PLAYER_NAME" not in raw_stats.columns:
         return pd.DataFrame()
+    # build_raw (below) applies data/name_canon.csv on read and the feed does
+    # not: without this, a respelled player (Bobby Portis Jr.) drops out of
+    # the merge for every season the feed spells him the old way.
+    raw_stats = _apply_name_canon(raw_stats.copy())
 
     ranked = apply_rankings(build_raw(season, playoffs))
     if ranked.empty:
@@ -7252,6 +7292,115 @@ def position_override_index() -> "NameIndex":
     return NameIndex(position_overrides())
 
 
+_CURRENT_NAMES: tuple = ((None, None, None), None)
+
+
+def current_name_index() -> "NameIndex":
+    """NameIndex over the current board's spellings: cache/share_meta.json's
+    "n" for every hub player, the population build_ranked_blended(SEASONS[0])
+    scores (rebuilt nightly, step 5d). A page that never builds the board (the
+    Trade Machine, Teams) can still print the board's spelling. Memoized on
+    the file's mtime and size, published as one rebind (see
+    team_suitors.roster_position_index for why)."""
+    global _CURRENT_NAMES
+    fp = Path(__file__).parent / "cache" / "share_meta.json"
+    try:
+        _st = fp.stat()
+        stamp = (str(fp), _st.st_mtime_ns, _st.st_size)
+    except OSError:
+        stamp = (str(fp), None, None)
+    memo = _CURRENT_NAMES
+    if memo[0] == stamp and memo[1] is not None:
+        return memo[1]
+    idx = NameIndex()
+    try:
+        for rec in json.loads(fp.read_text(encoding="utf-8")).values():
+            nm = rec.get("n") if isinstance(rec, dict) else None
+            if nm:
+                idx.add(nm, nm)
+    except Exception:
+        pass
+    _CURRENT_NAMES = (stamp, idx)
+    return idx
+
+
+_CANON_MEMO: tuple = ((None, None, None), None)
+
+
+def _name_canon_memo() -> dict:
+    """_name_canon_map(), re-read only when data/name_canon.csv changes:
+    display_name runs once per player a page emits."""
+    global _CANON_MEMO
+    fp = Path(__file__).resolve().parent / "data" / "name_canon.csv"
+    try:
+        _st = fp.stat()
+        stamp = (str(fp), _st.st_mtime_ns, _st.st_size)
+    except OSError:
+        stamp = (str(fp), None, None)
+    memo = _CANON_MEMO
+    if memo[0] == stamp and memo[1] is not None:
+        return memo[1]
+    if hasattr(_name_canon_map, "cache_clear"):
+        _name_canon_map.cache_clear()     # it is lru_cached: really re-read
+    m = _name_canon_map()
+    _CANON_MEMO = (stamp, m)
+    return m
+
+
+def display_name(name) -> str:
+    """The spelling to SHOW for a current player, on every page.
+
+    Barrett, 2026-12-10: "use accurate spelling for everything". Teams, the
+    Trade Machine and Redraft printed data/master_roster.csv's spelling
+    (Spotrac's: "Nikola Jokic", "C.J. McCollum", "Herb Jones") while Rankings,
+    the homepage and the player pages printed the board's ("Nikola Jokić",
+    "CJ McCollum", "Herbert Jones"): 39 players read two ways.
+
+    In order:
+      1. data/name_canon.csv, where every spelling DECISION is recorded (the
+         accented form is canonical, Barrett 2026-10-22; the league's official
+         form of a name; standard punctuation). It also holds the players only
+         the roster file knows ("Tre Scott" is "Trevon Scott").
+      2. The current board's spelling, through NameIndex (accents, dotted
+         initials, suffixes, Nic/Nicolas), with step 1 applied to the hit: the
+         same join that already attaches each roster card's score and value.
+      3. The name as given.
+
+    For CURRENT players only: step 2 matches a short first name to a longer
+    one by design, which on a historical surface picks a namesake. Display
+    only: every join keeps the spelling its file uses, so call this where a
+    name is EMITTED, after the lookups. Also resolves a ?player= link made
+    with another spelling (normalize(display_name(q))).
+    """
+    nm = str(name if name is not None else "").strip()
+    if not nm:
+        return nm
+    canon = _name_canon_memo()
+    if nm in canon:
+        return canon[nm]
+    hit = current_name_index().get(nm)
+    if hit:
+        return canon.get(hit, hit)
+    return nm
+
+
+def player_param_key(q, known_keys) -> str:
+    """The normalize() key a ?player= link names.
+
+    The name itself whenever it is ANY player the site knows (`known_keys`:
+    normalize() of every name it can show, history included), so the 1990s
+    Gary Payton a Career Twins list links to stays himself. display_name is
+    only for a name the site knows no player by, such as a roster spelling
+    from before 2026-12-11 ("C.J. McCollum") or a respelled one ("Terrence
+    Shannon Jr"). In that order, because display_name's matcher ignores
+    suffixes and stretches short first names: through it, "Gary Payton" is
+    Gary Payton II and "Rob Williams" is Robert Williams III (review,
+    2026-12-11, ten historical players).
+    """
+    k = normalize(str(q if q is not None else ""))
+    return k if k in known_keys else normalize(display_name(q))
+
+
 def display_position(name: str, fallback, index: "NameIndex | None" = None) -> str:
     """The position to SHOW for `name`: the hand-set file first, else fallback.
 
@@ -7356,9 +7505,14 @@ def apply_team_corrections(df: "pd.DataFrame", season: str) -> "pd.DataFrame":
     return df
 
 
-def position_layers(season: str):
-    """(override_index, roster_index) for `season`: the two CURRENT-ROSTER
-    position layers, or empty ones for any other season.
+def position_layers(season: str, roster_first: bool = True):
+    """(first_layer, roster_index) for `season`: the two CURRENT-ROSTER
+    position layers, or empty ones for any other season. The first layer is
+    current_position_index(): data/position_overrides.csv, then the roster
+    file's own position where it names real spots (since 2026-12-10). That is
+    a DISPLAY rule. A model input (scripts/build_static.py's suitor rosters)
+    passes roster_first=False and gets the hand-set file alone, as before, so
+    the model's positions stay the curated 2K / reviewed / manual ones.
 
     Both layers describe the roster as it is NOW. data/position_overrides.csv
     is an editorial judgement about the role a player fills this season, and
@@ -7388,7 +7542,46 @@ def position_layers(season: str):
     if season != SEASONS[0]:
         return NameIndex(), None
     import team_suitors as _ts          # lazy: team_suitors must stay importable
-    return position_override_index(), _ts.roster_position_index()
+    first = current_position_index() if roster_first else position_override_index()
+    return first, _ts.roster_position_index()
+
+
+def current_position_index() -> "NameIndex":
+    """The first layer of position_layers() for the current season: the
+    hand-set data/position_overrides.csv, then the roster file's own position
+    wherever it names real spots.
+
+    Barrett, 2026-12-10, on Rankings, the homepage, Free Agent Class and Team
+    Analysis reading positions differently from Teams and the Trade Machine
+    (21 players): have them "read the roster file first", as those two do.
+    They had the roster BELOW the curated 2K / reviewed / manual files and
+    Basketball-Reference, so C.J. McCollum read SG/PG on Rankings and PG/SG on
+    Teams, Rui Hachimura SF/PF against PF/SF. With this layer, every player the
+    roster file gives a specific position reads exactly what /Rosters shows
+    (display_position over the same raw string).
+
+    A label naming only a GROUP ("G", "F"), or a blank, is left out, so those
+    pages still resolve it to real spots through the curated files, Basketball-
+    Reference and the roster layer's group widening, as before: their position
+    filter matches on spots, and "G" would drop the player from every guard
+    filter. On 2026-12-11 that is the only difference left from Teams, and it is
+    seven players, all fringe: Norchad Omier ("F", SF/PF here), four free agents
+    the file lists as "G" (Max Shulga, Yuki Kawamura, Curtis Jones, Bez Mbeng:
+    SG/PG here) and two waived free agents with no position (Jeremy Sochan,
+    Koby Brea).
+    The 2K / reviewed / manual files remain the model's positions
+    (team_suitors), and the display answer for anyone the roster file does
+    not list.
+    """
+    import team_suitors as _ts          # lazy: team_suitors must stay importable
+    idx = NameIndex()
+    for nm, pos in position_overrides().items():        # the hand-set file wins
+        idx.add(nm, pos)
+    for nm, pos in master_roster_pos_rows():
+        shown = pos.strip().strip("—- ").strip()         # as display_position strips it
+        if _ts._spot_parts(shown):                       # names real spots only
+            idx.add(nm, shown)
+    return idx
 
 
 def fetch_player_positions_detailed(season: str, cache_v: int = 3,

@@ -54,3 +54,13 @@ Nikola Jokic,Nikola Jokić,ESPN box score 2026-27 against the NBA API spelling e
 Pacome Dadiet,Pacôme Dadiet,ESPN box score API against the BBRef spelling
 Tidjane Salaun,Tidjane Salaün,ESPN box score API against the BBRef spelling
 Karlo Matkovic,Karlo Matković,ESPN box score API against the BBRef spelling
+Terrence Shannon Jr,Terrence Shannon Jr.,"NBA API 2026-27 drops the period; its earlier seasons, BBRef and every roster file keep it. Standard punctuation, and one career instead of two (Barrett 2026-12-10: accurate spelling everywhere)"
+Bobby Portis,Bobby Portis Jr.,"The NBA API lists him as Bobby Portis Jr. from 2026-27, the league's current listing; his earlier seasons and the roster file say Bobby Portis. The current listing is canonical, so his career is one player"
+Dante Exum,Danté Exum,"NBA API 2024-25 in ASCII against BBRef and the league's own player table (nba_api static), which accent it"
+Dario Saric,Dario Šarić,"NBA API in ASCII against BBRef and the league's own player table (nba_api static), which accent it"
+Monte Morris,Monté Morris,"The league's own player table (nba_api static) accents it; the NBA API season feed and BBRef do not"
+Tre Scott,Trevon Scott,"Roster-only. The league's listing (its player table, the NBA 2025-26 feed), his NBA team's signing post and Wikipedia say Trevon; BBRef's display name says Tre"
+Gabe Mcglothan,Gabe McGlothan,"Roster-only. Capital G after Mc in BBRef, Wikipedia and the Maine Celtics' releases; the roster file's lowercase g was a typo"
+Nikola Djurisic,Nikola Đurišić,"Roster-only. Wikipedia and his G League team (College Park) accent it; BBRef does not. The first letter is U+0110"
+Tarik Biberovic,Tarik Biberović,"His NBA team (Mavs PR) and Wikipedia accent it; BBRef does not"
+Lu Dort,Luguentz Dort,"The short name he goes by, as OKC's trade exception records it (data/trade_exceptions_2026_27.csv). The NBA lists him as Luguentz Dort, the board's spelling; the name matcher will not stretch a two-letter given name"

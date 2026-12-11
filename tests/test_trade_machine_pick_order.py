@@ -153,7 +153,8 @@ def _run(tmp_path) -> dict:
               "return !!(mv&&mv.swap)||!!pk.swap_right||!!pk.swap_only;\n}"),
         _lift(src, "function serialize(){",
               "return b64uEnc(JSON.stringify({v:1,t:picked(),m,c}));\n}"),
-        _lift(src, "function restore(token){",
+        # from linkKey: restore() finds a link's player through findNamed
+        _lift(src, "const linkKey=",
               "}catch(e){/* bad token: start clean */}\n}"),
         _lift(src, "// ── the Receives box's order",
               "// ── end of the Receives box's order"),

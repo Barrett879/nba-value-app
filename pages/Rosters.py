@@ -29,7 +29,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
                    unavailable_players, today_et, trade_exception_live, season_line,
-                   free_agent_value)
+                   free_agent_value, display_name)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -454,7 +454,7 @@ def _payload(today: str) -> str:
     for r in _read_csv(_ROOT / "data" / "dead_money_2026_27.csv"):
         if r.get("team") and r.get("amount_M"):
             dead.setdefault(r["team"].strip(), []).append({
-                "n": (r.get("player") or "").strip(),
+                "n": display_name((r.get("player") or "").strip()),
                 "amt": round(float(r["amount_M"]), 2),
                 "why": (r.get("status") or "").strip(),
                 "note": (r.get("notes") or "").strip()})
@@ -498,7 +498,7 @@ def _payload(today: str) -> str:
         if r.get("team") and r.get("amount_M"):
             tpes.setdefault(r["team"].strip(), []).append({
                 "amt": round(float(r["amount_M"]), 2),
-                "player": (r.get("player") or "").strip(),
+                "player": display_name((r.get("player") or "").strip()),
                 "expires": exp})
     for v in tpes.values():
         v.sort(key=lambda x: -x["amt"])
@@ -598,7 +598,10 @@ def _payload(today: str) -> str:
             _pn = (_pin.get(abbr) or NameIndex()).get(name)
             _ij = _inj_idx.get(name)
             players.append({
-                "n": name, "kind": kind,
+                # The accurate spelling to SHOW (utils.display_name: Barrett,
+                # 2026-12-10, "use accurate spelling for everything"); every
+                # lookup above keeps the roster file's own spelling, `name`.
+                "n": display_name(name), "kind": kind,
                 "pos": pos,
                 "slot": _SLOT.get(pos.split("/")[0].upper(), ""),
                 "dord": _pn[0] if _pn else None,
@@ -647,7 +650,7 @@ def _payload(today: str) -> str:
             fv = fa_val.get(nm) or {}
             pid = heads.get(nm)
             players.append({
-                "n": nm, "kind": "free_agent", "pos": "", "slot": "",
+                "n": display_name(nm), "kind": "free_agent", "pos": "", "slot": "",
                 "salary": 0.0, "note": "unsigned free agent",
                 "value": round(fv["value"], 1) if fv.get("value") is not None else None,
                 "vd": None, "barrett": fv.get("barrett"), "bs_yr": fv.get("bs_yr"),

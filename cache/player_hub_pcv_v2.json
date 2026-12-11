@@ -3228,14 +3228,6 @@
 "is_max": false,
 "max_pct": 0.3
 },
-"terrence shannon jr": {
-"player": "Terrence Shannon Jr",
-"pcv_M": 10.6,
-"low_M": 3.4,
-"high_M": 17.7,
-"is_max": false,
-"max_pct": 0.25
-},
 "thomas bryant": {
 "player": "Thomas Bryant",
 "pcv_M": 4.1,
@@ -3742,9 +3734,9 @@
 },
 "terrence shannon jr.": {
 "player": "Terrence Shannon Jr.",
-"pcv_M": 5.1,
-"low_M": 0.7,
-"high_M": 9.5,
+"pcv_M": 10.6,
+"low_M": 3.4,
+"high_M": 17.7,
 "is_max": false,
 "max_pct": 0.25
 },

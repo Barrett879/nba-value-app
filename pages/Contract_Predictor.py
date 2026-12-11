@@ -65,7 +65,7 @@ import pandas as pd
 import streamlit as st
 
 from utils import (
-    COMMON_CSS, SEASONS, normalize, season_to_espn_year,
+    COMMON_CSS, SEASONS, normalize, player_param_key, season_to_espn_year,
     get_all_player_names, fetch_player_full_career,
     build_ranked_projected, fetch_league_stats, fetch_advanced_stats,
     fetch_bref_positions, fetch_player_positions_detailed, position_to_bucket,
@@ -1775,10 +1775,10 @@ _PICKER_KEY = "contract_predictor_player"
 # Resolve the initial selection from the URL ?player= param (deep-link support).
 _init_player = None
 if "player" in st.query_params:
-    _init_player = next(
-        (n for n in active_names if normalize(n) == normalize(st.query_params["player"])),
-        None,
-    )
+    # the named player, or a current player's other spelling, never a
+    # historical player's modern namesake (utils.player_param_key)
+    _qp_key = player_param_key(st.query_params["player"], {normalize(n) for n in all_names})
+    _init_player = next((n for n in active_names if normalize(n) == _qp_key), None)
 
 _fa_on = bool(st.session_state.get("fa_filter"))
 _sb_dark = bool(st.session_state.get("theme_dark", False))

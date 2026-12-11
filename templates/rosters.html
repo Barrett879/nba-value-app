@@ -486,6 +486,11 @@ function hvGo(a){
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtM = v => (v == null ? "" : (v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(1) + "M");
+// The filter ignores accents on both sides, now that names carry them
+// (utils.display_name): "jokic" finds Jokić, as on Redraft and the nav search.
+// Letters NFD cannot take apart are spelled out first, the way the roster
+// file writes them in ASCII: Đ is "dj" (Djurisic), Ł "l", Ø "o".
+const fold = s => String(s == null ? "" : s).replace(/[Đđ]/g, "dj").replace(/[Łł]/g, "l").replace(/[Øø]/g, "o").replace(/ı/g, "i").replace(/ß/g, "ss").replace(/[Ææ]/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const root = document.getElementById("ro-root");
 
 // Initials for a player with no headshot on file. Drops generational suffixes so
@@ -934,9 +939,9 @@ const POS = ["PG", "SG", "SF", "PF", "C"];
 
 function rosterPanel(t){
   const cmp = (SORTS.find(s => s[0] === state.sort) || SORTS[0])[2];
-  const q = state.q.trim().toLowerCase();
-  const match = p => !q || p.n.toLowerCase().includes(q) || (p.pos || "").toLowerCase().includes(q)
-    || (p.note || "").toLowerCase().includes(q);
+  const q = fold(state.q.trim());
+  const match = p => !q || fold(p.n).includes(q) || (p.pos || "").toLowerCase().includes(q)
+    || fold(p.note).includes(q);
   const group = k => t.players.filter(p => p.kind === k && match(p)).slice().sort(cmp);
   const sec = (label, list, hint) => {
     let x = `<div class="secl${label === "Under contract" ? "" : " mid"}"><span class="bar"></span>
@@ -1063,7 +1068,7 @@ function rosterPanel(t){
   h += sec("Own free agents", fa);
   // dead money reads as a roster section because that is how it spends: these
   // names are off the team and still on its cap
-  const dead = (t.dead || {rows: []}).rows.filter(d => !q || d.n.toLowerCase().includes(q));
+  const dead = (t.dead || {rows: []}).rows.filter(d => !q || fold(d.n).includes(q));
   if (dead.length){
     h += `<div class="secl mid"><span class="bar"></span>Dead money
       <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--fg5);

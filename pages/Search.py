@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 from utils import (
     COMMON_CSS,
     normalize,
+    player_param_key,
     get_all_player_names, fetch_player_full_career,
     fetch_season_component_distribution, fetch_position_peer_distribution,
     fetch_player_positions_detailed, position_to_bucket,
@@ -64,11 +65,11 @@ _qs_players = st.query_params.get_all("player") if hasattr(st.query_params, "get
 def _resolve_qs_name(qs_name: str) -> str | None:
     if qs_name in all_names:
         return qs_name
-    target = normalize(qs_name)
-    for full in all_names:
-        if normalize(full) == target:
-            return full
-    return None
+    # the named player, or a current player's other spelling ("C.J.
+    # McCollum"), never a historical player's modern namesake: the rule the
+    # homepage and the Contract Predictor use, utils.player_param_key
+    target = player_param_key(qs_name, {normalize(n) for n in all_names})
+    return next((full for full in all_names if normalize(full) == target), None)
 
 # Home-page hand-off wins over the query string: a stale ?player= can
 # linger in the URL, and letting it beat an explicit pick would show the

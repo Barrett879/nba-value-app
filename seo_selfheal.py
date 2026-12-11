@@ -295,6 +295,33 @@ def _share_norm(name: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c)).lower().strip()
 
 
+_CANON_ALIAS = None  # lazy {share key: share key}, both ways, from data/name_canon.csv
+
+
+def _canon_alias() -> dict:
+    """data/name_canon.csv as share_meta keys, both directions. A spelling
+    decision that changes a key (Terrence Shannon Jr -> Terrence Shannon Jr.)
+    leaves one of the two URLs unknown until the nightly rebuilds share_meta,
+    and the other unknown after it; either finds the record through this.
+    Stdlib only, like the rest of this module."""
+    global _CANON_ALIAS
+    if _CANON_ALIAS is None:
+        out: dict = {}
+        try:
+            import csv
+            fp = pathlib.Path(__file__).parent / "data" / "name_canon.csv"
+            with open(fp, newline="", encoding="utf-8") as fh:
+                for r in csv.DictReader(l for l in fh if l.strip() and not l.lstrip().startswith("#")):
+                    v, c = (r.get("variant") or "").strip(), (r.get("canonical") or "").strip()
+                    if v and c and v != c:
+                        out.setdefault(_share_norm(v), _share_norm(c))
+                        out.setdefault(_share_norm(c), _share_norm(v))
+        except Exception:
+            out = {}
+        _CANON_ALIAS = out
+    return _CANON_ALIAS
+
+
 def _share_meta() -> dict:
     global _SHARE_META
     if _SHARE_META is None:
@@ -687,7 +714,8 @@ def player_shell(base_html: str, player_name: str) -> str:
     to the exact TITLE/DESC constants), so it survives base-shell drift.
     Never raises."""
     try:
-        rec = _share_meta().get(_share_norm(player_name or ""))
+        key = _share_norm(player_name or "")
+        rec = _share_meta().get(key) or _share_meta().get(_canon_alias().get(key, ""))
         if not rec:
             return base_html
         t = _html.escape(rec["t"], quote=True)

@@ -28,7 +28,7 @@ import streamlit.components.v1 as components
 
 from utils import (TEAM_HEX, TEAM_HEX_2, HIST_TEAM_HEX, HIST_TEAM_HEX_2,
                    HIST_TEAM_NAMES, SEASONS, NameIndex, build_ranked_blended,
-                   master_roster_positions, normalize, position_override_index,
+                   display_name, master_roster_positions, normalize, position_override_index,
                    redraft_fa_values, redraft_positions, redraft_today, render_nav,
                    render_page_chrome, roster_status, script_json, today_et,
                    _bootstrap_warm)
@@ -117,6 +117,9 @@ def _payload(today: str) -> str:
             if _f.get("n"):
                 _fa.add(_f["n"], _f)
     players = redraft_fa_values(players, _fa)
+    # The accurate spelling to SHOW (utils.display_name), applied last: every
+    # step above joins on the roster file's own spelling.
+    players = [{**q, "n": display_name(q["n"])} for q in players]
     # all-time is optional: if the cache has not been built the toggle simply
     # has nothing behind it and the page still works on this season alone
     _at = _ROOT / "cache" / "redraft_alltime_v1.json"
