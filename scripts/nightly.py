@@ -99,7 +99,11 @@ VERSIONED = {
                  # every chart silently reverts to the old order instead of
                  # raising.
                  ("pages/Rosters.py",
-                  r"per_game_\{_CUR\.replace\('-', '_'\)\}_v(\d+)\.json")],
+                  r"per_game_\{_CUR\.replace\('-', '_'\)\}_v(\d+)\.json"),
+                 # The Redraft board's "Today" per-game line. Added 2026-12-10
+                 # WITH that reader, for the same reason as the rest.
+                 ("pages/Redraft.py",
+                  r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json")],
     "defense_blend": [("scripts/build_defense_blend.py", r'^VERSION = "v(\d+)"'),
                       ("utils.py",
                        r"defense_blend_\{season\.replace\('-', '_'\)\}_v(\d+)\.json")],

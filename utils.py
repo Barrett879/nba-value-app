@@ -4696,6 +4696,60 @@ def season_line(prior: dict | None, cur: dict | None, bs_yr, prior_tag: str) -> 
     return out
 
 
+def redraft_today(players: list, blend, box_prior, box_cur, season: str,
+                  prior_tag: str) -> list:
+    """The Redraft board's "Today" numbers, from the sources every other page
+    reads, laid over the pool's player list.
+
+    cache/redraft_pool_v1.json carries 2025-26 numbers (its builder scores
+    VALUE_SEASON), so the board showed last season's Barrett Score beside a
+    Trade Machine and a Teams page that show this season's: Wembanyama 38.0
+    against 52.8 (Barrett, 2026-12-10: "The numbers again should be from the
+    same source as everything else, as they are currently from last year").
+
+    `blend` is build_ranked_blended(season), the frame team_pages.json is built
+    from: a player who has played this season carries this season's row, one
+    who has not carries his last season's, and `score_season` says which. The
+    WHOLE row moves together, so the score, TS% and DEF are always one
+    season's. DEF is the row's d_lebron column, which is what the Rankings
+    panel prints as DEF (for a live season it holds the defence blend).
+    Points, rebounds and assists come from utils.season_line, the rule the
+    Trade Machine and Teams cards use, so the line is the score's season.
+
+    `bsyr` is set only when the numbers are NOT this season's, so the board can
+    say which. A player the blend has never scored keeps the pool's row as it
+    was (it has no numbers either). The list comes back sorted by score, best
+    first, because auto-fill walks it in order and takes the first man free.
+    """
+    rows = NameIndex()
+    for r in blend.itertuples():
+        rows.add(str(r.Player), r)
+
+    def num(v, k=1, scale=1.0):
+        return None if v is None or v != v else round(float(v) * scale, k)
+
+    out = []
+    for p in players:
+        q = dict(p)
+        q["bsyr"] = None
+        r = rows.get(p["n"])
+        if r is not None:
+            yr = getattr(r, "score_season", None) or season
+            q["bsyr"] = None if yr == season else str(yr)
+            q["bs"] = num(r.barrett_score)
+            q["ts"] = num(getattr(r, "ts_pct", None), 1, 100.0)
+            q["dleb"] = num(getattr(r, "d_lebron", None))
+            gp, mpg = getattr(r, "GP", None), getattr(r, "MPG", None)
+            q["gp"] = None if gp is None or gp != gp else int(gp)
+            q["mpg"] = num(mpg)
+            line = season_line(box_prior.get(p["n"]), box_cur.get(p["n"]),
+                               q["bsyr"], prior_tag)
+            q["pts"], q["reb"], q["ast"] = line.get("ppg"), line.get("rpg"), line.get("apg")
+        out.append(q)
+    out.sort(key=lambda q: (q.get("bs") is None, -(q.get("bs") or 0.0)))
+    return out
+
+
 def roster_status(players, today: str | None = None) -> dict:
     """{norm: "free agent" / "on waivers" / "retired"} for the board players
     (spellings as the board writes them) who hold no NBA roster spot today.

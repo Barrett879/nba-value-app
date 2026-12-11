@@ -22,6 +22,11 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root{ __THEME__ }
 body.light{ __THEME_LIGHT__ }
+/* The silver sheen on a Dallas or Orlando card (teamWash, the Trade Machine's):
+   strong on a light card, faint on a dark one. KEEP IN SYNC with the Trade
+   Machine, which has the same two lines. */
+:root{--sheen:12%;--sheen-mid:6%}
+body.light{--sheen:60%;--sheen-mid:32%}
 *{box-sizing:border-box}
 body{background:transparent;color:var(--fg1);margin:0;
   font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
@@ -106,8 +111,17 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
    the whole grid wider than its panel. */
 .slots{display:grid;gap:6px;grid-auto-flow:column;
   grid-template-rows:repeat(5,auto);grid-auto-columns:minmax(0,1fr)}
-.slot{display:flex;align-items:center;gap:.5rem;background:var(--card);
+.slot{display:flex;align-items:center;gap:.5rem;background-color:var(--card);
   border:1px solid var(--line);border-radius:11px;padding:.4rem .5rem;min-height:48px}
+/* A drafted player wears the wash of the team that DRAFTED him (Barrett,
+   2026-12-10: "once drafted to a new team, it should be colored by their new
+   team"); in the pool he wears his original team's (see .ptable tbody tr).
+   background-COLOR above, never the shorthand: it would wipe this image. */
+.slot{background-image:var(--pw,none)}
+/* Small print on a team's colours is --fg2: --fg3 and lighter fall to 3.2:1
+   or less on some team's wash (tests/test_redraft_board.py measures every
+   team, both themes). An empty slot has no wash and keeps its quiet grey. */
+.slot[data-id] .no,.slot[data-id] .sub,.slot[data-id] .drop{color:var(--fg2)}
 .slot .no{flex:0 0 auto;width:14px;font-size:.6rem;font-weight:800;color:var(--fg5);
   font-variant-numeric:tabular-nums;text-align:right}
 .slot.empty{border-style:dashed;color:var(--fg5);justify-content:center;
@@ -180,8 +194,15 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .ptable .pn b{min-width:0}
 .ptable td:first-child,.ptable td:nth-child(2){text-align:left}
-.ptable tbody tr{cursor:pointer;transition:background .1s}
-.ptable tbody tr:hover{background:var(--tintz)}
+.ptable tbody tr{cursor:pointer;transition:background-color .1s;background-image:var(--pw,none)}
+.ptable tbody tr:hover{background-color:var(--tintz)}
+/* A phone freezes the name cell with an opaque fill, so a gradient across the
+   row would break at its edge: there the row and the frozen cell share one
+   solid tint of the team instead (--pws, opaque). */
+@media(max-width:700px){
+  .ptable tbody tr[style*="--pws"]{background-image:none;background-color:var(--pws)}
+  .ptable tbody tr[style*="--pws"] td:first-child{background:var(--pws)}
+}
 .ptable tbody tr.cant{opacity:.45}
 .ptable .pn{display:flex;align-items:center;gap:.45rem;min-width:0}
 .ptable .pn img,.ptable .pn .noimg{width:26px;height:26px;border-radius:50%;
@@ -189,7 +210,7 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
 .ptable .pn .noimg{display:flex;align-items:center;justify-content:center;
   font-size:.55rem;font-weight:800;color:var(--fg3)}
 .ptable .pn b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ptable .proj{color:var(--fg5);font-size:.62rem;margin-left:.2rem}
+.ptable .proj{color:var(--fg2);font-size:.62rem;margin-left:.2rem}
 /* ── all-time: one row per player, his other seasons behind a click ─────── */
 .yrs{flex:0 0 auto;margin-left:.3rem;background:var(--track);color:var(--fg4);
   border:1px solid transparent;border-radius:999px;cursor:pointer;
@@ -210,7 +231,36 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
   letter-spacing:.03em;text-transform:uppercase}
 .ptable .best{color:var(--fg5)}
 .ptable .picked{color:var(--teal)}
-.ptable .tw{color:var(--fg5);font-size:.62rem}
+.ptable .tw{color:var(--fg2);font-size:.62rem}
+/* "Today" numbers that are last season's: he has not played this one */
+.ptable .lyr{flex:0 0 auto;color:var(--fg2);font-size:.58rem;font-weight:800;
+  border:1px solid var(--line);border-radius:999px;padding:.05rem .35rem;margin-left:.2rem}
+/* ── the teams drafting, and their order ─────────────────────────────── */
+.picker{border:1px solid var(--line);border-radius:12px;padding:.6rem .65rem;margin:.1rem 0 .7rem;
+  background:var(--card)}
+.picker .pkh{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;margin-bottom:.5rem}
+.picker .pkh b{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--fg4)}
+.picker .pkh .btn{padding:.25rem .7rem;font-size:.72rem}
+.pkorder,.pkadd{display:flex;flex-wrap:wrap;gap:5px}
+.pkadd{margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--line)}
+.pkchip{display:inline-flex;align-items:center;gap:.25rem;background:var(--panel);
+  border:1px solid var(--tc,var(--line));border-radius:10px;padding:.2rem .25rem .2rem .45rem}
+.pkchip .no{font-size:.6rem;font-weight:800;color:var(--fg5);font-variant-numeric:tabular-nums}
+.pkchip .ab{font-size:.72rem;font-weight:800;color:var(--tc,var(--fg2))}
+.pkchip button{background:none;border:none;color:var(--fg4);cursor:pointer;font-size:.8rem;
+  line-height:1;padding:.2rem .3rem;border-radius:6px}
+.pkchip button:hover{color:var(--fg1);background:var(--track)}
+.pkchip button:disabled{opacity:.3;cursor:default;background:none}
+.pkadd .tchip{min-width:48px;padding:.25rem .3rem}
+@media (pointer:coarse){.pkchip button{min-width:32px;min-height:32px}}
+/* the switches beside the setup buttons (.setup .tog, not .tog: .setup label
+   would otherwise make them the small capitals of a field label) */
+.setup .tog{display:inline-flex;align-items:center;gap:.35rem;font-size:.76rem;font-weight:700;
+  letter-spacing:0;text-transform:none;color:var(--fg3);cursor:pointer;
+  -webkit-user-select:none;user-select:none}
+.setup .tog input{accent-color:var(--teal);width:16px;height:16px;margin:0}
+/* a finger needs the whole label, as tall as the buttons beside it */
+@media (pointer:coarse){.setup .tog{min-height:36px;padding:0 .3rem}}
 .empty{padding:1.2rem;text-align:center;color:var(--fg5);font-size:.8rem}
 .hint{font-size:.7rem;color:var(--fg5);margin:.15rem 0 .5rem}
 /* The pool carries nine columns and the roster carries two; splitting the width
@@ -348,6 +398,9 @@ body.rd-dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 <script>
 const DATA = __DATA__;
 const CFG = DATA.cfg, ABBRS = DATA.abbrs, COLORS = DATA.colors, NAMES = DATA.names;
+// the Trade Machine's names for the two team colours, so teamWash below is a
+// verbatim copy of its own
+const TEAM_COLORS = COLORS, TEAM_COLORS_2 = DATA.colors2 || {};
 const CUR = DATA.players, ALL = DATA.alltime || [];
 // All-time entries are player-SEASONS, so the id carries the year while the
 // lock is by NAME -- you may draft Jordan in '91 or in '96, never both.
@@ -390,14 +443,71 @@ function face(p, cls){
     : `<span class="noimg">${initials(p.n)}</span>`;
 }
 
+// TEAM COLOURS ON THE CARDS (Barrett, 2026-12-10: "The player card should be
+// colored from their original teams, but once drafted to a new team, it should
+// be colored by their new team"). The wash is the Trade Machine's own, copied
+// VERBATIM from templates/trade_machine.html (tests/test_redraft_board.py holds
+// the two equal): KEEP IN SYNC.
+function _lum(hex){
+  const h=(hex||"").replace("#","");
+  if(h.length!==6||/[^0-9a-f]/i.test(h)) return null;
+  const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);};
+  return .2126*f(parseInt(h.slice(0,2),16))+.7152*f(parseInt(h.slice(2,4),16))
+        +.0722*f(parseInt(h.slice(4,6),16));
+}
+const WASH_A=.26;   // one opacity for both ends, so the gradient reads as colour-to-colour
+// A SILVER colour (light and nearly grey) washed at WASH_A comes out almost
+// white, so the wash fades into the light card behind it: Dallas and Orlando
+// (Barrett, 2026-12-10: "its just Orl and Dal, make those 2 glow"). Those
+// teams GLOW instead: their darker colour across the whole card, the silver a
+// sheen from the right whose strength the theme sets (--sheen). Picked by the
+// colour, not the name, so a team whose colours change follows the rule.
+const isSilver=h=>{const v=[0,2,4].map(i=>parseInt(h.replace("#","").slice(i,i+2),16));
+  return _lum(h)>.4&&(Math.max(...v)-Math.min(...v))/255<.12;};
+function teamWash(team){
+  const c1=TEAM_COLORS[team],c2=TEAM_COLORS_2[team];
+  if(!c1||!c2) return "";
+  const L1=_lum(c1),L2=_lum(c2);
+  if(L1==null||L2==null) return "";
+  const light=L1>=L2?c1:c2, dark=L1>=L2?c2:c1;     // darker left, brighter right
+  const a=(h,al=WASH_A)=>{const v=[0,2,4].map(i=>parseInt(h.replace("#","").slice(i,i+2),16));
+    return `rgba(${v[0]},${v[1]},${v[2]},${al})`;};
+  if(isSilver(light))
+    return `radial-gradient(70% 190% at 96% 35%, color-mix(in srgb, ${light} var(--sheen), transparent) 0%, `
+      +`color-mix(in srgb, ${light} var(--sheen-mid), transparent) 35%, transparent 72%), `
+      +`linear-gradient(90deg, ${a(dark,.3)} 0%, ${a(dark,.2)} 100%)`;
+  return `linear-gradient(100deg, ${a(dark)} 0%, ${a(light)} 100%)`;
+}
+// The wash's darker end as one OPAQUE colour, for a phone, where the frozen
+// name cell needs a solid fill (see .ptable tbody tr[style*="--pws"]).
+function teamSolid(team){
+  const c1=TEAM_COLORS[team],c2=TEAM_COLORS_2[team];
+  if(!c1||!c2) return "";
+  const dark=_lum(c1)<=_lum(c2)?c1:c2;
+  return `color-mix(in srgb, ${dark} 26%, var(--panel))`;
+}
+const fillOf = team => {
+  const w = team ? teamWash(team) : "";
+  return w ? ` style="--pw:${w};--pws:${teamSolid(team)}"` : "";
+};
+
 const ORD = n => n + (["th","st","nd","rd"][(n % 100 - n % 10 !== 10) * (n % 10)] || "th");
 const byId = {};
 for (const p of CUR) byId[idOf(p)] = p;
 for (const p of ALL) byId[idOf(p)] = p;
 
 const state = {
-  mode: "cur",                 // "cur" = this league, "all" = every season since 1973
-  teams: 6,                    // how many franchises are drafting
+  mode: "cur",                 // "cur" = today, "all" = every season since 1973
+  // THE TEAMS DRAFTING, IN DRAFT ORDER (Barrett, 2026-12-10: "i should be able
+  // to select teams to draft to, as well as their order, so users can draft
+  // for their favorite teams"). This was a COUNT, which drafted for the first
+  // N teams alphabetically. Rosters are arrays in this same order, so every
+  // change to it moves the rosters with it (addTeam, dropTeam, moveTeam), and
+  // auto-fill drafts round by round in it.
+  order: ABBRS.slice(0, 6),
+  picking: false,              // the team picker is open
+  money: true,                 // salaries, the cap bar and contracts shown
+  onePer: true,                // all-time: one season per player
   slots: 10,                   // 5, 10 or 15 spots per roster
   view: "one",                 // "one" = one team in detail, "all" = the league
   active: 0,
@@ -407,6 +517,7 @@ const state = {
   pick: {},                    // all-time: player name -> the season he shows as
 };
 Object.defineProperty(state, "rosters", {get(){ return state.rostersBy[state.mode]; }});
+Object.defineProperty(state, "teams", {get(){ return state.order.length; }});
 
 // A roster is POSITIONAL: a fixed-length array with a hole wherever a slot is
 // empty, never a dense list that closes up. That is what lets a drop land in
@@ -423,15 +534,49 @@ const fit = r => {              // resize a roster, keeping who is still in rang
 function resetRosters(n){
   state.rostersBy[state.mode] = Array.from({length: n}, blank);
 }
-for (const m of ["cur", "all"]) state.rostersBy[m] = Array.from({length: 6}, blank);
+for (const m of ["cur", "all"]) state.rostersBy[m] = Array.from({length: state.order.length}, blank);
+// both modes' rosters stay the length of the order, in its order
+function syncRosters(){
+  for (const m of ["cur", "all"]){
+    const r = state.rostersBy[m];
+    while (r.length < state.order.length) r.push(blank());
+    if (r.length > state.order.length) r.length = state.order.length;
+  }
+}
+function addTeam(ab){
+  if (state.order.includes(ab)) return;
+  syncRosters(); state.order.push(ab);
+  for (const m of ["cur", "all"]) state.rostersBy[m].push(blank());
+}
+function dropTeam(i){
+  if (state.order.length < 2) return;       // somebody has to be drafting
+  syncRosters(); state.order.splice(i, 1);
+  for (const m of ["cur", "all"]) state.rostersBy[m].splice(i, 1);
+  if (state.active > i) state.active--;
+  state.active = Math.min(state.active, state.order.length - 1);
+}
+function moveTeam(i, d){
+  const j = i + d;
+  if (j < 0 || j >= state.order.length) return;
+  syncRosters();
+  const sw = a => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+  sw(state.order); for (const m of ["cur", "all"]) sw(state.rostersBy[m]);
+  if (state.active === i) state.active = j; else if (state.active === j) state.active = i;
+}
 const filled = r => r.filter(Boolean);
 const countOf = i => filled(state.rosters[i]).length;
 const firstFree = r => { for (let i = 0; i < r.length; i++) if (!r[i]) return i; return -1; };
 
-// a NAME is spent even if a different season of him is what was taken
+// A NAME is spent even if a different season of him is what was taken, unless
+// the drafter switched "One season per player" off in all-time (Barrett,
+// 2026-12-10: "make one season per player optional"): then only that SEASON is.
+// lockOf/lockId are the one place that decides which.
+const seasonLock = () => state.mode === "all" && !state.onePer;
+const lockOf = p => seasonLock() ? idOf(p) : p.n;
+const lockId = id => seasonLock() ? id : id.split("|")[0];
 const takenNames = () => {
   const s = new Set();
-  state.rosters.forEach(r => r.forEach(id => { if (id) s.add(id.split("|")[0]); }));
+  state.rosters.forEach(r => r.forEach(id => { if (id) s.add(lockId(id)); }));
   return s;
 };
 const payrollOf = i => state.rosters[i].reduce(
@@ -480,12 +625,12 @@ function slotCell(tm, s, id, mini){
   if (!p) return `<div class="slot empty${k}" data-team="${tm}" data-slot="${s}">${
     mini ? s+1 : "Slot " + (s+1)}</div>`;
   const meta = p.yr ? esc(p.yr) : esc(p.pos || "—");
-  return `<div class="slot${k}" data-team="${tm}" data-slot="${s}" data-id="${esc(id)}"
-    title="${esc(p.n)}${p.yr ? " " + esc(p.yr) : ""}, ${fmtM(p.sal)}">
+  return `<div class="slot${k}"${fillOf(state.order[tm])} data-team="${tm}" data-slot="${s}" data-id="${esc(id)}"
+    title="${esc(p.n)}${p.yr ? " " + esc(p.yr) : ""}${state.money ? ", " + fmtM(p.sal) : ""}">
     <span class="no">${s+1}</span><span class="grip" title="Drag to move"></span>${face(p)}
     <span class="who"><b class="nm">${mini ? esc(surname(p.n)) : esc(p.n)}</b>${mini ? "" :
       `<span class="sub">${meta} · ${p.bs == null ? "no score" : p.bs + " BS"}</span>`}</span>
-    <span class="money">${fmtM(p.sal)}</span>
+    ${state.money ? `<span class="money">${fmtM(p.sal)}</span>` : ""}
     <button class="drop" data-drop="${tm}:${s}" title="Return to the pool">×</button></div>`;
 }
 
@@ -494,22 +639,28 @@ function boardPanel(){
     The league <span class="cnt">${state.teams} team${state.teams === 1 ? "" : "s"},
     ${state.slots} spots each</span></div>`;
   // the five lines, once, instead of under every team
-  h += `<div class="caplegend boardlegend">`;
-  for (const [lbl, v] of TICKS) h += `<span>${lbl} <b>${fmtM(v)}</b></span>`;
-  h += `</div><div class="board">`;
+  if (state.money){
+    h += `<div class="caplegend boardlegend">`;
+    for (const [lbl, v] of TICKS) h += `<span>${lbl} <b>${fmtM(v)}</b></span>`;
+    h += `</div>`;
+  }
+  h += `<div class="board">`;
   for (let i = 0; i < state.teams; i++){
-    const ab = ABBRS[i % ABBRS.length], r = state.rosters[i];
+    const ab = state.order[i], r = state.rosters[i];
     const pay = payrollOf(i), st = capState(pay);
     const top = Math.max(CFG.apron2 * 1.08, pay * 1.04);
     const pct = v => Math.max(0, Math.min(100, v / top * 100));
     h += `<div class="tcol${i === state.active ? " on" : ""}" style="--tc:${COLORS[ab]||"var(--teal)"}">
-      <button class="tcolhead" data-team="${i}" title="${esc(NAMES[ab]||ab)}, ${fmtM(pay)}">
+      <button class="tcolhead" data-team="${i}" title="${esc(NAMES[ab]||ab)}${state.money ? ", " + fmtM(pay) : ""}">
         <span class="ab">${esc(ab)}</span>
         <span class="ct">${countOf(i)}/${state.slots}</span>
-        <span class="pay ${st}">${fmtM(pay)}</span></button>
-      <div class="minibar"><div class="fill ${st}" style="width:${pct(pay)}%"></div>`;
-    for (const [, v] of TICKS) h += `<div class="tick" style="left:${pct(v)}%"></div>`;
-    h += `</div><div class="tslots">`;
+        ${state.money ? `<span class="pay ${st}">${fmtM(pay)}</span>` : ""}</button>`;
+    if (state.money){
+      h += `<div class="minibar"><div class="fill ${st}" style="width:${pct(pay)}%"></div>`;
+      for (const [, v] of TICKS) h += `<div class="tick" style="left:${pct(v)}%"></div>`;
+      h += `</div>`;
+    }
+    h += `<div class="tslots">`;
     for (let s = 0; s < state.slots; s++) h += slotCell(i, s, r[s], true);
     h += `</div></div>`;
   }
@@ -519,18 +670,18 @@ function boardPanel(){
 function teamPanel(){
   const i = state.active, r = state.rosters[i], pay = payrollOf(i), n = countOf(i);
   const [word, cls] = capWord(pay);
-  const ab = ABBRS[i % ABBRS.length];
+  const ab = state.order[i];
   let h = `<div class="secl"><span class="bar" style="background:${COLORS[ab]||"var(--teal)"}"></span>
     ${esc(NAMES[ab] || ("Team " + (i+1)))} · your roster
     <span class="cnt">${n} of ${state.slots}</span></div>`;
-  h += `<div class="payline"><span class="big">${fmtM(pay)}</span>
+  if (state.money) h += `<div class="payline"><span class="big">${fmtM(pay)}</span>
     <span class="st ${cls}">${word}</span>
     <span class="room">${pay < CFG.cap
       ? fmtM(CFG.cap - pay) + " under the cap"
       : pay >= CFG.apron2
         ? fmtM(pay - CFG.apron2) + " past the second apron"
         : fmtM(pay - CFG.cap) + " over the cap"}</span></div>`;
-  h += `<div class="capwrap">${capBar(pay)}</div>`;
+  if (state.money) h += `<div class="capwrap">${capBar(pay)}</div>`;
   h += `<div class="slots c${slotCols()}">`;
   for (let s = 0; s < state.slots; s++) h += slotCell(i, s, r[s], false);
   return h + `</div>`;
@@ -539,10 +690,10 @@ function teamPanel(){
 function leagueStrip(){
   let h = `<div class="league">`;
   for (let i = 0; i < state.teams; i++){
-    const ab = ABBRS[i % ABBRS.length], pay = payrollOf(i), n = countOf(i);
-    const cls = n >= state.slots ? " full" : pay >= CFG.apron2 ? " over" : "";
+    const ab = state.order[i], pay = payrollOf(i), n = countOf(i);
+    const cls = n >= state.slots ? " full" : state.money && pay >= CFG.apron2 ? " over" : "";
     h += `<button class="tchip${i === state.active ? " on" : ""}${cls}" data-team="${i}"
-      style="--tc:${COLORS[ab]||"var(--teal)"}" title="${esc(NAMES[ab]||ab)}, ${fmtM(pay)}">
+      style="--tc:${COLORS[ab]||"var(--teal)"}" title="${esc(NAMES[ab]||ab)}${state.money ? ", " + fmtM(pay) : ""}">
       <span class="ab">${esc(ab)}</span><span class="mt">${n}/${state.slots}</span></button>`;
   }
   return h + `</div>`;
@@ -570,42 +721,55 @@ function groupBySeason(list){
   return [...by.values()];
 }
 
+// DEF, not D-LEB (Barrett, 2026-12-10): the column is the site's DEF, the
+// Rankings panel's, which for a live season is the defence blend, not raw
+// D-LEBRON. The key stays dleb, the field the pools ship.
 const SORTS = [["bs","BS"],["pts","PTS"],["reb","REB"],["ast","AST"],
-               ["ts","TS%"],["dleb","D-LEB"],["sal","Salary"]];
+               ["ts","TS%"],["dleb","DEF"],["sal","Salary"]];
+// Salaries are optional (Barrett, 2026-12-10: "make salaries, aprons, and
+// contracts in general optional"): off, the Salary column and its sort go too.
+const sortsShown = () => state.money ? SORTS : SORTS.filter(([k]) => k !== "sal");
+const sortKey = () => !state.money && state.sort === "sal" ? "bs" : state.sort;
 
 // Returns entries of {p, seasons}: p is the row to draw, seasons is his other
 // years in all-time mode and null in this-league mode, where a player has one.
 function poolRows(){
   const spent = takenNames();
   const q = state.q.trim().toLowerCase();
-  const k = state.sort;
+  const k = sortKey();
   const cmp = (av, bv) => {
     if (av == null && bv == null) return 0;
     if (av == null) return 1;                 // blanks always last, either way
     if (bv == null) return -1;
     return state.desc ? bv - av : av - bv;
   };
-  const keep = p => !spent.has(p.n)
-    && (!q || p.n.toLowerCase().includes(q))
+  const matches = p => (!q || p.n.toLowerCase().includes(q))
     && (!state.pos || (p.pos || "").split("/").includes(state.pos));
+  const keep = p => !spent.has(lockOf(p)) && matches(p);
 
   if (state.mode !== "all"){
     const rows = POOL_OF("cur").filter(keep);
     rows.sort((a, b) => cmp(a[k], b[k]));
     return rows.map(p => ({p, seasons: null}));
   }
-  // a name is spent as a whole, so filtering the group by its best season is
-  // the same as filtering every season of his
-  const groups = groupBySeason(ALL).filter(g => keep(g.best));
-  // The row stands for the season the user has CHOSEN, falling back to his
-  // best. It then sorts on that season's numbers, because the row shows those
-  // numbers and sorting it by a season it is not displaying would be a lie.
-  for (const g of groups){
+  // A player stays while any season of his is still free: with one season per
+  // player that is all of them or none (the NAME is spent); without it, each
+  // season is spent on its own and only the free ones are offered.
+  const groups = [];
+  for (const g of groupBySeason(ALL)){
+    if (!matches(g.best)) continue;
+    g.free = g.all.filter(s => !spent.has(lockOf(s)));   // best first, as g.all
+    if (!g.free.length) continue;
+    // The row stands for the season the user has CHOSEN, falling back to his
+    // best free one. It then sorts on that season's numbers, because the row
+    // shows those numbers and sorting it by a season it is not displaying
+    // would be a lie.
     const yr = state.pick[g.n];
-    g.shown = (yr && g.all.find(s => s.yr === yr)) || g.best;
+    g.shown = (yr && g.free.find(s => s.yr === yr)) || g.free[0];
+    groups.push(g);
   }
   groups.sort((a, b) => cmp(a.shown[k], b.shown[k]));
-  return groups.map(g => ({p: g.shown, seasons: g.all, best: g.best}));
+  return groups.map(g => ({p: g.shown, seasons: g.free, best: g.best}));
 }
 
 const CAP = 500;                 // all-time is 488 players once grouped
@@ -619,31 +783,34 @@ function poolPanel(){
     ${state.mode === "all" ? "" : `<select id="pos"><option value="">All positions</option>
       ${["PG","SG","SF","PF","C"].map(p => `<option value="${p}"${state.pos===p?" selected":""}>${p}</option>`).join("")}
     </select>`}</div>`;
-  const who = esc(NAMES[ABBRS[state.active % ABBRS.length]] || "your team");
+  const who = esc(NAMES[state.order[state.active]] || "your team");
   h += `<div class="hint">${full
     ? `${who} is full. Drop someone, or drag a new player onto the slot you want him in.`
     : `Tap a player to draft him to ${who}${state.view === "all"
         ? " (tap a team's name above to draft to that one instead)" : ""}, `
       + "or drag him by the handle into the slot you want."}${
     state.mode === "all"
-      ? " Each player shows his best season. Open the years badge to compare the rest, then click a season to use it instead, or drag any season straight into a slot."
+      ? ` Each player shows his best season${state.onePer ? "" : " still on the board"}. Open the years badge to compare the rest, then click a season to use it instead, or drag any season straight into a slot.`
       : ""}</div>`;
+  const sorts = sortsShown(), sk = sortKey();
   h += `<div class="pool"><table class="ptable"><thead><tr>
     <th>Player</th><th>${state.mode === "all" ? "Season" : "Pos"}</th>
-    ${SORTS.map(([k,l]) => `<th class="${state.sort===k?"on":""}" data-sort="${k}">${l}</th>`).join("")}
+    ${sorts.map(([k,l]) => `<th class="${sk===k?"on":""}" data-sort="${k}">${l}</th>`).join("")}
     </tr></thead><tbody>`;
-  if (!rows.length) h += `<tr><td colspan="9"><div class="empty">Nobody left matching that.</div></td></tr>`;
+  if (!rows.length) h += `<tr><td colspan="${2 + sorts.length}"><div class="empty">Nobody left matching that.</div></td></tr>`;
   const cells = p => `<td>${esc(p.yr || p.pos || "—")}</td>
       <td>${num(p.bs, 1)}</td>
       <td>${num(p.pts, 1)}</td><td>${num(p.reb, 1)}</td><td>${num(p.ast, 1)}</td>
       <td>${p.ts == null ? "—" : p.ts.toFixed(1)}</td><td>${num(p.dleb, 1)}</td>
-      <td>${fmtM(p.sal)}${p.proj ? '<span class="proj" title="No 2026-27 contract on the books, so this is the model\u2019s estimate of what he would command.">est</span>'
-        : p.rank ? `<span class="proj" title="Ranked ${p.rank} by Barrett Score in ${esc(p.yr)}, so he is paid what the ${ORD(p.rank)}-highest-paid player of 2025-26 is paid.">#${p.rank}</span>` : ""}</td>`;
+      ${state.money ? `<td>${fmtM(p.sal)}${p.proj ? '<span class="proj" title="No 2026-27 contract on the books, so this is the model\u2019s estimate of what he would command.">est</span>'
+        : p.rank ? `<span class="proj" title="Ranked ${p.rank} by Barrett Score in ${esc(p.yr)}, so he is paid what the ${ORD(p.rank)}-highest-paid player of 2025-26 is paid.">#${p.rank}</span>` : ""}</td>` : ""}`;
 
   for (const {p, seasons, best} of rows.slice(0, CAP)){
     const open = !!state.open[p.n], more = seasons && seasons.length > 1;
-    h += `<tr data-pick="${esc(idOf(p))}"${full ? ' class="cant"' : ""}>
+    // Today: his ORIGINAL team's colours, until a team drafts him (see .slot)
+    h += `<tr data-pick="${esc(idOf(p))}"${full ? ' class="cant"' : ""}${state.mode === "cur" ? fillOf(p.t25) : ""}>
       <td title="${esc(p.n)}"><span class="pn"><span class="grip" title="Drag into a slot"></span>${face(p)}<b>${esc(p.n)}</b>${p.tw ? '<span class="tw">two-way</span>' : ""}${
+        p.bsyr ? `<span class="lyr" title="He has not played this season, so these are his ${esc(p.bsyr)} numbers">${esc(p.bsyr)}</span>` : ""}${
         more ? `<button class="yrs${open ? " on" : ""}" data-yrs="${esc(p.n)}"
           title="${open ? "Hide" : "Compare"} his ${seasons.length} seasons">${seasons.length} yrs</button>` : ""}</span></td>
       ${cells(p)}
@@ -666,18 +833,45 @@ function poolPanel(){
   return h;
 }
 
+// The teams drafting, in draft order: tap a team below to add it, the arrows
+// move one earlier or later, x takes it out. The order is the order auto-fill
+// drafts in, round by round.
+function pickerPanel(){
+  const n = state.order.length;
+  let h = `<div class="picker"><div class="pkh"><b>Draft order</b>
+    <span class="hint" style="margin:0">Tap a team to add it. Auto-fill drafts in this order.</span>
+    <span style="margin-left:auto;display:inline-flex;gap:.4rem">
+      <button class="btn" data-pk="all">All 30</button>
+      <button class="btn" data-pk="done">Done</button></span></div><div class="pkorder">`;
+  state.order.forEach((ab, i) => {
+    h += `<span class="pkchip" style="--tc:${COLORS[ab]||"var(--teal)"}" title="${esc(NAMES[ab]||ab)}">
+      <span class="no">${i + 1}</span><span class="ab">${esc(ab)}</span>
+      <button data-mv="${i}:-1" aria-label="Move ${esc(ab)} earlier"${i === 0 ? " disabled" : ""}>&#8249;</button>
+      <button data-mv="${i}:1" aria-label="Move ${esc(ab)} later"${i === n - 1 ? " disabled" : ""}>&#8250;</button>
+      <button data-rm="${i}" aria-label="Take ${esc(ab)} out"${n === 1 ? " disabled" : ""}>&times;</button></span>`;
+  });
+  h += `</div>`;
+  const rest = ABBRS.filter(a => !state.order.includes(a));
+  if (rest.length){
+    h += `<div class="pkadd">`;
+    for (const ab of rest)
+      h += `<button class="tchip" data-add="${ab}" style="--tc:${COLORS[ab]||"var(--teal)"}"
+        title="Add ${esc(NAMES[ab]||ab)}"><span class="ab">${esc(ab)}</span><span class="mt">add</span></button>`;
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+
 function render(){
   const root = document.getElementById("rd-root");
   root.innerHTML = `
     <div class="panel">
       <div class="setup">
         <span class="modes">
-          <button class="mbtn${state.mode === "cur" ? " on" : ""}" data-mode="cur">This league</button>
+          <button class="mbtn${state.mode === "cur" ? " on" : ""}" data-mode="cur">Today</button>
           <button class="mbtn${state.mode === "all" ? " on" : ""}" data-mode="all">All-time</button>
         </span>
-        <label for="nteams">Teams drafting</label>
-        <select id="nteams">${[1,2,4,6,8,10,15,20,30].map(n =>
-          `<option value="${n}"${n===state.teams?" selected":""}>${n}</option>`).join("")}</select>
+        <button class="btn" id="teamsbtn" aria-expanded="${state.picking}">Choose teams (${state.teams})</button>
         <label for="nslots">Roster spots</label>
         <select id="nslots">${SLOT_OPTIONS.map(n =>
           `<option value="${n}"${n===state.slots?" selected":""}>${n}</option>`).join("")}</select>
@@ -686,13 +880,18 @@ function render(){
         <button class="btn" id="fillone">Auto-fill this team</button>
         <button class="btn" id="fillall">Auto-fill the rest</button>
         <button class="btn warn" id="reset">Start over</button>
+        <label class="tog"><input type="checkbox" id="money"${state.money ? " checked" : ""}> Salaries</label>
+        ${state.mode === "all" ? `<label class="tog"><input type="checkbox" id="oneper"${
+          state.onePer ? " checked" : ""}> One season per player</label>` : ""}
       </div>
+      ${state.picking ? pickerPanel() : ""}
       ${state.view === "one" ? leagueStrip() : ""}
-      ${state.mode === "all" ? `<div class="hint">Contracts are gone. Each player is
-        paid by his RANK: best in his own season earns what the best-paid player of
-        2025-26 earns, second earns what the second-highest is paid, and so on. Jordan
-        in 1990-91, LeBron in 2012-13 and Jokic in 2025-26 were all No. 1, so all
-        three cost the same. One season per player.</div>` : ""}
+      ${state.mode === "all" ? `<div class="hint">${state.money ? `Contracts are gone. Each
+        player is paid by his RANK: best in his own season earns what the best-paid player
+        of 2025-26 earns, second earns what the second-highest is paid, and so on. Jordan
+        in 1990-91, LeBron in 2012-13 and Jokic in 2025-26 were all No. 1, so all three
+        cost the same. ` : ""}${state.onePer ? "One season per player."
+        : "Any season of any player, the same man more than once if you like."}</div>` : ""}
     </div>
     ${state.view === "all"
       ? `<div class="panel">${boardPanel()}</div>
@@ -713,14 +912,18 @@ function draftBest(i, spent){
   const at = firstFree(state.rosters[i]);
   if (at < 0) return false;              // roster full
   for (const p of POOL_OF(state.mode)){  // both pools ship pre-sorted by score
-    if (spent.has(p.n)) continue;
+    // One check, before the season lookup: the season taken below always
+    // locks the same key as p (his name with one season per player, and with
+    // it off no chosen season is swapped in, so it is p itself).
+    if (spent.has(lockOf(p))) continue;
     // Honour a season the user chose. Auto-fill walks the pool in best-season
     // order, so without this it would hand back the best year of a player the
     // user had deliberately downgraded, silently overriding the choice while
-    // every other draft path respected it.
-    const yr = state.mode === "all" ? state.pick[p.n] : null;
+    // every other draft path respected it. (With one season per player off,
+    // every season is its own entry and auto-fill takes the best free ones.)
+    const yr = state.mode === "all" && state.onePer ? state.pick[p.n] : null;
     const take = yr ? (ALL.find(s => s.n === p.n && s.yr === yr) || p) : p;
-    state.rosters[i][at] = idOf(take); spent.add(p.n); return true;
+    state.rosters[i][at] = idOf(take); spent.add(lockOf(take)); return true;
   }
   return false;                          // board is empty
 }
@@ -807,19 +1010,29 @@ function wire(){
     for (const m of ["cur", "all"]) state.rostersBy[m] = state.rostersBy[m].map(fit);
     render();
   };
-  const nt = root.querySelector("#nteams");
-  if (nt) nt.onchange = () => {
-    const n = Number(nt.value);
-    // keep what is already drafted for teams that survive the change
-    for (const m of ["cur", "all"]){
-      const keep = state.rostersBy[m].slice(0, n);
-      while (keep.length < n) keep.push(blank());
-      state.rostersBy[m] = keep;
-    }
-    state.teams = n;
-    if (state.active >= n) state.active = n - 1;
+  // the teams drafting and their order (pickerPanel)
+  const tb = root.querySelector("#teamsbtn");
+  if (tb) tb.onclick = () => { state.picking = !state.picking; render(); };
+  root.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+    addTeam(b.dataset.add); render();
+  });
+  root.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+    dropTeam(Number(b.dataset.rm)); render();
+  });
+  root.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => {
+    const [i, d] = b.dataset.mv.split(":").map(Number);
+    moveTeam(i, d); render();
+  });
+  root.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => {
+    if (b.dataset.pk === "all") for (const ab of ABBRS) addTeam(ab);
+    if (b.dataset.pk === "done") state.picking = false;
     render();
-  };
+  });
+  // the switches: salaries shown or not, and one season per player
+  const mo = root.querySelector("#money");
+  if (mo) mo.onchange = () => { state.money = mo.checked; render(); };
+  const op = root.querySelector("#oneper");
+  if (op) op.onchange = () => { state.onePer = op.checked; state.open = {}; render(); };
   root.querySelectorAll(".tchip[data-team],.tcolhead[data-team]").forEach(b => b.onclick = () => {
     state.active = Number(b.dataset.team); render();
   });

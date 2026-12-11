@@ -3,8 +3,8 @@ scratch under the real 2026-27 cap.
 
 Every player in the league becomes available, his contract comes with him, and
 you fill 5, 10 or 15 slots while the cap bar tracks you against all five lines
-(floor, cap, tax, first apron, second apron). Set how many franchises are
-drafting and you can rebuild the whole league, one team at a time.
+(floor, cap, tax, first apron, second apron). Pick the franchises drafting and
+their order, and you can rebuild the whole league, one team at a time.
 
 Every action is reachable by TAPPING. Dragging is an addition on top, built on
 Pointer Events so it fires from touch, and it is never the only way to do
@@ -12,8 +12,10 @@ something. The Trade Machine's HTML5 drag-and-drop cannot fire from touch on
 iOS, so a phone visitor cannot move a single asset there; this page must not
 repeat that.
 
-All data is precomputed (cache/redraft_pool_v1.json via
-scripts/build_redraft_pool.py) -- no model work on the request path.
+The player list is precomputed (cache/redraft_pool_v1.json via
+scripts/build_redraft_pool.py). Its numbers are the builder's VALUE_SEASON, so
+the "Today" board lays this season's over them at request time, from the same
+sources every other page reads (utils.redraft_today).
 """
 import sys
 from pathlib import Path
@@ -24,7 +26,8 @@ import json
 import streamlit as st
 import streamlit.components.v1 as components
 
-from utils import (TEAM_HEX, render_nav, render_page_chrome,
+from utils import (TEAM_HEX, TEAM_HEX_2, SEASONS, NameIndex, build_ranked_blended,
+                   redraft_today, render_nav, render_page_chrome,
                    script_json, _bootstrap_warm)
 
 st.set_page_config(page_title="Redraft", page_icon="static/favicon.svg", layout="wide")
@@ -39,14 +42,49 @@ st.caption(
     "Every player in the league is available and his contract comes with him. "
     "Tap to draft, or drag a player straight into the slot you want, and watch "
     "the bar: floor, cap, tax, first apron, second apron. Choose 5, 10 or 15 "
-    "roster spots and how many teams are drafting to rebuild the whole league, "
-    "or switch to all-time and draft any season since 1973 priced on one scale."
+    "roster spots and which teams draft, in your own order, to rebuild the whole "
+    "league, or switch to all-time and draft any season since 1973 priced on one "
+    "scale. Salaries can be switched off."
 )
+
+
+def _box_lines():
+    """(last season's, this season's) per-game lines by name, for
+    utils.season_line: the same two committed artifacts the Trade Machine's
+    card reads, never fetch_league_stats, which is {} on Render for the live
+    season. The per_game version literal is registered in nightly.py's
+    VERSIONED, so a bump moves it here too."""
+    import pandas as pd
+    prior, cur = NameIndex(), NameIndex()
+    try:
+        _ls = pd.read_parquet(
+            _ROOT / "cache" / f"league_stats_{SEASONS[1].replace('-', '_')}.parquet")
+        for _r in _ls.itertuples():
+            prior.add(_r.PLAYER_NAME, {"ppg": round(float(_r.PTS), 1),
+                                       "apg": round(float(_r.AST), 1),
+                                       "rpg": round(float(_r.REB), 1)})
+    except Exception:
+        pass
+    try:
+        _art = _ROOT / "cache" / f"per_game_{SEASONS[0].replace('-', '_')}_v54.json"
+        for _nm, _d in (json.loads(_art.read_text()).get("values") or {}).items():
+            if _d.get("PTS") is not None:
+                cur.add(_nm, {"ppg": round(float(_d["PTS"]), 1),
+                              "apg": round(float(_d["AST"]), 1),
+                              "rpg": round(float(_d["REB"]), 1)})
+    except Exception:
+        pass
+    return prior, cur
 
 
 @st.cache_data(show_spinner=False)
 def _payload() -> str:
     pool = json.loads((_ROOT / "cache" / "redraft_pool_v1.json").read_text())
+    # "Today": this season's numbers over the pool's, the blend every other
+    # page's scores come from (team_pages.json is built from it)
+    _bp, _bc = _box_lines()
+    players = redraft_today(pool["players"], build_ranked_blended(SEASONS[0]),
+                            _bp, _bc, SEASONS[0], SEASONS[1])
     # all-time is optional: if the cache has not been built the toggle simply
     # has nothing behind it and the page still works on this season alone
     _at = _ROOT / "cache" / "redraft_alltime_v1.json"
@@ -61,11 +99,14 @@ def _payload() -> str:
     abbrs = sorted(TEAM_HEX)
     return json.dumps({
         "cfg": cfg,
-        "players": pool["players"],
+        "players": players,
+        "today_season": SEASONS[0],
         "alltime": alltime,
         "value_season": pool.get("value_season", ""),
         "abbrs": abbrs,
         "colors": {a: TEAM_HEX[a] for a in abbrs},
+        # the second colour, for the board's two-colour wash (teamWash)
+        "colors2": {a: TEAM_HEX_2[a] for a in abbrs},
         "names": {a: names.get(a, a) for a in abbrs},
     }, separators=(",", ":"))
 
