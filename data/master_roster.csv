@@ -1,4 +1,8 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-11, the Nets-Pelicans trade (official 12/11, Hoops Rumors): Michael
+# Porter Jr. and Terance Mann to NOP, Trey Murphy III and Jordan Poole to BKN. Murphy's
+# note said his extension runs through 2029-30; it ends in 2028-29 ($87MM over three
+# seasons per Hoops Rumors; contract_years_2026_27.csv agrees).
 # Edited 2026-12-11, spelling only: two notes now name players as every page does
 # (Dennis Schröder in Tre Mann's, Luguentz Dort in Zaccharie Risacher's). The player
 # column keeps this file's own spellings, which are lookup keys; utils.display_name
@@ -110,9 +114,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,ATL,Jalen Wilson,0,two_way,SF/PF,two-way signed 2026; 50% gtd first day of regular season
 ,ATL,Keshon Gilbert,0,free_agent,SG,"WAIVED by ATL 2026-11-16 from his two-way (2nd year of two) to sign Rafael Castro (Hoops Rumors, 'Hawks Waive Keshon Gilbert, Sign Rafael Castro To Two-Way Deal'); he had a knee procedure that week. MISSED BY THE 2026-11-28 ROUND; corrected 2026-12-06."
 ,ATL,RayJ Dennis,0,two_way,PG,"two-way, 2nd year; two-way QO due 6/29/27"
-,BKN,Michael Porter Jr.,40.81,standard,SF/PF,Acquired from DEN 7/8/2025
+,BKN,Jordan Poole,34.04,standard,SG/PG,"acquired from NOP with Trey Murphy III in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); expiring $34.04M with $4.25M in unlikely incentives"
 ,BKN,Julius Randle,33.33,standard,PF/C,Acquired via trade from MIN 7/10/2026 on new 3-yr-shape deal; 2027-28 player option $35.8M
-,BKN,Terance Mann,15.5,standard,SG/SF,Acquired from ATL 7/7/2025; extension-eligible 10/1/2026
+,BKN,Trey Murphy III,27,standard,SF/SG,"acquired from NOP with Jordan Poole in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); rookie extension through 2028-29, $29M in 2027-28"
 ,BKN,Day'Ron Sharpe,10,standard,C,Re-signed 7/6/2026; 2027-28 team option $10M
 ,BKN,Moritz Wagner,9.27,standard,C,"Agreed 2yr/$19M (2nd-yr mutual option) on 7/1/2026 from ORL; still in Spotrac pending section as of 7/27, not counted vs roster; PROMOTED to official per Barrett 2026-07-27"
 ,BKN,Keon Ellis,9,standard,SG/PG,Signed multi-year FA 7/6/2026 (from SAC); 2027-28 player option $9M
@@ -418,9 +422,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIN,Trey Kaufman-Renn,0,free_agent,PF,"off the MIN two-way roster in the camp-cut wave; absent from the ESPN roster, and removing him makes MIN 2 two-ways, matching Hoops Rumors"
 ,NOP,Zion Williamson,42.17,standard,PF/SF,2027-28 $44.9M guarantees 7/15/27
 ,NOP,Bennedict Mathurin,7.5,standard,SF/PF,"officially signed 9/10/26 (agreed 8/26): 2yr/$15,375,000 with a 2027-28 player option, signed with the NON-taxpayer midlevel, which hard-caps NOP at the first apron. CORRECTED 2026-11-20 from a flat $8M/$8M on a $16M total: the NOP offseason check-in 9/24/26 states Two years, $15,375,000 and the MLE usage tracker states Used $7,500,000, and $7,500,000 plus a 5% raise to $7,875,000 sums to it exactly. LAC withdrew his $8.8M QO first, making him unrestricted."
-,NOP,Jordan Poole,34.04,standard,SG/PG,Expiring final year
+,NOP,Michael Porter Jr.,40.81,standard,SF/PF,"acquired from BKN with Terance Mann, the NYK 2027 1st (top-16 protected), the least favorable of the DAL/HOU/PHX 2029 1sts, the LAL 2027 2nd and BKN's 2028 2nd in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); expiring, the last year of his rookie-scale max extension"
 ,NOP,Jalen Green,36.25,standard,SG/PG,"acquired from PHX in the Murray-for-Green trade agreed 12/2/26; 3yr/$105.3M rookie extension (2025), 2027-28 player option $36M; cap hit includes trade-bonus proration"
-,NOP,Trey Murphy III,27,standard,SF/SG,Rookie extension through 2029-30
+,NOP,Terance Mann,15.5,standard,SG/SF,"acquired from BKN with Michael Porter Jr. in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); $16M in 2027-28 ($31.5M through 2027-28)"
 ,NOP,Herb Jones,14.9,standard,SG/SF,2027-28 player option $24.2M
 ,NOP,Jeremiah Fears,7.9,standard,PG/SG,"2025 lottery pick, yr 2; 2027-28 club option due 10/31/26"
 ,CHI,Jordan Hawkins,0,two_way,SG/PG,"NOP to MEM 9/8/26, WAIVED by MEM 10/2, signed a CHI two-way 10/6. He gave back $678,882 in the buyout, so MEM carries $6,343,013 not the full $7,021,895, and he makes that exact sum back on the two-way"

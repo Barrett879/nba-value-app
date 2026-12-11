@@ -63,9 +63,9 @@ BKN,Josh Minott,2,1,team_option,2027-28,2026:G|2027:T,Josh Minott
 BKN,Julius Randle,2,1,player_option,2027-28,2026:G|2027:P,Julius Randle
 BKN,Keon Ellis,2,1,mutual_option,2027-28,2026:G|2027:M,Keon Ellis
 BKN,Moritz Wagner,2,1,mutual_option,2027-28,2026:G|2027:M,Moritz Wagner
-BKN,Terance Mann,2,2,guaranteed,2027-28,2026:G|2027:G,Terance Mann
+NOP,Terance Mann,2,2,guaranteed,2027-28,2026:G|2027:G,Terance Mann
 BKN,Chaney Johnson,1,0,two_way,2026-27,2026:W,Chaney Johnson
-BKN,Michael Porter Jr.,1,1,guaranteed,2026-27,2026:G,Michael Porter Jr.
+NOP,Michael Porter Jr.,1,1,guaranteed,2026-27,2026:G,Michael Porter Jr.
 BKN,Noah Clowney,1,1,guaranteed,2026-27,2026:G,Noah Clowney
 BKN,Tyler Bilodeau,1,0,two_way,2026-27,2026:W,Tyler Bilodeau
 BOS,Neemias Queta,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Neemias Queta
@@ -349,7 +349,7 @@ NOP,Herb Jones,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Herb Jones
 NOP,Derik Queen,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Derik Queen
 NOP,Jeremiah Fears,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Jeremiah Fears
 OKC,Micah Peavy,1,0,two_way,2026-27,2026:W,Micah Peavy
-NOP,Trey Murphy III,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Trey Murphy III
+BKN,Trey Murphy III,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Trey Murphy III
 NOP,Bryce McGowens,2,1,team_option,2027-28,2026:G|2027:T,Bryce McGowens
 NOP,DeAndre Jordan,2,2,guaranteed,2027-28,2026:G|2027:G,DeAndre Jordan
 PHX,Dejounte Murray,2,1,player_option,2027-28,2026:G|2027:P,Dejounte Murray
@@ -358,7 +358,7 @@ NOP,Zion Williamson,2,1,non_guaranteed,2027-28,2026:G|2027:N,Zion Williamson
 NOP,Hunter Dickinson,1,0,two_way,2026-27,2026:W,Hunter Dickinson
 NOP,Jaron Pierre Jr.,1,0,two_way,2026-27,2026:W,Jaron Pierre Jr.
 CHI,Jordan Hawkins,1,0,two_way,2026-27,2026:W,Jordan Hawkins
-NOP,Jordan Poole,1,1,guaranteed,2026-27,2026:G,Jordan Poole
+BKN,Jordan Poole,1,1,guaranteed,2026-27,2026:G,Jordan Poole
 NOP,Karlo Matkovic,1,1,guaranteed,2026-27,2026:G,Karlo Matkovic
 NOP,Saddiq Bey,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Saddiq Bey
 NYK,Landry Shamet,4,2,player_option,2029-30,2026:G|2027:G|2028:N|2029:P,Landry Shamet
