@@ -10,6 +10,10 @@ mismatch shows a loud red banner. No network calls except headshot images. -->
    so a landscape phone reads the same sizes as a portrait one. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body.light { __THEME_LIGHT__ }
+/* The silver sheen on a Dallas or Orlando card (teamWash): strong on a light
+   card, faint on a dark one, where 60% silver left the light text at 1.9:1. */
+:root{--sheen:12%;--sheen-mid:6%}
+body.light{--sheen:60%;--sheen-mid:32%}
 *{box-sizing:border-box;margin:0}
 body{background:transparent;color:var(--fg1);
   font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
@@ -770,14 +774,26 @@ function avatar(url,name){
 }
 
 const WASH_A=.26;   // one opacity for both ends, so the gradient reads as colour-to-colour
+// A SILVER colour (light and nearly grey) washed at WASH_A comes out almost
+// white, so the wash fades into the light card behind it: Dallas and Orlando
+// (Barrett, 2026-12-10: "its just Orl and Dal, make those 2 glow"). Those
+// teams GLOW instead: their darker colour across the whole card, the silver a
+// sheen from the right whose strength the theme sets (--sheen). Picked by the
+// colour, not the name, so a team whose colours change follows the rule.
+const isSilver=h=>{const v=[0,2,4].map(i=>parseInt(h.replace("#","").slice(i,i+2),16));
+  return _lum(h)>.4&&(Math.max(...v)-Math.min(...v))/255<.12;};
 function teamWash(team){
   const c1=TEAM_COLORS[team],c2=TEAM_COLORS_2[team];
   if(!c1||!c2) return "";
   const L1=_lum(c1),L2=_lum(c2);
   if(L1==null||L2==null) return "";
   const light=L1>=L2?c1:c2, dark=L1>=L2?c2:c1;     // darker left, brighter right
-  const a=(h)=>{const v=[0,2,4].map(i=>parseInt(h.replace("#","").slice(i,i+2),16));
-    return `rgba(${v[0]},${v[1]},${v[2]},${WASH_A})`;};
+  const a=(h,al=WASH_A)=>{const v=[0,2,4].map(i=>parseInt(h.replace("#","").slice(i,i+2),16));
+    return `rgba(${v[0]},${v[1]},${v[2]},${al})`;};
+  if(isSilver(light))
+    return `radial-gradient(70% 190% at 96% 35%, color-mix(in srgb, ${light} var(--sheen), transparent) 0%, `
+      +`color-mix(in srgb, ${light} var(--sheen-mid), transparent) 35%, transparent 72%), `
+      +`linear-gradient(90deg, ${a(dark,.3)} 0%, ${a(dark,.2)} 100%)`;
   return `linear-gradient(100deg, ${a(dark)} 0%, ${a(light)} 100%)`;
 }
 

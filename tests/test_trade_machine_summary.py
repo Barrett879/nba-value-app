@@ -1230,6 +1230,74 @@ def test_the_round_badge_centres_its_digit():
     assert px("width") == px("height")
     assert px("line-height") == px("height") - 2 * border, rule
 
+def _all_washes(tmp_path) -> dict:
+    """teamWash for all 30 teams, from the template's own code."""
+    data = _league()
+    data["colors"], data["colors2"] = dict(TEAM_HEX), dict(TEAM_HEX_2)
+    body = "JSON.stringify(Object.fromEntries(Object.keys(DATA.colors).map(t=>[t,teamWash(t)])));\n"
+    return _run(data, body, tmp_path, "washes")
+
+
+def _sheen(src: str) -> dict:
+    """The silver sheen's strength per theme, as the template sets it."""
+    dark = re.search(r":root\{--sheen:([\d.]+%);--sheen-mid:([\d.]+%)\}", src)
+    light = re.search(r"body\.light\{--sheen:([\d.]+%);--sheen-mid:([\d.]+%)\}", src)
+    assert dark and light, "the sheen lost its theme values"
+    return {"_DARK": {"sheen": dark.group(1), "sheen-mid": dark.group(2)},
+            "_LIGHT": {"sheen": light.group(1), "sheen-mid": light.group(2)}}
+
+
+def _wash_backdrops(css: str, card: list, sheen: dict) -> list:
+    """Every colour a card's text can sit on under this wash: each stop of the
+    bottom layer over the card, then each stop of the top layer over that."""
+    for k, v in sheen.items():
+        css = css.replace(f"var(--{k})", v)
+    layers = re.findall(r"(?:linear|radial)-gradient\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)", css)
+    assert layers, css
+
+    def stops(layer):
+        out = []
+        for m in re.finditer(r"rgba\((\d+),(\d+),(\d+),([\d.]+)\)"
+                             r"|color-mix\(in srgb, (#[0-9a-fA-F]{6}) ([\d.]+)%, transparent\)"
+                             r"|transparent", layer):
+            if m.group(1):
+                out.append(([int(m.group(i)) for i in (1, 2, 3)], float(m.group(4))))
+            elif m.group(5):
+                out.append((_rgb(m.group(5)), float(m.group(6)) / 100))
+            else:
+                out.append(([0, 0, 0], 0.0))
+        assert out, layer
+        return out
+    bases = [_mix(c, card, a) for c, a in stops(layers[-1])]
+    if len(layers) == 1:
+        return bases
+    assert len(layers) == 2, css
+    return bases + [_mix(c, b, a) for b in bases for c, a in stops(layers[0])]
+
+
+def test_only_silver_teams_glow(tmp_path):
+    """Barrett, 2026-12-10: "its just Orl and Dal, make those 2 glow". A silver
+    colour washed at WASH_A comes out almost white and fades into the light
+    card behind it, so a team with one glows instead: its darker colour across
+    the card, the silver a sheen from the right. Picked by the colour, which
+    today is exactly Dallas and Orlando; everyone else keeps the two-colour
+    wash as it was."""
+    washes = _all_washes(tmp_path)
+    assert len(washes) == 30
+    glow = sorted(t for t, css in washes.items() if css.startswith("radial-gradient("))
+    assert glow == ["DAL", "ORL"], glow
+    for t, css in washes.items():
+        if t in glow:
+            assert "var(--sheen)" in css and "var(--sheen-mid)" in css, css
+            assert css.count("linear-gradient(90deg") == 1, css
+        else:
+            assert re.fullmatch(r"linear-gradient\(100deg, rgba\([\d,.]+\) 0%, rgba\([\d,.]+\) 100%\)",
+                                css), (t, css)
+    # strong on a light card, where the fade was; faint on a dark one, where
+    # strong silver would leave light text unreadable
+    sh = _sheen(TEMPLATE.read_text(encoding="utf-8"))
+    assert float(sh["_LIGHT"]["sheen"][:-1]) > float(sh["_DARK"]["sheen"][:-1])
+
 # ── colour: every pair the summary adds clears AA ────────────────────────────
 
 def _rgb(h: str) -> list:
@@ -1272,7 +1340,7 @@ def _css_mix(src: str, selector: str) -> tuple:
     return m.group(1), int(m.group(2)) / 100, m.group(3)
 
 
-def test_every_colour_the_summary_adds_reads_at_aa():
+def test_every_colour_the_summary_adds_reads_at_aa(tmp_path):
     src = TEMPLATE.read_text(encoding="utf-8")
     inks = {sel: _css_mix(src, sel) for sel in (
         ".tstat.ok", ".tstat.no", ".tsverdict.ok .tsvt", ".tsverdict.no .tsvt",
@@ -1318,7 +1386,7 @@ def test_every_colour_the_summary_adds_reads_at_aa():
     r2 = re.search(r"\.pkrnd\.r2\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
     sw = re.search(r"\.pkrnd\.sw\{background:var\(--(\w+)\);color:var\(--(\w+)\)", src)
     assert r2 and sw, "a pick badge lost its ink"
-    wash_a = float(re.search(r"const WASH_A=([\d.]+);", src).group(1))
+    washes, sheen = _all_washes(tmp_path), _sheen(src)
     assert ".tsin{" in src and "color" not in src[src.index(".tsin{"):src.index("}", src.index(".tsin{"))], (
         "an item name with its own colour needs its own pair here")
     worst = []
@@ -1356,12 +1424,12 @@ def test_every_colour_the_summary_adds_reads_at_aa():
             "swap badge": (tok[sw.group(2)], tok[sw.group(1)]),
         }
         # a Receives item's name and line on the wash of the team it comes
-        # from, at both ends of the gradient (the board's own pairs)
-        for ab in TEAM_HEX:
-            for end in (TEAM_HEX[ab], TEAM_HEX_2[ab]):
-                bg = _mix(_rgb(end), tok["card"], wash_a)
-                pairs[f"item name on {ab} {end}"] = (tok["fg1"], bg)
-                pairs[f"item line on {ab} {end}"] = (tok["fg2"], bg)
+        # from (the board's own pairs): every stop of teamWash's own output,
+        # with this theme's silver sheen
+        for ab, css in washes.items():
+            for i, bg in enumerate(_wash_backdrops(css, tok["card"], sheen[theme])):
+                pairs[f"item name on {ab} #{i}"] = (tok["fg1"], bg)
+                pairs[f"item line on {ab} #{i}"] = (tok["fg2"], bg)
         for ab, h in TEAM_HEX.items():
             top = _mix(_rgb(h), panel, int(tint.group(1)) / 100)   # the card's tint
             pairs[f"label on {ab}"] = (tok["fg3"], top)
