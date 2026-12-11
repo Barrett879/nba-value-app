@@ -48,10 +48,11 @@ _ROOT = Path(__file__).parent.parent
 _TODAY = today_et()
 
 st.title("Trade Machine")
+# No "(on a phone, tap one)" after "between them": Barrett had it removed on
+# 2026-12-10. Tapping a card on a phone still opens its move menu.
 st.caption(
-    "Pick two to four teams, then drag players and picks between them (on a "
-    "phone, tap one) to simulate potential trades. Rosters are the real "
-    "2026-27 books."
+    "Pick two to four teams, then drag players and picks between them to "
+    "simulate potential trades. Rosters are the real 2026-27 books."
 )
 
 
