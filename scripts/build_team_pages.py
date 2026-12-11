@@ -132,8 +132,12 @@ def main() -> None:
     # Hand-set position overrides (data/position_overrides.csv), the same file
     # the Rosters depth chart honours. They are EDITORIAL: a judgement about the
     # role a player actually fills, which the scraped roster position often gets
-    # wrong. Applied HERE rather than in each page so one file feeds the Trade
-    # Machine, Redraft and Rosters alike.
+    # wrong. Applied HERE so the Trade Machine's artifact carries them. The
+    # pages apply the same file again when they build their payload (once per
+    # Eastern date): /Rosters and the Trade Machine through
+    # utils.display_position, Redraft through utils.redraft_positions (it reads
+    # this artifact for franchise names only). So an edit shows on all three
+    # the same day rather than a night later.
     #
     # It matters more here than anywhere else, because the trade card shows only
     # the PRIMARY position, so an override that merely reorders a pair is the
@@ -141,9 +145,10 @@ def main() -> None:
     # position: Kevin Durant as SG, Devin Booker as SG, Lauri Markkanen as PF,
     # Jaren Jackson Jr. as C.
     #
-    # Only the base `pos` is taken. The alt_pos / alt_when_out pair is keyed to
-    # the live injury feed and reshapes a depth chart while someone is out; a
-    # trade card is about the player, not tonight's rotation.
+    # Only the base `pos` is taken HERE. The alt_pos / alt_when_out pair is
+    # keyed to the live injury feed, so the pages resolve it themselves when
+    # they apply the file (utils.position_overrides), and the Trade Machine
+    # card follows tonight's swap even though this artifact does not.
     # data/master_roster.csv, used for the TWO things it alone knows and
     # nothing else. Deliberately NOT as the roster spine: it carries no Barrett
     # score, no projected signings and no `real` flag, and it is hand-edited,

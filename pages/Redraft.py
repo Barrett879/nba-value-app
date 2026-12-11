@@ -21,7 +21,6 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import datetime as _dt
 import json
 
 import streamlit as st
@@ -29,8 +28,10 @@ import streamlit.components.v1 as components
 
 from utils import (TEAM_HEX, TEAM_HEX_2, HIST_TEAM_HEX, HIST_TEAM_HEX_2,
                    HIST_TEAM_NAMES, SEASONS, NameIndex, build_ranked_blended,
-                   normalize, redraft_today, render_nav, render_page_chrome,
-                   roster_status, script_json, _bootstrap_warm)
+                   master_roster_positions, normalize, position_override_index,
+                   redraft_fa_values, redraft_positions, redraft_today, render_nav,
+                   render_page_chrome, roster_status, script_json, today_et,
+                   _bootstrap_warm)
 
 st.set_page_config(page_title="Redraft", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -79,10 +80,15 @@ def _box_lines():
     return prior, cur
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _payload(today: str) -> str:
-    """`today` keys the cache by date (st.cache_data cannot see a date read
-    inside it), because who holds a roster spot changes from day to day."""
+    """Keyed on the Eastern date (utils.today_et), exactly as /Rosters and
+    the Trade Machine key theirs, and everything that can change in a day is
+    read INSIDE it as they read it: who holds a roster spot, the live roster
+    file's positions, and data/position_overrides.csv with its seven rows that
+    swap on the injury feed. So the three pages change together, once a day
+    (and on every deploy), never one of them an hour before the others.
+    Two entries hold today and the day being replaced around midnight."""
     pool = json.loads((_ROOT / "cache" / "redraft_pool_v1.json").read_text())
     # "Today": this season's numbers over the pool's, the blend every other
     # page's scores come from (team_pages.json is built from it)
@@ -97,6 +103,20 @@ def _payload(today: str) -> str:
     for q in players:
         if normalize(q["n"]) in _off:
             q["off"] = _off[normalize(q["n"])]
+    # Positions as Teams and the Trade Machine show them: the hand-set
+    # overrides first, then the live roster file's (utils.redraft_positions).
+    players = redraft_positions(players, position_override_index(),
+                                master_roster_positions())
+    # A free agent's estimate as the Teams page prices him: the free-agent
+    # board first, the roster note only where it has none (the same file and
+    # the same NameIndex /Rosters reads).
+    _fa = NameIndex()
+    _fp = _ROOT / "cache" / "fa_pool_v1.json"
+    if _fp.exists():
+        for _f in json.loads(_fp.read_text())["fas"]:
+            if _f.get("n"):
+                _fa.add(_f["n"], _f)
+    players = redraft_fa_values(players, _fa)
     # all-time is optional: if the cache has not been built the toggle simply
     # has nothing behind it and the page still works on this season alone
     _at = _ROOT / "cache" / "redraft_alltime_v1.json"
@@ -141,7 +161,7 @@ _LIGHT = """--panel:#ffffff;--card:#f7f8fa;--line:#e3e6eb;--track:#eceef2;
 _html = ((_ROOT / "templates" / "redraft.html").read_text()
          .replace("__THEME__", _DARK)
          .replace("__THEME_LIGHT__", _LIGHT)
-         .replace("__DATA__", script_json(_payload(_dt.date.today().isoformat()))))
+         .replace("__DATA__", script_json(_payload(today_et()))))
 components.html(_html, height=980, scrolling=False)
 
 from utils import render_footer  # noqa: E402

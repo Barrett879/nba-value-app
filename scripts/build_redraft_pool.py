@@ -32,7 +32,6 @@ Usage:  python -u scripts/build_redraft_pool.py
 """
 import csv
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -40,7 +39,8 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import (build_raw, fetch_league_stats, normalize, NameIndex,   # noqa: E402
-                   _headshot_id_map, SEASONS, out_of_league_players)
+                   _headshot_id_map, SEASONS, out_of_league_players,
+                   free_agent_value, TWO_WAY_SALARY)
 
 VALUE_SEASON = "2025-26"
 OUT = ROOT / "cache" / "redraft_pool_v1.json"
@@ -88,6 +88,22 @@ def main():
 
     heads = NameIndex(_headshot_id_map())
 
+    # The free-agent board, read the way /Rosters reads it (a NameIndex over
+    # cache/fa_pool_v1.json's "fas"), so a free agent is priced the same here.
+    fa_board = NameIndex()
+    _fp = ROOT / "cache" / "fa_pool_v1.json"
+    if _fp.exists():
+        for _f in json.loads(_fp.read_text())["fas"]:
+            if _f.get("n"):
+                fa_board.add(_f["n"], _f)
+    # A two-way's price is the season's scale (utils.TWO_WAY_SALARY), the
+    # table the roster spine and the Trade Machine's pages are built from,
+    # not a literal that would not follow next season's scale.
+    if SEASONS[0] not in TWO_WAY_SALARY:
+        raise SystemExit(f"REFUSING: utils.TWO_WAY_SALARY has no entry for {SEASONS[0]}, "
+                         f"so every two-way would be priced at $0.0M. Nothing written.")
+    two_way = round(TWO_WAY_SALARY[SEASONS[0]] / 1e6, 2)
+
     pool, seen = [], set()
     for r in master:
         name = (r.get("player") or "").strip()
@@ -111,20 +127,26 @@ def main():
         note = (r.get("notes") or "").strip()
         proj = False
         if sal <= 0:
-            # Unsigned: the roster file carries "est value $12.3M" for these.
-            # Anchor on the PHRASE, never on any dollar figure in the note. The
-            # notes are prose and routinely quote other money -- a stretch
-            # charge, the non-guaranteed half of a waived salary -- and a bare
-            # $N.NM search silently priced Cam Whitmore at Cleveland's dead
-            # money ($1.819M), John Konchar at Minnesota's ($2.06M) and Taj
-            # Gibson at the part of his salary nobody pays. A wrong price is
-            # worse than no price, because no price drops the player and a
-            # wrong one puts him on the board looking like a bargain.
-            m = re.search(r"est\s+value\s*\$([0-9.]+)M", note, re.I)
-            if m:
-                sal, proj = float(m.group(1)), True
+            # Priced as /Rosters prices him (utils.free_agent_value): a free
+            # agent takes the free-agent board's value first, and the note's
+            # "est value" phrase only where the board has none. Rob Dillingham
+            # and Gary Harris are priced on Teams from the board and were not
+            # draftable here, because their notes carry no phrase.
+            #
+            # The note is read by its "est value" PHRASE, never by any dollar
+            # figure in it (free_agent_value anchors on it). The notes are prose
+            # and routinely quote other money -- a stretch charge, the
+            # non-guaranteed half of a waived salary -- and a bare $N.NM search
+            # silently priced Cam Whitmore at Cleveland's dead money ($1.819M),
+            # John Konchar at Minnesota's ($2.06M) and Taj Gibson at the part of
+            # his salary nobody pays. A wrong price is worse than no price,
+            # because no price drops the player and a wrong one puts him on the
+            # board looking like a bargain.
+            est = free_agent_value(fa_board.get(name) if kind == "free_agent" else None, note)
+            if est is not None:
+                sal, proj = est, True
             elif kind == "two_way":
-                sal = 0.679                      # the two-way slot amount
+                sal = two_way                    # the two-way slot amount
             else:
                 continue                         # no contract and no estimate
 

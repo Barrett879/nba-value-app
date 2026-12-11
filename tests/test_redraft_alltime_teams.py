@@ -189,7 +189,7 @@ def test_the_page_ships_the_historical_palette():
     assert "def _payload(today: str) -> str:" in src
     assert '_off = roster_status([q["n"] for q in players], today)' in src
     assert 'q["off"] = _off[normalize(q["n"])]' in src
-    assert "_payload(_dt.date.today().isoformat())" in src
+    assert "script_json(_payload(today_et()))" in src
 
 
 def _run(data, body, tmp_path, name):

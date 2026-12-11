@@ -424,7 +424,10 @@ const slotCols = () => Math.ceil(state.slots / 5);   // five to a column
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmtM = v => (v == null ? "—" : "$" + (Math.round(v * 10) / 10).toFixed(1) + "M");
+// Money as /Rosters prints it (templates/rosters.html's fmtM), so a $2.15M
+// contract reads $2.1M on both pages; rounding v*10 first printed $2.2M here
+// for 17 contracts.
+const fmtM = v => (v == null ? "—" : (v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(1) + "M");
 const num = (v, d) => v == null ? "—" : (d ? v.toFixed(d) : String(v));
 
 // Initials stand in for a headshot the league has not published. Drops
@@ -514,6 +517,12 @@ const whoTitle = p => {
   const nm = teamName(p);
   return nm ? `${p.n}, ${p.yr ? p.yr + " " : ""}${nm}` : p.n;
 };
+// The spots a position string covers, for the position filter. The roster
+// file sometimes says only "G" or "F" (Max Shulga, Norchad Omier), and the
+// Teams page shows exactly that, so the label stays; the filter counts it for
+// both of its spots rather than for neither.
+const POS_GROUP = {G: ["PG", "SG"], F: ["SF", "PF"]};
+const posSpots = p => (p.pos || "").split("/").flatMap(x => POS_GROUP[x.trim()] || [x.trim()]);
 // Search ignores accents on both sides: "jokic" finds Jokić, "sengun" Şengün
 const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -770,7 +779,7 @@ function poolRows(){
     return state.desc ? bv - av : av - bv;
   };
   const matches = p => (!q || fold(p.n).includes(q))
-    && (!state.pos || (p.pos || "").split("/").includes(state.pos));
+    && (!state.pos || posSpots(p).includes(state.pos));
   const keep = p => !spent.has(lockOf(p)) && matches(p);
 
   if (state.mode !== "all"){

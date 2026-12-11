@@ -154,7 +154,7 @@ def test_the_builder_skips_rather_than_prices_them():
     src = BUILDER.read_text()
     assert "gone_idx" in src and "continue" in src
     skip = src.index("gone_idx.get(name)")
-    price = src.index("est\\s+value")
+    price = src.index("free_agent_value(")      # the pricing rule (utils)
     assert skip < price, (
         "the out-of-league skip now runs AFTER the est-value pricing branch; "
         "it must come first."

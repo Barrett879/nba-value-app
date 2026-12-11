@@ -4826,8 +4826,114 @@ def redraft_today(players: list, blend, box_prior, box_cur, season: str,
             line = season_line(box_prior.get(p["n"]), box_cur.get(p["n"]),
                                q["bsyr"], prior_tag)
             q["pts"], q["reb"], q["ast"] = line.get("ppg"), line.get("rpg"), line.get("apg")
+        else:
+            # Never scored: no score to follow, so his line is the one /Rosters
+            # and the Trade Machine print for him (season_line with no score
+            # season), and bsyr carries its season when it is not this one, so
+            # the board tags it as they do (Sean Pedulla's 2025-26 line was
+            # shown untagged here and "(25-26)" there).
+            line = season_line(box_prior.get(p["n"]), box_cur.get(p["n"]), None, prior_tag)
+            if line:
+                q["pts"], q["reb"], q["ast"] = line.get("ppg"), line.get("rpg"), line.get("apg")
+                if line.get("box_yr"):
+                    q["bsyr"] = line["box_yr"]
         out.append(q)
     out.sort(key=lambda q: (q.get("bs") is None, -(q.get("bs") or 0.0)))
+    return out
+
+
+def master_roster_positions(path=None) -> "NameIndex":
+    """{display spelling: pos} from data/master_roster.csv: the RAW string,
+    exactly what /Rosters hands display_position ("PG/SG", "G", "").
+
+    Not team_suitors.roster_position_index(), which canonicalizes: it reorders
+    a pair into spectrum order and expands "G" and "F", so the same function
+    over it would be a different source. Comment and blank lines are dropped
+    the way /Rosters' reader drops them (a blank left above the header makes
+    DictReader read the blank AS the header). The first row of a name wins,
+    as in scripts/build_redraft_pool.py.
+    """
+    p = Path(path) if path else Path(__file__).parent / "data" / "master_roster.csv"
+    idx = NameIndex()
+    if not p.exists():
+        return idx
+    lines = [ln for ln in p.read_text(encoding="utf-8").splitlines()
+             if ln.strip() and not ln.lstrip().startswith("#")]
+    for r in csv.DictReader(lines):
+        nm = (r.get("player") or "").strip()
+        if nm:
+            idx.add(nm, (r.get("pos") or "").strip())
+    return idx
+
+
+def redraft_positions(players: list, overrides=None, roster=None) -> list:
+    """The Redraft board's Today positions, as the Teams page and the Trade
+    Machine show them: utils.display_position, the hand-set
+    data/position_overrides.csv first, then the row's own `pos`.
+
+    The pool copies `pos` from master_roster.csv when it is built
+    (scripts/build_redraft_pool.py), which is the fallback /Rosters gives
+    display_position too, but it never applied the overrides. So on 2026-12-10
+    80 of 553 players read one position on Redraft and another on Teams and the
+    Trade Machine: Luka Doncic PG/SG against PG, Kevin Durant SG/SF against
+    PF/SF, Jaren Jackson Jr. C/PF against PF/C (Barrett: "the positions in
+    redraft should also match everything else, remember to use the same source
+    for as much as possible").
+
+    `overrides` is position_override_index(), read where /Rosters reads it.
+    `roster` is master_roster_positions(), the live file /Rosters reads, so a
+    roster edit shows here when it shows there rather than after the nightly
+    rebuilds the pool; the row's own `pos` (the pool's copy of the same
+    column) is only the fallback for a name the file no longer has.
+    Returns new rows; the input is not changed.
+    """
+    idx = position_override_index() if overrides is None else overrides
+    return [{**q, "pos": display_position(
+                q["n"], (roster.get(q["n"]) if roster is not None else None) or q.get("pos"), idx)}
+            for q in players]
+
+
+def free_agent_value(board_row, note: str = ""):
+    """An unsigned player's estimated value in $M: THE rule /Rosters prices a
+    free agent by and Redraft drafts him at. The free-agent board's value
+    (`board_row`, his row of cache/fa_pool_v1.json) first; then the roster
+    note's "est value $X.XM" phrase; None when neither says.
+
+    Anchored on the PHRASE, never on any dollar figure in the note. The notes
+    are prose and quote other money. /Rosters searched for a bare $N.NM and
+    priced Haywood Highsmith at $7.9M, which is Phoenix's room under its hard
+    cap ("PHX dropped to $7.9M ... est value $2.9M"), while Redraft had $2.9M;
+    scripts/build_redraft_pool.py had already recorded the same failure
+    (Cam Whitmore at Cleveland's dead money, John Konchar, Taj Gibson).
+    """
+    v = (board_row or {}).get("value")
+    if v is not None:
+        return float(v)
+    m = re.search(r"est\s+value\s*\$([0-9.]+)M", note or "", re.I)
+    return float(m.group(1)) if m else None
+
+
+def redraft_fa_values(players: list, fa_values) -> list:
+    """A Today free agent's price, as the Teams page prices him: the
+    free-agent board's value (cache/fa_pool_v1.json) first, and the roster
+    file's "est value $X.XM" note only where the board has none.
+
+    The pool reads the note alone (scripts/build_redraft_pool.py), and the
+    notes are written once, when a player is waived, while the board is
+    rebuilt with the model. On 2026-12-10 two of the 27 differed: Killian Hayes
+    was $6.2M here and $8.3M on Teams, Pat Connaughton $2.4M against $3.9M.
+
+    Only rows the pool already prices from an estimate (`proj`) change; a
+    signed salary is a contract, not an estimate. `fa_values` is a NameIndex
+    of the board's rows (dicts with a "value" in $M), as /Rosters builds it.
+    The pool priced the row by free_agent_value when it was built; this only
+    re-reads the board, so the two pages agree the day the board changes.
+    Returns new rows; the input is not changed.
+    """
+    out = []
+    for q in players:
+        v = free_agent_value(fa_values.get(q["n"])) if q.get("proj") else None
+        out.append({**q, "sal": round(float(v), 2)} if v is not None else dict(q))
     return out
 
 

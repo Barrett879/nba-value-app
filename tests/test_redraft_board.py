@@ -24,12 +24,16 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from utils import NameIndex, TEAM_HEX, TEAM_HEX_2, redraft_today  # noqa: E402
+import utils  # noqa: E402
+from utils import (NameIndex, TEAM_HEX, TEAM_HEX_2, display_position,  # noqa: E402
+                   free_agent_value, master_roster_positions, position_override_index,
+                   position_overrides, redraft_fa_values, redraft_positions, redraft_today)
 import test_trade_machine_summary as tms  # noqa: E402
 
 RD = ROOT / "templates" / "redraft.html"
@@ -58,6 +62,8 @@ def test_today_numbers_come_from_the_blend():
          "t25": "LAL", "sal": 20.0},
         {"n": "Nobody Scored", "bs": None, "pts": None, "reb": None, "ast": None, "ts": None,
          "dleb": None, "t25": "", "sal": 1.1},
+        {"n": "Unscored Vet", "bs": None, "pts": 1.9, "reb": 0.4, "ast": 0.7, "ts": None,
+         "dleb": None, "t25": "SAC", "sal": 0.68},
         {"n": "Nikola Jokic", "bs": 48.4, "pts": 27.7, "reb": 12.9, "ast": 10.7, "ts": 67.1,
          "dleb": 1.1, "t25": "DEN", "sal": 59.0},
     ]
@@ -69,6 +75,8 @@ def test_today_numbers_come_from_the_blend():
     # a few games this season, too few to be scored on: his line stays the
     # score's season (utils.season_line), not these
     cur.add("Old Guy", {"ppg": 3.0, "apg": 0.5, "rpg": 1.0})
+    # never scored, last season's line only: tagged, as the cards tag it
+    prior.add("Unscored Vet", {"ppg": 1.9, "apg": 0.7, "rpg": 0.4})
     out = redraft_today(players, _blend(), prior, cur, "2026-27", "2025-26")
     by = {q["n"]: q for q in out}
     live = by["Live Guy"]
@@ -86,7 +94,9 @@ def test_today_numbers_come_from_the_blend():
     assert by["Nobody Scored"]["bs"] is None and by["Nobody Scored"]["bsyr"] is None
     # salary and team untouched; the list comes back best first, for auto-fill
     assert (live["sal"], live["t25"]) == (20.0, "LAL")
-    assert [q["n"] for q in out] == ["Nikola Jokic", "Live Guy", "Old Guy", "Nobody Scored"]
+    vet = by["Unscored Vet"]
+    assert (vet["bs"], vet["bsyr"], vet["pts"], vet["reb"], vet["ast"]) == (None, "2025-26", 1.9, 0.4, 0.7)
+    assert [q["n"] for q in out][:3] == ["Nikola Jokic", "Live Guy", "Old Guy"]
 
 
 def test_the_page_lays_today_over_the_pool():
@@ -193,8 +203,8 @@ def _data():
             "names": {a: a for a in abbrs}, "players": cur, "alltime": alltime}
 
 
-def _run(body: str, tmp_path, name: str):
-    js = "const DATA = " + json.dumps(_data()) + ";\n" + _lift() + "\n" + body
+def _run(body: str, tmp_path, name: str, data=None):
+    js = "const DATA = " + json.dumps(data or _data()) + ";\n" + _lift() + "\n" + body
     fp = tmp_path / f"{name}.js"
     fp.write_text(js, encoding="utf-8")
     r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
@@ -361,3 +371,191 @@ JSON.stringify({on, off: state.rosters[0].filter(Boolean)});
     got = _run(body, tmp_path, "pick")
     assert got["on"] == ["MJ|1995-96", "Bird|1985-86"]
     assert got["off"] == ["MJ|1990-91", "MJ|1995-96", "Bird|1985-86"]
+
+
+# ── positions: the same rule as Teams and the Trade Machine ──────────────────
+
+def _roster_rows():
+    # read as /Rosters reads it: comment lines out, then a header row
+    import csv
+    lines = [l for l in (ROOT / "data" / "master_roster.csv").read_text(encoding="utf-8").splitlines()
+             if not l.lstrip().startswith("#")]
+    return list(csv.DictReader(lines))
+
+
+@pytest.fixture
+def quiet_injuries(monkeypatch):
+    """position_overrides() resolves its alt rows on fetch_injuries, which
+    refreshes from ESPN on a background thread and saves over the tracked
+    cache/injuries_v1.pkl (tests/test_trade_machine_dates.py has the same
+    stub). No injuries: no swaps, on both sides of every comparison."""
+    monkeypatch.setattr(utils, "fetch_injuries", lambda *a, **k: {})
+    utils.position_overrides.clear()
+    yield
+    utils.position_overrides.clear()
+
+
+def test_today_positions_match_teams_and_the_trade_machine(quiet_injuries):
+    """Barrett, 2026-12-10: "the positions in redraft should also match
+    everything else, remember to use the same source for as much as possible".
+    The pool never applied data/position_overrides.csv, so 80 of 553 players
+    read differently here than on Teams and the Trade Machine. Computed with
+    the page's own inputs (the override index and the live roster file)."""
+    pool = json.loads((ROOT / "cache" / "redraft_pool_v1.json").read_text())["players"]
+    before = json.dumps(pool)
+    got = {q["n"]: q["pos"] for q in redraft_positions(pool, position_override_index(),
+                                                          master_roster_positions())}
+    assert json.dumps(pool) == before                      # rows are copied, not changed
+    idx = position_override_index()
+    # Teams: display_position over the roster file's own pos, row by row
+    teams = NameIndex()
+    for r in _roster_rows():
+        if (r.get("player") or "").strip():
+            teams.add(r["player"].strip(), display_position(r["player"].strip(), r.get("pos"), idx))
+    missing = [n for n in got if teams.get(n) is None]
+    assert not missing, missing[:10]
+    differ = [(n, got[n], teams.get(n)) for n in got if got[n] != teams.get(n)]
+    assert not differ, differ[:10]
+    # every hand-set row in the pool is shown exactly as the file says
+    over = {n: p for n, p in position_overrides().items()}
+    pool_names = NameIndex({n: n for n in got})
+    hits = [(n, p) for n, p in over.items() if pool_names.get(n)]
+    assert len(hits) >= 40
+    assert all(got[pool_names.get(n)] == p for n, p in hits), [
+        (n, p, got[pool_names.get(n)]) for n, p in hits if got[pool_names.get(n)] != p][:10]
+    # the Trade Machine shows the first position of the same resolution
+    tm = NameIndex()
+    for t in json.loads((ROOT / "cache" / "team_pages.json").read_text())["teams"].values():
+        for p in t.get("players", []):
+            tm.add(p["n"], display_position(p["n"], p.get("pos"), idx).split("/")[0])
+    both = [n for n in got if tm.get(n) is not None]
+    assert len(both) > 450
+    assert [n for n in both if tm.get(n) != got[n].split("/")[0]] == []
+
+
+def test_the_page_reads_positions_where_teams_does():
+    """Inside the date-keyed payload, as /Rosters and the Trade Machine read
+    theirs, so all three change together."""
+    src = (ROOT / "pages" / "Redraft.py").read_text(encoding="utf-8")
+    assert ("players = redraft_positions(players, position_override_index(),\n"
+            "                                master_roster_positions())") in src
+    assert "@st.cache_data(show_spinner=False, max_entries=2)\ndef _payload(today: str) -> str:" in src
+    assert "script_json(_payload(today_et()))" in src
+    for page in ("Rosters.py", "Trade_Machine.py"):        # the pages it keeps pace with
+        other = (ROOT / "pages" / page).read_text(encoding="utf-8")
+        assert "def _payload(today: str) -> str:" in other and "today_et()" in other
+
+
+def test_the_live_roster_wins_over_the_pools_copy():
+    rows = [{"n": "Edited Guy", "pos": "PG"}, {"n": "Gone Guy", "pos": "SF"}]
+    roster = NameIndex({"Edited Guy": "SG/PG", "Other": "C"})
+    got = redraft_positions(rows, NameIndex(), roster)
+    assert [q["pos"] for q in got] == ["SG/PG", "SF"]
+    # the raw string, as /Rosters shows it: not reordered, G kept as G
+    assert master_roster_positions().get("Max Shulga") == "G"
+
+
+
+def test_a_bare_g_or_f_counts_for_both_spots(tmp_path):
+    data = _data()
+    data["players"] = [
+        {"n": "Guard", "pos": "G", "bs": 10.0, "sal": 1.0, "t25": "ATL"},
+        {"n": "Fwd", "pos": "F", "bs": 9.0, "sal": 1.0, "t25": "ATL"},
+        {"n": "Combo", "pos": "PG/SG", "bs": 8.0, "sal": 1.0, "t25": "ATL"},
+        {"n": "Big", "pos": "C", "bs": 7.0, "sal": 1.0, "t25": "ATL"},
+        {"n": "Blank", "pos": "", "bs": 6.0, "sal": 1.0, "t25": "ATL"},
+    ]
+    body = r"""
+const o = {};
+for (const pos of ["PG", "SG", "SF", "PF", "C", ""]) { state.pos = pos; o[pos || "all"] = poolRows().map(r => r.p.n); }
+JSON.stringify(o);
+"""
+    got = _run(body, tmp_path, "posfilter", data)
+    assert got == {"PG": ["Guard", "Combo"], "SG": ["Guard", "Combo"], "SF": ["Fwd"],
+                   "PF": ["Fwd"], "C": ["Big"], "all": ["Guard", "Fwd", "Combo", "Big", "Blank"]}
+
+
+# ── a free agent's estimate: the same as the Teams page ──────────────────────
+
+def test_one_rule_prices_a_free_agent():
+    # the board first; the note's PHRASE second, never another dollar figure
+    assert free_agent_value({"value": 8.33}, "est value $6.2M") == 8.33
+    note = "PHX dropped to $7.9M under its second-apron hard cap. est value $2.9M"
+    assert free_agent_value(None, note) == 2.9 and free_agent_value({}, note) == 2.9
+    assert free_agent_value(None, "WAIVED; $1.819M dead money") is None
+    assert free_agent_value(None, "") is None and free_agent_value({"value": None}, "") is None
+    # and every page that prices one calls it: Teams, the pool builder, Redraft
+    for path in ("pages/Rosters.py", "scripts/build_redraft_pool.py"):
+        src = (ROOT / path).read_text(encoding="utf-8")
+        assert "free_agent_value(" in src, path
+        assert 're.search(r"\\$([0-9.]+)M"' not in src, path
+    assert "v = free_agent_value(fa_values.get(q[\"n\"])) if q.get(\"proj\") else None" in (
+        ROOT / "utils.py").read_text(encoding="utf-8")
+
+
+def test_a_free_agent_is_priced_like_the_teams_page():
+    fa = NameIndex()
+    fa.add("Killian Hayes", {"n": "Killian Hayes", "value": 8.33})
+    fa.add("Signed Guy", {"n": "Signed Guy", "value": 30.0})
+    rows = [{"n": "Killian Hayes", "sal": 6.2, "proj": True},
+            {"n": "No Board", "sal": 1.5, "proj": True},
+            {"n": "Signed Guy", "sal": 12.0, "proj": False}]
+    before = json.dumps(rows)
+    got = redraft_fa_values(rows, fa)
+    assert json.dumps(rows) == before
+    # the board first; the note where it has none; a contract is never re-priced
+    assert [q["sal"] for q in got] == [8.33, 1.5, 12.0]
+
+
+def test_every_estimate_matches_the_teams_page():
+    """Each Today estimate against the price /Rosters gives the same free
+    agent: its own inputs (master_roster's free_agent rows and notes, its
+    board index with the team pages' unsigned names) through the rule it
+    calls. Before the shared rule, Teams read Haywood Highsmith at $7.9M."""
+    import csv
+    pool = json.loads((ROOT / "cache" / "redraft_pool_v1.json").read_text())["players"]
+    fa = NameIndex()
+    for f in json.loads((ROOT / "cache" / "fa_pool_v1.json").read_text())["fas"]:
+        if f.get("n"):
+            fa.add(f["n"], f)
+    for t in json.loads((ROOT / "cache" / "team_pages.json").read_text())["teams"].values():
+        for u in t.get("unsigned", []):
+            if u.get("n"):
+                fa.add(u["n"], {"barrett": u.get("barrett")})
+    lines = [l for l in (ROOT / "data" / "master_roster.csv").read_text(encoding="utf-8").splitlines()
+             if l.strip() and not l.lstrip().startswith("#")]
+    teams = NameIndex()
+    for r in csv.DictReader(lines):
+        if (r.get("kind") or "").strip() == "free_agent" and (r.get("player") or "").strip():
+            teams.add(r["player"].strip(), free_agent_value(fa.get(r["player"].strip()),
+                                                            (r.get("notes") or "").strip()))
+    got = redraft_fa_values(pool, fa)
+    est = [q for q in got if q.get("proj")]
+    assert len(est) >= 20
+    differ = [(q["n"], q["sal"], teams.get(q["n"])) for q in est
+              if teams.get(q["n"]) is not None and abs(q["sal"] - teams.get(q["n"])) > 0.005]
+    assert not differ, differ
+    src = (ROOT / "pages" / "Redraft.py").read_text(encoding="utf-8")
+    assert "players = redraft_fa_values(players, _fa)" in src
+    assert '_fp = _ROOT / "cache" / "fa_pool_v1.json"' in src
+
+
+def test_money_prints_as_teams_prints_it():
+    rd = RD.read_text(encoding="utf-8")
+    ro = (ROOT / "templates" / "rosters.html").read_text(encoding="utf-8")
+    body = '(v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(1) + "M"'
+    assert body in rd and body in ro
+    assert "Math.round(v * 10)" not in rd
+
+
+
+def test_the_pool_builder_prices_as_teams_does():
+    """scripts/build_redraft_pool.py is never run from a test (it rewrites the
+    live pool); its pricing is checked where it is written. A free agent takes
+    the board first (Rob Dillingham and Gary Harris were priced on Teams and
+    not draftable here), and a two-way the season's scale."""
+    src = (ROOT / "scripts" / "build_redraft_pool.py").read_text(encoding="utf-8")
+    assert 'est = free_agent_value(fa_board.get(name) if kind == "free_agent" else None, note)' in src
+    assert "two_way = round(TWO_WAY_SALARY[SEASONS[0]] / 1e6, 2)" in src
+    assert "0.679" not in src
+    assert src.index("fa_board = NameIndex()") < src.index("for r in master:")

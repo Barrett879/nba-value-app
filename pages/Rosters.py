@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import csv
 import json
-import re
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -29,7 +28,8 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    render_footer, render_nav,
                    display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
-                   unavailable_players, today_et, trade_exception_live, season_line)
+                   unavailable_players, today_et, trade_exception_live, season_line,
+                   free_agent_value)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -587,10 +587,11 @@ def _payload(today: str) -> str:
             if value is None:
                 value = m.get("value")
             if kind == "free_agent":
-                value = fv.get("value")
-                if value is None:                      # "est value $12.3M"
-                    _mm = re.search(r"\$([0-9.]+)M", note)
-                    value = float(_mm.group(1)) if _mm else None
+                # the board first, then the note's "est value" PHRASE: the one
+                # rule Redraft prices him by too (utils.free_agent_value). A
+                # bare $N.NM search read Haywood Highsmith's note as $7.9M,
+                # Phoenix's hard-cap room, against his $2.9M estimate.
+                value = free_agent_value(fv, note)
                 sal = 0.0
             o = opts.get(name) or {}
             pos = display_position(name, r.get("pos"), _posov)
