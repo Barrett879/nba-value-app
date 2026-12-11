@@ -308,7 +308,9 @@ def test_a_suffix_variant_still_finds_his_headshot():
 def test_the_alltime_pool_takes_decisions_and_refuses_namesake_photos():
     src = (ROOT / "scripts" / "build_redraft_alltime.py").read_text(encoding="utf-8")
     assert "df = _apply_name_canon(pd.read_parquet(all_seasons_path(500)))" in src
-    assert '"pid": head_of(name),' in src
+    # the row's own NBA id first (the 1979-81 Hawks' Eddie Johnson showed the
+    # Kings' one's photo by name), the name only for a made-up id
+    assert '"pid": (int(pid) if pd.notna(pid) and int(pid) > 0 else head_of(name)),' in src
     rows = {(p["n"], p["yr"]): p for p in
             json.loads((ROOT / "cache" / "redraft_alltime_v1.json").read_text(encoding="utf-8"))["players"]}
     # Clifford Robinson's photo is not the 1981-82 Cliff Robinson's...

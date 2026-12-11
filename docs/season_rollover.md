@@ -207,6 +207,22 @@ it falls back to its plain file; the script's `carry_forward` does that, and
 `tests/test_history_and_availability.py` checks it. At the next rollover, a
 `b2` copy of the season just finished is the step above.
 
+## Build the finished season's Basketball-Reference table (v4)
+
+While a season is live its Basketball-Reference per-game table is the v3 file
+the nightly keeps (`cache/bref_stats_v3_<season>.parquet`, one row per name,
+Basketball-Reference's spellings and team codes, which the provisional box
+scores expect). Once it is finished, `utils.bref_stats_path` asks for
+`bref_stats_v4_<season>.parquet` (one row per player, the feed's ids, spellings
+and team codes). Readers fall back to the v3 file until it exists, but build it
+and commit it at the flip, for the regular season and, once played, the
+postseason:
+
+```bash
+/opt/anaconda3/bin/python3 -u scripts/build_bref_box_scores.py --seasons <season>
+/opt/anaconda3/bin/python3 scripts/check_cache_seeding.py   # wants it whenever the feed is not committed
+```
+
 ## Compile the contract-years CSV before the flip, or Next $ goes blank
 
 **Also a step, not a note**, and it has already cost a week of production.

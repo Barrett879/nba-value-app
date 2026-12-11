@@ -181,17 +181,24 @@ def main():
             reb = lambda r: float(r["OREB"]) + float(r["DREB"])
         else:
             missing.append(season); continue
-        idx = NameIndex()
+        # By the player's id first: two players of one name in a season are
+        # two rows (Basketball-Reference's tables since v4: 1985-86's Eddie
+        # Johnsons), and by name the first one added answered for both.
+        idx, by_id = NameIndex(), {}
         for _, r in box.iterrows():
             try:
-                idx.add(str(r["PLAYER_NAME"]), {
+                rec = {
                     "pts": round(float(r["PTS"]), 1),
                     "reb": round(reb(r), 1),
                     "ast": round(float(r["AST"]), 1),
-                })
+                }
             except Exception:
                 continue
-        box_by_season[season] = idx
+            idx.add(str(r["PLAYER_NAME"]), rec)
+            pid = pd.to_numeric(pd.Series([r.get("PLAYER_ID")]), errors="coerce").iloc[0]
+            if pd.notna(pid):
+                by_id.setdefault(int(pid), rec)
+        box_by_season[season] = (idx, by_id)
     if missing:
         print(f"  no box scores cached for {len(missing)} season(s): "
               f"{', '.join(missing[:6])}", flush=True)
@@ -212,7 +219,9 @@ def main():
             if rank > len(ladder):
                 continue                       # deeper than the league pays
             name = str(r.Player)
-            b = (bx.get(name) if bx else None) or {}
+            pid = pd.to_numeric(pd.Series([getattr(r, "PLAYER_ID", None)]), errors="coerce").iloc[0]
+            b = ((bx[1].get(int(pid)) if bx and pd.notna(pid) else None)
+                 or (bx[0].get(name) if bx else None) or {})
             tm, why = season_team(name, season, r.Team, r.GP, stints)
             how.setdefault(why, []).append(f"{name} {season}")
             out.append({
@@ -225,7 +234,9 @@ def main():
                 "ts": (None if r.ts_pct != r.ts_pct else round(float(r.ts_pct) * 100, 1)),
                 "dleb": (None if r.d_lebron != r.d_lebron else round(float(r.d_lebron), 1)),
                 "gp": int(r.GP), "mpg": round(float(r.MPG), 1),
-                "pid": head_of(name),
+                # the row's own NBA id when it has one: by name, the 1979-81
+                # Hawks' Eddie Johnson showed the Kings' Eddie Johnson's photo
+                "pid": (int(pid) if pd.notna(pid) and int(pid) > 0 else head_of(name)),
                 "tm": tm,
             })
 

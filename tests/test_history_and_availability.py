@@ -121,14 +121,24 @@ def test_a_rate_limit_reaches_the_scraper(monkeypatch):
 
 
 def test_the_scraper_paces_itself_and_names_the_teams_that_gave_nothing(monkeypatch):
+    """A page that did not answer (None) is missing and asked again; a page
+    that answered with no salary table ([]) is Basketball-Reference having no
+    record for that team (1986-87 Golden State and five more, 1989-90
+    Indiana, Minnesota and Orlando: their player pages skip the season too),
+    which asking again cannot change. In the LIVE season every page carries a
+    table, so there one without is missing too."""
     slept = []
-    monkeypatch.setattr(utils, "_bref_team_abbrs", lambda end_year: ["AAA", "BBB"])
+    monkeypatch.setattr(utils, "_bref_team_abbrs", lambda end_year: ["AAA", "BBB", "CCC"])
     monkeypatch.setattr(utils, "_bref_team_salaries",
-                        lambda abbr, y: [("Joe Smith", 1e6)] if abbr == "AAA" else [])
+                        lambda abbr, y: {"AAA": [("Joe Smith", 1e6)], "BBB": None, "CCC": []}[abbr])
     monkeypatch.setattr(utils.time, "sleep", slept.append)
     table, missing = utils.scrape_bref_salaries("2003-04")
     assert table == {"joe smith": {"AAA": 1e6}} and missing == ["BBB"]
-    assert slept == [utils.BREF_REQUEST_GAP_S] * 2 and utils.BREF_REQUEST_GAP_S >= 3.5
+    assert slept == [utils.BREF_REQUEST_GAP_S] * 3 and utils.BREF_REQUEST_GAP_S >= 3.5
+    rows, missing = utils.scrape_bref_team_rows("2003-04")
+    assert rows == {"AAA": [("Joe Smith", 1e6)], "CCC": []} and missing == ["BBB"]
+    _, missing = utils.scrape_bref_salaries(utils.SEASONS[0])
+    assert missing == ["BBB", "CCC"]
 
 
 def test_only_a_complete_salary_table_is_cached(monkeypatch, tmp_path):
@@ -441,7 +451,7 @@ def test_the_seeding_guard_requires_what_replaces_a_refused_feed(monkeypatch, ca
     """The 2003-04 postseason now reads Basketball-Reference's table; if the
     repo does not carry it, Render scrapes on a request path."""
     ccs = _load("_check_cache_seeding", "scripts/check_cache_seeding.py")
-    need = "cache/bref_stats_v3_2003-04_playoff.parquet"
+    need = f"cache/{utils.bref_stats_path('2003-04', True).name}"
     real = ccs.tracked()
     monkeypatch.setattr(ccs, "tracked", lambda: real - {need})
     assert ccs.main() == 1
@@ -497,7 +507,7 @@ def test_two_sources_name_one_season_the_same():
     seam that the name matcher cannot see (Isaac does not stretch to Ike)."""
     canon = utils._name_canon_map()
     c = lambda n: canon.get(str(n), str(n))
-    bref = pd.read_parquet(ROOT / "cache" / "bref_stats_v3_1996-97.parquet")
+    bref = pd.read_parquet(utils.bref_stats_path("1996-97"))
     nba = pd.read_parquet(ROOT / "cache" / "league_stats_1996_97.parquet")
     teams = set(bref["TEAM_ABBREVIATION"].astype(str))
     idx = utils.NameIndex({c(n): c(n) for n in bref["PLAYER_NAME"]})
@@ -766,7 +776,7 @@ def test_a_salary_join_goes_through_the_spelling_decisions(monkeypatch):
     body = body[:body.index("\ndef ", 10)]
     assert "sal_lookup = ({salary_name_key(n, _skeys): s" in body
     assert "lambda n: sal_lookup.get(salary_name_key(n, _skeys))" in body
-    assert "[_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)) for n, t, k in" in body
+    assert "[_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)," in body
 
 
 def test_the_rebuild_reports_an_empty_rebuild_and_holds_a_new_board_to_its_shape():
@@ -852,7 +862,7 @@ def test_the_build_tells_the_lookup_who_is_the_only_player_of_his_name():
     body = src[src.index("def _build_raw_live("):]
     body = body[:body.index("\ndef ", 10)]
     assert '_keys = stats["PLAYER_NAME"].map(lambda n: salary_name_key(n, _skeys))' in body
-    assert "[_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)) for n, t, k in" in body
+    assert "[_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)," in body
 
 
 def test_the_rebuild_refuses_a_board_where_one_player_loses_his_salary():
@@ -906,7 +916,7 @@ def test_a_salaries_only_run_reports_a_partial_season_as_partial(monkeypatch, tm
                                       "1986-87", "1987-88", "--partial-dir", str(tmp_path)])
     assert rh.main() == 2
     out = capsys.readouterr().out
-    assert "done: 1 of 2 seasons OK" in out and "PARTIAL 1986-87: no table for GSW, LAC" in out
+    assert "done: 1 of 2 seasons OK" in out and "PARTIAL 1986-87: no answer from GSW, LAC" in out
 
 
 def test_a_rank_gap_compares_priced_players_only():
@@ -992,7 +1002,7 @@ def test_no_board_is_built_from_a_partial_salary_table(monkeypatch, tmp_path, ca
     monkeypatch.setattr(sys, "argv", ["rebuild_history.py", "--seasons", "1986-87", "--regular-only",
                                       "--no-write"])
     assert rh.main() == 1
-    assert "[1986-87] NOT WRITTEN: salary table partial (no table for GSW)" in capsys.readouterr().out
+    assert "[1986-87] NOT WRITTEN: salary table partial (no answer from GSW)" in capsys.readouterr().out
 
 
 def test_a_repaired_name_gets_the_players_real_id():
@@ -1014,7 +1024,7 @@ def test_a_traded_players_teams_come_from_basketball_reference_stints():
     src = (ROOT / "utils.py").read_text(encoding="utf-8")
     body = src[src.index("def _build_raw_live("):]
     body = body[:body.index("\ndef ", 10)]
-    assert "_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k))" in body
+    assert "_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)," in body
     # ESPN's list has no team: two of one name in a finished season go to the per-team pages
     assert "if season == SEASONS[0] or _name_count.get(salary_name_key(n, _skeys), 0) < 2 else None)" in body
 

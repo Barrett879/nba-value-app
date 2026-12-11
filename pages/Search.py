@@ -20,7 +20,8 @@ from utils import (
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     tier_color, gradient_points,
     render_rail, face_img, TEAM_HEX, hex_rgba,
-    PRE_1990_SALARY_NOTE,
+    sparse_salary_seasons,
+    season_runs,
     _team_page_set,
 )
 from urllib.parse import quote
@@ -448,9 +449,12 @@ if len(selected) == 1:
     career_yrs  = f"{first_yr} – 20{last_yr_end}" if int(last_yr_end) < 50 else f"{first_yr} – 19{last_yr_end}"
     teams       = list(dict.fromkeys(career["Team"]))   # preserve order, dedup
 
-    # Pre-1990 salary disclaimer if any of this player's seasons fall in that era
-    if any(int(s.split("-")[0]) < 1990 for s in career["Season"]):
-        st.warning(PRE_1990_SALARY_NOTE, icon="📜")
+    # Seasons of his where fewer than half the league has a salary on record
+    # (before 1984-85, and 1986-87 and 1989-90), counted from the pooled board.
+    _sparse = [s for s in career["Season"] if s in sparse_salary_seasons(playoff_mode)]
+    if _sparse:
+        st.caption(f"Most salaries from {season_runs(_sparse)} are not on record: "
+                   "a dash in those seasons means no public source lists the figure.")
 
     best_season_idx = career[SCORE_COL].idxmax()
     best_season     = career.loc[best_season_idx]

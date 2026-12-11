@@ -62,8 +62,9 @@ sys.path.insert(0, str(ROOT))
 ALLOWED_HOSTS = {"www.basketball-reference.com", "basketball-reference.com",
                  "localhost", "127.0.0.1", "::1"}
 REFUSED: set = set()
-FIRST = "1996-97"          # earlier seasons come from Basketball-Reference's
-                           # per-game tables and were never short
+FIRST = "1996-97"          # the default run: earlier seasons come from
+                           # Basketball-Reference's per-game tables and were
+                           # never short of players (name them with --seasons)
 MAX_SCORE_MOVE = 0.75      # Barrett Score points, for a player in both boards
 
 
@@ -149,22 +150,29 @@ def gap(season: str, playoffs: bool) -> int:
 
 
 def salary_table(season: str, partial_dir: Path | None = None) -> tuple:
-    """(table, teams that gave none) from Basketball-Reference's team pages,
-    one retry for the teams that gave nothing. Saved to
-    bref_salaries_<season>.pkl when every team answered; a table still short
-    goes to `partial_dir` (never the cache) for --reuse-salaries, laid over
-    what the cache kept. A 429 raises utils.BrefRateLimited and stops the run."""
+    """(table, teams whose page never answered) from Basketball-Reference's
+    team pages, one retry for the teams that did not answer. Saved to
+    bref_salaries_<season>.pkl when every team answered, even a team whose
+    page has no salary table (Basketball-Reference has no record for it, and
+    asking again changes nothing: utils.scrape_bref_team_rows); a table still
+    short goes to `partial_dir` (never the cache) for --reuse-salaries, laid
+    over what the cache kept. A 429 raises utils.BrefRateLimited and stops the
+    run."""
     time.sleep(utils.BREF_REQUEST_GAP_S)          # after the previous season's last request
     rows, missing = utils.scrape_bref_team_rows(season)
     if missing and missing != ["(team list)"]:
         time.sleep(30)
         more, missing = utils.scrape_bref_team_rows(season, abbrs=missing)
         rows.update(more)
+    no_table = sorted(t for t, r in rows.items() if not r)
+    if no_table:
+        print(f"[{season}] Basketball-Reference has no salary table for "
+              f"{', '.join(no_table)} (their pages answered)", flush=True)
     table = utils.bref_salary_table(rows)
     path = utils._dc_path(f"bref_salaries_{season}.pkl")
-    if table and not missing:
+    if rows and not missing:
         utils._pkl_save(path, table)
-        _record(partial_dir, season, "complete", missing, path)
+        _record(partial_dir, season, "complete", missing, path, no_table)
         return table, missing
     try:
         prev = utils._pkl_load(path) if path.exists() else {}
@@ -174,7 +182,8 @@ def salary_table(season: str, partial_dir: Path | None = None) -> tuple:
     if partial_dir is not None and table:
         partial_dir.mkdir(parents=True, exist_ok=True)
         utils._pkl_save(partial_dir / f"bref_salaries_{season}.pkl", table)
-        _record(partial_dir, season, "partial", missing, partial_dir / f"bref_salaries_{season}.pkl")
+        _record(partial_dir, season, "partial", missing, partial_dir / f"bref_salaries_{season}.pkl",
+                no_table)
     return table, missing
 
 
@@ -183,7 +192,8 @@ def _sha1(path: Path) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
 
-def _record(partial_dir: Path | None, season: str, kind: str, missing: list, path: Path) -> None:
+def _record(partial_dir: Path | None, season: str, kind: str, missing: list, path: Path,
+            no_table: list = ()) -> None:
     """Note in `partial_dir`/manifest.json which table THIS scrape saved for
     `season`, with its content hash, so --reuse-salaries reuses only that
     table: never one that merely looks recent, or was put back over it."""
@@ -196,7 +206,8 @@ def _record(partial_dir: Path | None, season: str, kind: str, missing: list, pat
         m = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     except Exception:
         m = {}
-    m[season] = {"kind": kind, "missing": list(missing), "at": time.time(), "sha1": _sha1(path)}
+    m[season] = {"kind": kind, "missing": list(missing), "no_table": list(no_table),
+                 "at": time.time(), "sha1": _sha1(path)}
     f.write_text(json.dumps(m, indent=1, sort_keys=True), encoding="utf-8")
 
 
@@ -244,13 +255,35 @@ def rebuild(season: str, playoffs: bool, table: dict) -> pd.DataFrame:
     return captured.get("df", out)
 
 
-def _keyed(df: pd.DataFrame) -> pd.DataFrame:
+def _keyed(df: pd.DataFrame, repeated=None, on_one_team=None) -> pd.DataFrame:
     """A row key: the name, or name and team where a name repeats in the season
     (2007-08 had two Marcus Williams; joined on the name alone, each was
-    compared with the other and read as a 5.5-point move)."""
+    compared with the other and read as a 5.5-point move). `repeated` names
+    repeat in EITHER board: a board whose namesakes were one row (Basketball-
+    Reference's tables before v4) keys its one row by team too, so it meets
+    the rebuild's row for the same man and the other reads as added.
+    `on_one_team` names repeat on one team in either board (1988-89
+    Washington's two Charles Joneses), and add the games played: the merged
+    row's games are one man's, so it meets him and not the other."""
     dup = df["Player"].duplicated(keep=False)
-    team = df["Team"].astype(str) if "Team" in df else ""
-    return df.assign(_k=df["Player"].where(~dup, df["Player"] + " | " + team))
+    if repeated is not None:
+        dup = dup | df["Player"].isin(repeated)
+    team = df["Team"].astype(str) if "Team" in df else pd.Series("", index=df.index)
+    key = df["Player"] + " | " + team
+    if on_one_team and "GP" in df:
+        gp = pd.to_numeric(df["GP"], errors="coerce").fillna(-1).astype(int).astype(str)
+        key = key.where(~df["Player"].isin(on_one_team), key + " | " + gp + " games")
+    return df.assign(_k=df["Player"].where(~dup, key))
+
+
+def _pairs_on_one_team(*frames) -> set:
+    """Names that two rows of one board give the same team."""
+    out = set()
+    for f in frames:
+        if f is not None and "Team" in f:
+            k = f["Player"].astype(str) + " | " + f["Team"].astype(str)
+            out |= set(f.loc[k.duplicated(keep=False), "Player"])
+    return out
 
 
 def compare(old: pd.DataFrame | None, new: pd.DataFrame) -> dict:
@@ -261,16 +294,23 @@ def compare(old: pd.DataFrame | None, new: pd.DataFrame) -> dict:
     if new is None or not len(new) or "Player" not in new.columns:
         return {"empty": True, "rows": (0 if old is None else len(old), 0), "priced": (0, 0),
                 "vanished": [], "added": 0, "max_move": 0.0, "worst": None, "salary_changed": 0}
-    new = _keyed(new)
+    if old is not None:
+        # names repaired first: the boards built from Basketball-Reference before
+        # utils._html_text spell Gheorghe Muresan "MureÈ\x99an", and the rebuild,
+        # which reads the repaired table, is the same player, not a stranger
+        old = utils._apply_name_canon(utils.bref_names_repaired(old.copy()))
+        repeated = (set(old["Player"][old["Player"].duplicated()])
+                    | set(new["Player"][new["Player"].duplicated()]))
+        pairs = _pairs_on_one_team(old, new)
+        old = _keyed(old, repeated, pairs)
+        new = _keyed(new, repeated, pairs)
+    else:
+        new = _keyed(new)
     priced_new = int((pd.to_numeric(new["salary"], errors="coerce").fillna(0) > 0).sum())
     if old is None:
         return {"empty": False, "new_board": True, "rows": (0, len(new)), "priced": (0, priced_new),
                 "vanished": [], "added": len(new), "max_move": 0.0, "worst": None,
                 "salary_changed": 0, "teams": int(new["Team"].nunique()) if "Team" in new else 0}
-    # names repaired first: the boards built from Basketball-Reference before
-    # utils._html_text spell Gheorghe Muresan "MureÈ\x99an", and the rebuild,
-    # which reads the repaired table, is the same player, not a stranger
-    old = _keyed(utils._apply_name_canon(utils.bref_names_repaired(old.copy())))
     o, n = set(old["_k"]), set(new["_k"])
     both = old.merge(new, on="_k", suffixes=("_o", "_n"))
     move = (both["barrett_score_n"] - both["barrett_score_o"]).abs()
@@ -289,6 +329,14 @@ def compare(old: pd.DataFrame | None, new: pd.DataFrame) -> dict:
         # priced on the served board, unknown on the rebuild: a COUNT of priced
         # rows can rise while a player loses his salary
         "lost_price": sorted(both.loc[(sal_o > 0) & (sal_n <= 0), "_k"]),
+        # a player whose id the rebuild changes: expected for namesakes given
+        # their own ids (data/bref_player_ids.csv), a finding anywhere else
+        "id_changed": (sorted(f"{k} {int(a)}->{int(b)}" for k, a, b in
+                              zip(both["_k"], both["PLAYER_ID_o"], both["PLAYER_ID_n"])
+                              if pd.notna(a) and pd.notna(b) and int(a) != int(b))
+                       if {"PLAYER_ID_o", "PLAYER_ID_n"} <= set(both.columns) else []),
+        "salary_moves": (sorted(f"{k} {a:,.0f}->{b:,.0f}" for k, a, b in zip(both["_k"], sal_o, sal_n)
+                                if a > 0 and b > 0 and abs(a - b) > 1)),
     }
 
 
@@ -350,6 +398,13 @@ def main() -> int:
     lock_down()
     import requests
 
+    import re
+    for s in (args.seasons or []):
+        # one season per argument: a shell that does not split a variable
+        # (zsh) hands every season over as ONE, which ran 1973-74 under a
+        # 23-season name on 2026-12-11
+        if not re.fullmatch(r"\d{4}-\d{2}", s):
+            raise SystemExit(f"not a season: {s!r}")
     seasons = args.seasons or season_list()
     kinds = [False, True]
     if args.regular_only:
@@ -381,11 +436,15 @@ def main() -> int:
                     saved = saved_table(season, args.partial_dir) if args.reuse_salaries else None
                     tables[season] = saved or salary_table(season, args.partial_dir)
                     t, miss = tables[season]
-                    split = sum(1 for v in t.values()
+                    named = {k: v for k, v in t.items()
+                             if not str(k).startswith(utils.BREF_SALARY_ID_KEY)}
+                    n_ids = len(t) - len(named)
+                    split = sum(1 for v in named.values()
                                 if isinstance(v, dict) and len({x for x in v.values() if x > 0}) > 1)
-                    print(f"[{season}] salaries: {len(t)} from Basketball-Reference"
+                    print(f"[{season}] salaries: {len(named)} names from Basketball-Reference"
+                          f"{f' ({n_ids} by player id)' if n_ids else ''}"
                           f"{', ' + str(split) + ' that team pages price differently' if split else ''}"
-                          f"{'; no table for ' + ', '.join(miss) if miss else ', every team'}",
+                          f"{'; no answer from ' + ', '.join(miss) if miss else ', every team answered'}",
                           flush=True)
                     if miss and playoffs is None:
                         partial.append((season, miss))
@@ -395,7 +454,7 @@ def main() -> int:
                     # Render seeds a board's NAME once: one priced from a
                     # partial table could never be replaced by a fuller one
                     print(f"[{label}] NOT WRITTEN: salary table partial "
-                          f"(no table for {', '.join(tables[season][1])})", flush=True)
+                          f"(no answer from {', '.join(tables[season][1])})", flush=True)
                     failed.append((label, "partial salary table"))
                     continue
                 path, old = served_board(season, playoffs)
@@ -414,6 +473,10 @@ def main() -> int:
                   f"{c['priced'][0]} -> {c['priced'][1]}, largest move {c['max_move']:.2f} "
                   f"({c['worst']}), {c['salary_changed']} salaries changed, "
                   f"from {path.name if path else 'no board'}", flush=True)
+            for line in c.get("id_changed", []):
+                print(f"[{label}]   id: {line}", flush=True)
+            for line in c.get("salary_moves", []):
+                print(f"[{label}]   salary: {line}", flush=True)
             if why and (not args.force or c.get("empty")):
                 print(f"[{label}] NOT WRITTEN: {'; '.join(why)}", flush=True)
                 failed.append((label, why))
@@ -432,7 +495,7 @@ def main() -> int:
         print(f"done: {len(work) - len(failed) - len(partial)} of {len(work)} "
               f"{'seasons' if args.salaries_only else 'boards'} OK", flush=True)
         for season, miss in partial:
-            print(f"  PARTIAL {season}: no table for {', '.join(miss)} (kept in --partial-dir only)",
+            print(f"  PARTIAL {season}: no answer from {', '.join(miss)} (kept in --partial-dir only)",
                   flush=True)
         for label, why in failed:
             print(f"  NOT DONE {label}: {why}", flush=True)

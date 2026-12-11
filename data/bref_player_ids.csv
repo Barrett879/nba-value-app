@@ -1,0 +1,37 @@
+# Basketball-Reference player id -> PLAYER_ID, decided once for two kinds of
+# player of Basketball-Reference's era (1973-74 to 1995-96), where his name
+# alone gives the wrong id (utils.bref_player_id_decisions):
+#   - one who shares his name with another player of the era: the name gave
+#     both the first id the NBA's player list holds for it, so two careers
+#     read as one;
+#   - one the NBA's list spells another way (Clar. Weatherspoon): the name
+#     found no id, and his seasons before 1996-97 split from his career after;
+#   - one who shares his name with a LATER player (Mike Dunleavy and his son):
+#     the name gave him the later man's id, the one the feed carries.
+# A row's evidence says how its id was decided; tests/test_box_scores_by_player.py
+# holds each row to it.
+bref_id,player,player_id,evidence
+jonesch01,Charles Jones,279,"Basketball-Reference's 1996-97 Charles Jones (HOU, 12 games, 0.3 points) is the NBA feed's 279 (HOU, 12, 0.3)"
+jonesch02,Charles Jones,77178,"the NBA list's other Charles Jones, an id its feed never carries since 1996-97"
+smithch01,Charles Smith,293,"Basketball-Reference's 1996-97 Charles Smith (SAS, 19 games, 4.6) is the NBA feed's 293 (SAS, 19, 4.6)"
+smithch02,Charles Smith,78179,"of the NBA list's other two, 1520 is the feed's Charles Smith from 1997-98 on; 78179 the feed never carries"
+johnsed03,Eddie Johnson,698,"Basketball-Reference's 1996-97 Eddie Johnson (52 games, 8.2) is the NBA feed's 698 (HOU, 52, 8.2)"
+johnsed02,Eddie Johnson,77144,"the NBA list's other Eddie Johnson, an id its feed never carries since 1996-97"
+johnsla02,Larry Johnson,913,"Basketball-Reference's 1996-97 Larry Johnson (NYK, 76 games, 12.8) is the NBA feed's 913 (NYK, 76, 12.8)"
+johnsla01,Larry Johnson,77156,"the NBA list's other Larry Johnson, an id its feed never carries since 1996-97"
+davisma02,Mark Davis,707,"Basketball-Reference's 1996-97 Mark Davis (PHI, 75 games, 8.5) is the NBA feed's 707 (PHI, 75, 8.5)"
+davisma01,Mark Davis,76528,"the NBA list's other Mark Davis, an id its feed never carries since 1996-97"
+smithmi02,Michael Smith,63,"Basketball-Reference's 1996-97 Michael Smith (SAC, 81 games, 6.6) is the NBA feed's 63 (SAC, 81, 6.6)"
+smithmi01,Michael Smith,78197,"the NBA list's other Michael Smith, an id its feed never carries since 1996-97"
+johnsge01,George Johnson,-830526562,"three George Johnsons and three ids in the NBA's list (77147-77149), none in its feed: nothing says which is whose, so an id of his own (md5 of bref:johnsge01)"
+johnsge02,George Johnson,-815074020,"three George Johnsons and three ids in the NBA's list (77147-77149), none in its feed: nothing says which is whose, so an id of his own (md5 of bref:johnsge02)"
+johnsge03,George Johnson,-906671768,"three George Johnsons and three ids in the NBA's list (77147-77149), none in its feed: nothing says which is whose, so an id of his own (md5 of bref:johnsge03)"
+smithst01,Steve Smith,120,"Basketball-Reference's 1996-97 Steve Smith (ATL, 72 games, 20.1) is the NBA feed's Steven Smith, 120 (ATL, 72, 20.1): the NBA lists him under that spelling"
+weathcl01,Clarence Weatherspoon,221,"Basketball-Reference's 1996-97 Clarence Weatherspoon (PHI, 82 games, 12.2) is the NBA feed's Clar. Weatherspoon, 221 (PHI, 82, 12.2): the NBA lists him under that spelling"
+austiis01,Isaac Austin,1134,"Basketball-Reference's 1996-97 Isaac Austin (MIA, 82 games, 9.7) is the NBA feed's Ike Austin, 1134 (MIA, 82, 9.7): the NBA lists him under that spelling"
+schayda01,Danny Schayes,7,"Basketball-Reference's 1996-97 Danny Schayes (ORL, 45 games, 3.0) is the NBA feed's Dan Schayes, 7 (ORL, 45, 3.0): the NBA lists him under that spelling"
+manniri01,Rich Manning,316,"Basketball-Reference's 1996-97 Rich Manning (26 games, 2.9) is the NBA feed's Richard Manning, 316 (LAC, 26, 2.9): the NBA lists him under that spelling"
+dunlemi01,Mike Dunleavy,76616,"the NBA list holds two ids for the name: 2399 is the feed's Mike Dunleavy from 2002-03 (his son), a later player; 76616 the feed never carries"
+hendece01,Cedric Henderson,76990,"the NBA list holds two ids for the name: 1538 is the feed's Cedric Henderson from 1997-98, a later player; 76990 the feed never carries"
+johnske01,Ken Johnson,77154,"the NBA list holds two ids for the name: 2256 is the feed's Ken Johnson from 2002-03, a later player; 77154 the feed never carries"
+jonesma02,Mark Jones,90000,"the NBA list holds two ids for the name: 2891 is the feed's Mark Jones from 2004-05, a later player; 90000 the feed never carries"

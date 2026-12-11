@@ -122,8 +122,31 @@ def main():
     # 429) for any playoff career, where the refused feed had answered from
     # the repo (2003-04 playoffs, 2026-12-11).
     want += sorted(
-        f"cache/bref_stats_v3_{season}{'_playoff' if kind == 'Playoffs' else ''}.parquet"
+        f"cache/{utils.bref_stats_path(season, kind == 'Playoffs').name}"
         for season, kind in utils.UNTRUSTED_LEAGUE_FEEDS)
+
+    # The same for every finished season whose board is committed and whose
+    # league feed is not: empty before 1996-97, absent for the 2022-23 to
+    # 2024-25 postseasons (built from Basketball-Reference, 2026-12-11).
+    # Search reads the table on a request path (utils.bref_box_scores_on_disk,
+    # disk only) and shows 0.0 for every box score without it. One row per
+    # PLAYER since v4 (utils.BREF_STATS_REV).
+    import pandas as pd
+    for f in sorted((ROOT / "cache").glob(f"raw_*_{FV}*.parquet")):
+        m = re.match(rf"raw_(\d{{4}})_(\d{{2}})(_playoff_\w+?)?_{FV}(_\w+)?\.parquet$", f.name)
+        if not m or f"cache/{f.name}" not in have:
+            continue
+        season, po = f"{m.group(1)}-{m.group(2)}", bool(m.group(3))
+        if season == LIVE:
+            continue
+        feed = ROOT / "cache" / f"league_stats_{m.group(1)}_{m.group(2)}{'_playoff' if po else ''}.parquet"
+        try:
+            empty = (f"cache/{feed.name}" not in have) or pd.read_parquet(feed).empty
+        except Exception:
+            empty = True
+        if empty:
+            want.append(f"cache/{utils.bref_stats_path(season, po).name}")
+    want = list(dict.fromkeys(want))
 
     bad = []
     print("files production will ask for once this lands:")

@@ -29,7 +29,7 @@ from utils import (
     render_nav, render_page_chrome, render_rail, face_img, TEAM_HEX,
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     money_diverging_scale, magnitude_scale,
-    PRE_1990_SALARY_NOTE,
+    salary_coverage_note,
 )
 import threading
 
@@ -190,9 +190,11 @@ season_games = int(df["GP"].max())
 _one_per_name = df[~df["Player"].duplicated()]
 splits_mpg_lookup = _one_per_name.set_index("Player")["MPG"]
 
-_is_pre_1990 = int(season.split("-")[0]) < 1990
-if _is_pre_1990:
-    st.warning(PRE_1990_SALARY_NOTE, icon="📜")
+# Said only when fewer than half the season's players have a salary on
+# record (before 1984-85, and 1986-87 and 1989-90): counted from the board.
+_cov_note = salary_coverage_note(season, df)
+if _cov_note:
+    st.info(_cov_note)
 
 _n_under = int((df['value_diff'] < -5_000_000).sum())
 _n_over  = int((df['value_diff'] >  5_000_000).sum())
@@ -795,8 +797,11 @@ def _per_game_lookup(season_key):
     keep = [c for c in ("PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK",
                         "TOV", "PF", "MIN", "GP", "FG_PCT", "FG3_PCT", "FT_PCT")
             if c in src.columns]
+    # A name two players share (1985-86's Eddie Johnsons) is left out: the
+    # panel looks a line up by name alone, and each would show the other's.
+    shared = set(src["PLAYER_NAME"][src["PLAYER_NAME"].duplicated()].astype(str))
     return {str(n): {c: r[c] for c in keep}
-            for n, r in zip(src["PLAYER_NAME"], src.to_dict("records"))}
+            for n, r in zip(src["PLAYER_NAME"], src.to_dict("records")) if str(n) not in shared}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

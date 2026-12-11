@@ -16,7 +16,7 @@ from utils import (
     position_layers,
     theme_fig, html_table, render_playoff_toggle, money_diverging_scale,
     render_barrett_score_explainer, _bootstrap_warm,
-    PRE_1990_SALARY_NOTE,
+    salary_coverage_note,
     render_rail, face_img, TEAM_HEX, hex_rgba,
     salary_cell, money_cell,
 )
@@ -97,11 +97,10 @@ df["position"] = df["Player"].map(
     lambda n: _posov_idx.get(n) or _ts.resolve_position(
         n, _bref_positions.get(normalize(n), ""), _pos2k, _roster_pos))
 
-# Warn when salary coverage is too sparse to make team-level totals meaningful
-# (pre-1996 BBRef team pages miss most players, leaving many at $0).
-_is_pre_1990 = int(season.split("-")[0]) < 1990
-if _is_pre_1990:
-    st.warning(PRE_1990_SALARY_NOTE, icon="📜")
+# Said when fewer than half the season's players have a salary on record
+# (before 1984-85, and 1986-87 and 1989-90): team payrolls then cover a few
+# players each. Counted from the board, for every finished season alike.
+_cov_note = salary_coverage_note(season, df)
 # An empty frame is not a salary problem. Reporting "coverage 0%" about zero
 # rows blamed the salary feed for a filter, and sent people to another page to
 # solve something that was not wrong: on 2026-10-22 coverage was 100% at a
@@ -113,14 +112,8 @@ if not len(df):
            if len(df_all) else ".")
         + " Lower the minutes filter to see the teams."
     )
-elif not _is_pre_1990:
-    _salary_coverage = (df["salary"] > 0).mean()
-    if _salary_coverage < 0.5:
-        st.warning(
-            f"⚠️ Salary coverage for {season} is {_salary_coverage*100:.0f}%. "
-            "Many players have no salary data on file. Team payroll totals below "
-            "are unreliable for this season. Use the Rankings page for player-level analysis."
-        )
+elif _cov_note:
+    st.info(_cov_note + " Team payroll totals add up only the players with one.")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Team Analysis content
@@ -273,7 +266,7 @@ st.caption(
     + ((" 1 of them has no salary on record, so he counts" if _n_unpriced == 1 else
         f" {_n_unpriced} of them have no salary on record, so they count")
        + " toward Players and Avg Score but not the money columns."
-       if _n_unpriced and not _is_pre_1990 else "")
+       if _n_unpriced and not _cov_note else "")
 )
 
 render_rail("Drill-down", "Team Roster Detail")
