@@ -233,9 +233,13 @@ def build_rows(pairs, careers_rs: dict, careers_po: dict,
 
             pos = _pos_bucket(name)
 
-            # career_base_proj for the feature.
-            cur_scores = curr_df["barrett_score"].sort_values(ascending=False).values
-            cur_salaries = curr_df["salary"].sort_values(ascending=False).values
+            # career_base_proj for the feature: the PRICED players' ladder, as
+            # utils.apply_projections builds it. A finished season keeps a
+            # player no source priced at salary 0 (utils.keeps_unpriced_players);
+            # on the ladder those zeros were read as real pay.
+            _cur_priced = curr_df[curr_df["salary"] > 0]
+            cur_scores = _cur_priced["barrett_score"].sort_values(ascending=False).values
+            cur_salaries = _cur_priced["salary"].sort_values(ascending=False).values
             effective_rank = int((cur_scores > tw_barrett).sum()) + 1
             capped_rank = min(effective_rank, len(cur_salaries)) - 1
             career_base_proj = float(cur_salaries[capped_rank])

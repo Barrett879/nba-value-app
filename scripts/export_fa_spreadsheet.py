@@ -21,7 +21,7 @@ from openpyxl.utils import get_column_letter
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
-from utils import normalize, unavailable_players  # noqa: E402
+from utils import first_per_name, normalize, unavailable_players  # noqa: E402
 
 # Players who are not NBA free agents at all (data/unavailable_players.csv:
 # retired, in the G League, or under contract abroad). Bound HERE, above the
@@ -528,6 +528,11 @@ for _tm, _nm, _act in declined:               # declined options + verified miss
         note = (f"team option declined (${round(opt / 1e6, 1)}M option) - now a free agent"
                 if opt else "team option declined - now a free agent")
     fa_rows.append([_tm, disp.get(n, _nm), pos_map.get(n, "—"), bar_map.get(n), None, None, note])
+# ONE row per player. The three lists above overlap: Kevin Love was both a
+# listed minimum free agent and a verified-sweep row, and Bruce Brown came in
+# twice, so the sheet and the Trade Machine's pool carried Love twice for UTA
+# and Brown under DEN as well as NYK (found 2026-12-11). First list wins.
+fa_rows = first_per_name(fa_rows, lambda r: r[1])
 fa_rows.sort(key=lambda r: (r[0], -(r[4] or r[3] or 0)))
 
 # ── Dump the FA pool for the Trade Machine's sign-and-trade builder ────────────
@@ -584,6 +589,9 @@ for _r0 in csv.DictReader([l for l in _mr.read_text().splitlines()
 # ...and out of the COMPUTED pool too, which reaches players by a different
 # route (the incumbent join above) and would otherwise put him back.
 _pool = [x for x in _pool if normalize(x["n"]) not in _retired_fa]
+# The overlay below re-teams ONE record per name, so a second record of the
+# same player kept its stale team (Bruce Brown, DEN): one per name first.
+_pool = first_per_name(_pool, lambda x: x["n"])
 _by_name = {normalize(x["n"]): x for x in _pool}
 for _n0, _r0 in _master_fa.items():
     row = _by_name.get(_n0)

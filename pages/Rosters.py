@@ -29,7 +29,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    display_position, position_override_index,
                    render_page_chrome, script_json, _bootstrap_warm,
                    unavailable_players, today_et, trade_exception_live, season_line,
-                   free_agent_value, display_name)
+                   free_agent_value, display_name, respell_own_name)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -610,7 +610,8 @@ def _payload(today: str) -> str:
                 # rotation, which is the only thing that reorders a column.
                 "inj": _ij["status"] if _ij else None,
                 "iret": (_ij.get("ret") or None) if _ij else None,
-                "icmt": (_ij.get("comment") or None) if _ij else None,
+                # ESPN's text, with his own name spelled as the card spells it
+                "icmt": (respell_own_name(_ij.get("comment"), display_name(name)) or None) if _ij else None,
                 "iout": bool(_ij and injury_is_out(_ij["status"])),
                 "salary": round(sal, 2),
                 "note": note,

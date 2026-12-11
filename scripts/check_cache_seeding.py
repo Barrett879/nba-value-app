@@ -114,6 +114,17 @@ def main():
     want += sorted(f"cache/{f.name}" for f in
                    (ROOT / "cache").glob(f"raw_*_{BOARD_REV}.parquet"))
 
+    # A league feed utils refuses (UNTRUSTED_LEAGUE_FEEDS) is replaced by
+    # Basketball-Reference's table for the same season, and every reader of
+    # that season goes to it: the career fast path, the legacy career loop,
+    # the distributions. Missing on Render, fetch_bref_player_stats would
+    # scrape Basketball-Reference on a request path (a 60-second sleep on a
+    # 429) for any playoff career, where the refused feed had answered from
+    # the repo (2003-04 playoffs, 2026-12-11).
+    want += sorted(
+        f"cache/bref_stats_v3_{season}{'_playoff' if kind == 'Playoffs' else ''}.parquet"
+        for season, kind in utils.UNTRUSTED_LEAGUE_FEEDS)
+
     bad = []
     print("files production will ask for once this lands:")
     for w in want:

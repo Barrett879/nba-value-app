@@ -30,7 +30,7 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-from utils import (all_seasons_path, NameIndex, _headshot_id_map,   # noqa: E402
+from utils import (all_seasons_path, NameIndex, _headshot_id_map, bref_box_scores_on_disk,   # noqa: E402
                    normalize, primary_team, team_identity, _apply_name_canon, name_keys)
 
 LADDER_SEASON = "2025-26"
@@ -165,11 +165,9 @@ def main():
             if len(b):
                 box = b
         if box is None:
-            f2 = ROOT / "cache" / f"bref_stats_v3_{season}.parquet"
-            if f2.exists():
-                b = pd.read_parquet(f2)
-                if len(b):
-                    box = b
+            b = bref_box_scores_on_disk(season)        # the one disk-only reader
+            if len(b):
+                box = b
         if box is None:
             missing.append(season)
             continue

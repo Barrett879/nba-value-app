@@ -3,6 +3,14 @@
 # (Dennis Schröder in Tre Mann's, Luguentz Dort in Zaccharie Risacher's). The player
 # column keeps this file's own spellings, which are lookup keys; utils.display_name
 # decides what a page shows. WHAT THIS LINE DOES NOT CLAIM: no row was re-checked.
+# Edited 2026-12-11, positions only: the sixteen rows that named a group ("G",
+# "F") or nothing now carry the position each player's Wikipedia page lists, so
+# Teams and the board pages read the same spot. C: Norchad Omier, Jamarion
+# Sharp. PG: Yuki Kawamura, Milos Uzan, Sean Pedulla. PG/SG: Max Shulga. SG:
+# Curtis Jones, Bez Mbeng, Hayden Gray, Koby Brea, Adam Flagler, Tamar Bates.
+# SF: Tucker DeVries. PF: Jeremy Sochan, Enrique Freeman, CJ Huntley. WHAT THIS
+# LINE DOES NOT CLAIM: their teams and contracts were not re-checked
+# (unavailable_players.csv records where the free agents among them play).
 # Corrected 2026-12-10: Lawson Lovering's MEM row stays free_agent, which is right
 # again from 2026-12-07, and its note now records the deal this file missed: a
 # 10-day hardship contract with MEM, signed 2026-11-27, that ended 2026-12-07
@@ -134,8 +142,8 @@ asof,team,player,salary_M,kind,pos,notes
 ,BOS,Neemias Queta,2.67,standard,C,Re-signed through 2030-31 on 7/6/2026; 2026-27 salary guarantees opening night
 ,BOS,Mike Conley,2.45,standard,PG,Vet-min signed 7/6/2026; discounted cap hit (base $3.88M)
 ,BOS,Jordan Walsh,2.41,standard,PF/SF,Extension signed 7/23/2026
-,BOS,Tucker DeVries,0,free_agent,,"WAIVED by BOS 10/16/26 in the Exhibit 10 cut wave; no dead money"
-,BOS,Milos Uzan,0,free_agent,,"WAIVED by BOS 10/16/26 in the Exhibit 10 cut wave; no dead money"
+,BOS,Tucker DeVries,0,free_agent,SF,"WAIVED by BOS 10/16/26 in the Exhibit 10 cut wave; no dead money"
+,BOS,Milos Uzan,0,free_agent,PG,"WAIVED by BOS 10/16/26 in the Exhibit 10 cut wave; no dead money"
 ,BOS,Amari Williams,0,two_way,C,Two-way (2025 2nd-round pick No.46); RealGM-flagged; Spotrac lists 10/18/2026 50% guarantee date
 ,CHA,Coby White,26.81,standard,PG/SG,signed 3yr/$74M FA deal 7/6/26 (declining structure)
 ,CHA,Naz Reid,23.28,standard,PF/C,traded from MIN 6/25/26; 2029-30 player option
@@ -273,7 +281,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,HOU,Bogdan Bogdanovic,2.45,standard,SF/SG,"Vet-minimum FA signing, July 2026"
 ,HOU,Jae'Sean Tate,2.45,standard,SF/PF,Re-signed minimum; guarantee date 1/10/27
 ,HOU,Isaiah Crawford,2.45,standard,SF,Multi-year minimum; partial guarantee at opening night
-,SAC,Sean Pedulla,0.0,two_way,,"SAC TWO-WAY, verified 2026-11-19 from BBRef /contracts/<TEAM>.html payroll notes; appears on exactly one of the 30 pages. Was HOU/free_agent. Slot came from Adam Flagler's 10/19 waiver, already a free_agent row here."
+,SAC,Sean Pedulla,0.0,two_way,PG,"SAC TWO-WAY, verified 2026-11-19 from BBRef /contracts/<TEAM>.html payroll notes; appears on exactly one of the 30 pages. Was HOU/free_agent. Slot came from Adam Flagler's 10/19 waiver, already a free_agent row here."
 ,HOU,Bruce Thornton,1.36,standard,PG,2026 No. 31 pick (HOU traded 39+53+2029 2nd to NYK to move up); signed 4yr/$9.3M July 7; Spotrac cap table still lags this signing
 ,HOU,Quadir Copeland,0.68,two_way,SG,Two-way contract
 ,IND,Tyrese Haliburton,48.92,standard,PG,Designated rookie max; returning from torn Achilles
@@ -310,7 +318,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,LAC,Bradley Beal,6.42,standard,SG/PG,"re-signed 8/13/26: 2yr $13.2M via Non-Bird ($9.42M gtd; 2027-28 $6.75M player option w/ $3M partial)"
 ,LAC,Baba Miller,1.36,standard,PF,"2026 second-rounder; signed 4yr/$9.26M via 2nd-round exception Jul 9, 2026; not yet on Spotrac cap table, Y1 estimated at rookie min"
 ,LAC,Jalen Pickett,0.68,two_way,PG,"two-way signed 8/12/26 (DEN had declined his $2.41M team option in June)"
-,TOR,Jamarion Sharp,0,free_agent,,"WAIVED by TOR 10/17/26 with Burnett, Celestine, Key and Degenhart; our row had him on an LAC two-way, which was stale"
+,TOR,Jamarion Sharp,0,free_agent,C,"WAIVED by TOR 10/17/26 with Burnett, Celestine, Key and Degenhart; our row had him on an LAC two-way, which was stale"
 ,LAC,Nick Martinelli,0,two_way,SF,2yr two-way signed 2026
 ,LAL,Luka Doncic,49.49,standard,PG/SG,year 1 of 3yr/$160.3M vet-max extension
 ,LAL,Austin Reaves,41.24,standard,SG/PG,re-signed 4yr/$184.76M July 2026
@@ -404,7 +412,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIN,Terrence Shannon Jr.,2.8,standard,SF/SG,Year 3 rookie scale (2024 No. 27)
 ,MIN,Trey Lyles,2.45,standard,PF/C,"Re-signed 1yr vet min July 2026; cap hit is 2-yr-min charge, base $3.88M"
 ,MIN,Isaiah Evans,1.36,standard,SG,2026 No. 33 pick (Duke); 4yr/$9.26M second-round exception; not yet added to Spotrac cap table (lag)
-,MIN,Enrique Freeman,0,free_agent,,"WAIVED by MIN 10/17/26"
+,MIN,Enrique Freeman,0,free_agent,PF,"WAIVED by MIN 10/17/26"
 ,MIN,Zyon Pullin,0,two_way,PG,"2-yr two-way signed 2025, covers 2026-27"
 ,MIN,Rocco Zikarsky,0,two_way,C,"2-yr two-way signed 2025, covers 2026-27"
 ,MIN,Trey Kaufman-Renn,0,free_agent,PF,"off the MIN two-way roster in the camp-cut wave; absent from the ESPN roster, and removing him makes MIN 2 two-ways, matching Hoops Rumors"
@@ -507,8 +515,8 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHX,Oso Ighodaro,2.3,standard,C,3rd year of 2024 second-round deal
 ,PHX,Rasheer Fleming,2.15,standard,PF/C,2nd year of 2025 second-round deal
 ,PHX,Pat Spencer,0,two_way,PG/SG,two-way signed 2026
-,PHX,Koby Brea,0,free_agent,,WAIVED by PHX 10/19/26; est value $2.2M (model pcv) [on waivers until 2026-10-21]
-,PHX,CJ Huntley,0,free_agent,,WAIVED by PHX 10/19/26 [on waivers until 2026-10-21]
+,PHX,Koby Brea,0,free_agent,SG,WAIVED by PHX 10/19/26; est value $2.2M (model pcv) [on waivers until 2026-10-21]
+,PHX,CJ Huntley,0,free_agent,PF,WAIVED by PHX 10/19/26 [on waivers until 2026-10-21]
 ,POR,Ja Morant,42.17,standard,PG/SG,"Acquired from MEM, official July 6, 2026, for Jerami Grant + Kris Murray + $1M cash; deal runs through 2027-28"
 ,POR,Jrue Holiday,34.8,standard,SG/PG,PO for 2027-28; acquired from BOS June 2025
 ,POR,Shaedon Sharpe,20.09,standard,SG/PG,"Rookie extension (2026) begins 2026-27, through 2029-30"
@@ -521,7 +529,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,POR,Yang Hansen,4.64,standard,C,"2025 1st-rounder (No. 16), year 2"
 ,POR,Micah Potter,2.8,standard,PF/C,Rest-of-season deal (2025-26) running through 2026-27
 ,POR,Vit Krejci,2.67,standard,SG/PG,"through 2027-28; $250K of his $2.67M partially guaranteed by passing the 8/1/26 roster date, full at opening night"
-,POR,Jeremy Sochan,0,free_agent,,"WAIVED by POR 10/17/26; est value $2.8M (model pcv)"
+,POR,Jeremy Sochan,0,free_agent,PF,"WAIVED by POR 10/17/26; est value $2.8M (model pcv)"
 ,POR,Sidy Cissoko,2.5,standard,SF/SG,Rest-of-season deal (2025-26) running through 2026-27
 ,POR,Branden Carlson,2.45,standard,C,Re-signed 1yr minimum July 2026
 ,POR,John Tonje,0,two_way,SG,2025 No. 53 pick; two-way signed 2026 covering 2026-27 (+2027-28)
@@ -542,7 +550,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,SAC,Dylan Cardwell,2.15,standard,C,multi-year deal converted from 2025 rest-of-season contract
 ,SAC,Emanuel Sharp,1.36,standard,SG,"2026 draft pick No. 45 (Houston); 3yr/$6.35M via 2nd-round exception, Y3 team option; not yet on Spotrac cap table, Y1 estimated at rookie min"
 ,SAC,Jonathan Mogbo,0,two_way,PF/C,signed 2yr two-way with SAC 2026 (previously standard deal with TOR)
-,SAC,Adam Flagler,0,free_agent,,WAIVED by SAC 10/19/26 [on waivers until 2026-10-21]
+,SAC,Adam Flagler,0,free_agent,SG,WAIVED by SAC 10/19/26 [on waivers until 2026-10-21]
 ,SAS,De'Aaron Fox,49.49,standard,PG/SG,Yr 1 of max vet extension (30% of cap); BBRef shows $49.8M (stale cap estimate)
 ,SAS,Devin Vassell,27.5,standard,SG/SF,Cap hit incl. incentives ($27.0M gtd; BBRef lists 27.0)
 ,SAS,Keldon Johnson,18,standard,SF/SG,Final year; cap hit incl. incentives ($17.5M base)
@@ -593,7 +601,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Isaiah Collier,2.76,standard,PG/SG,Year 3 rookie scale (2024 No. 29); TO decision 2027
 ,UTA,Trey Alexander,0,free_agent,PG/SG,"TWO-WAY ENDED 2026-11-16, verified 2026-11-28 from BBRef /contracts/UTA.html ('Ended November 16, 2026. Signed two-way contract July 7, 2026.') and his absence from /teams/UTA/2027.html. The 2026-11-19 sweep FLAGGED this as STILL OPEN and did not apply it."
 ,UTA,Blake Hinson,0.0,free_agent,PF/C,TWO-WAY ENDED: waived by UTA 2026-10-21 and absent from all 30 saved pages (checked with a positive control). Kept team=UTA so the 30-team invariant still sees him. Bufkin took the slot.
-,UTA,Tamar Bates,0,free_agent,,"WAIVED by UTA 10/17/26"
+,UTA,Tamar Bates,0,free_agent,SG,"WAIVED by UTA 10/17/26"
 ,WAS,Anthony Davis,58.46,standard,PF/C,traded to WAS 2/5/26 (deadline); 2027-28 player option $62.8M
 ,WAS,Trae Young,49.49,standard,PG,signed 4yr/$212.8M as FA 7/6/26 (left ATL); 2029-30 PO
 ,WAS,AJ Dybantsa,14.75,standard,SF,2026 No. 1 overall pick (BYU)
@@ -629,21 +637,21 @@ asof,team,player,salary_M,kind,pos,notes
 ,BKN,Keon Johnson,0,free_agent,PG/SG,unsigned free agent
 ,BKN,Tre Scott,0,free_agent,SF/PF,unsigned free agent
 ,BKN,Grant Nelson,0,two_way,PF/C,"BKN TWO-WAY, on the ESPN roster; this row had him as a free agent, so he was being offered as signable while under contract"
-,BOS,Max Shulga,0,free_agent,G,unsigned free agent; est value $2.2M
+,BOS,Max Shulga,0,free_agent,PG/SG,unsigned free agent; est value $2.2M
 ,CHA,Malaki Branham,0,free_agent,PG/SG,unsigned free agent; est value $4.8M
 ,CHA,Nick Smith Jr.,0,free_agent,PG/SG,unsigned free agent; est value $4.0M
 ,CHA,Antonio Reeves,0,free_agent,SF/PF,unsigned free agent; est value $3.1M
 ,CHA,Xavier Tillman Sr.,0,free_agent,C/PF,unsigned free agent
 ,CHI,Jaden Ivey,0,free_agent,PG/SG,unsigned free agent; est value $14.3M
 ,CHI,Guerschon Yabusele,0,free_agent,PF/C,unsigned free agent; est value $4.9M
-,CHI,Yuki Kawamura,0,free_agent,G,unsigned free agent; est value $2.5M
+,CHI,Yuki Kawamura,0,free_agent,PG,unsigned free agent; est value $2.5M
 ,CHI,Mac McClung,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,CLE,Lonzo Ball,0,free_agent,PG/SG,unsigned free agent; est value $8.5M
 ,CLE,Olivier Sarr,0,free_agent,C,unsigned free agent
 ,DAL,Dwight Powell,0,free_agent,C,unsigned free agent; est value $3.9M [on waivers until 2026-10-21]
 ,DAL,Jeremiah Robinson-Earl,0,free_agent,PF/C,unsigned free agent; est value $2.9M
 ,NYK,Bruce Brown,0,free_agent,SG/PG,"signed an NYK camp deal 9/16/26; Spotrac books the 2026-27 cap hit at $0 until he makes the opening-night roster. est value $4.4M"
-,DEN,Curtis Jones,0,free_agent,G,unsigned free agent; est value $2.9M
+,DEN,Curtis Jones,0,free_agent,SG,unsigned free agent; est value $2.9M
 ,DEN,David Roddy,0,free_agent,PF,unsigned free agent
 ,DET,Jalen Duren,40.16,standard,C,"re-signed 10/2/26 as a restricted FA: 5yr $200M starting THIS season. He accepted at 10:39pm on 10/1, just inside the qualifying-offer deadline, and formally signed 10/2"
 ,DET,Dario Saric,0,free_agent,PF/C,unsigned free agent; est value $3.5M
@@ -658,7 +666,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,IND,Gabe Mcglothan,0,free_agent,SF/PF,unsigned free agent
 ,LAC,TyTy Washington Jr.,0,free_agent,PG,unsigned free agent; est value $2.5M
 ,LAC,Dalano Banton,0,free_agent,PG/SG,unsigned free agent
-,CLE,Norchad Omier,0,two_way,F,"CLE TWO-WAY signed 2026-11-05, verified 2026-11-18 from BBRef /contracts/CLE.html payroll notes and the nba.com/cavaliers release of 2026-11-06 (Riley Minix waived in the corresponding move, which BBRef's notes also show). Was recorded here as an unsigned LAC free agent while he played for Cleveland -- 4 GP, up to 27 min, 13 pts and 8 reb on 11-14 -- so the board dropped him for having no salary and the defensive blend keyed a value nobody could look up. $0 because two-ways sit outside the team cap; utils.TWO_WAY_SALARY prices him at $678,882."
+,CLE,Norchad Omier,0,two_way,C,"CLE TWO-WAY signed 2026-11-05, verified 2026-11-18 from BBRef /contracts/CLE.html payroll notes and the nba.com/cavaliers release of 2026-11-06 (Riley Minix waived in the corresponding move, which BBRef's notes also show). Was recorded here as an unsigned LAC free agent while he played for Cleveland -- 4 GP, up to 27 min, 13 pts and 8 reb on 11-14 -- so the board dropped him for having no salary and the defensive blend keyed a value nobody could look up. $0 because two-ways sit outside the team cap; utils.TWO_WAY_SALARY prices him at $678,882."
 ,LAL,Maxi Kleber,0,free_agent,C/PF,unsigned free agent; est value $3.5M
 ,LAL,Lachlan Olbrich,0,free_agent,C,unsigned free agent; est value $2.7M
 ,PHX,Drew Timme,0,two_way,PF/C,"CLAIMED off waivers by PHX 10/19/26 after MIN released him, and his Exhibit 10 was converted to a TWO-WAY on the last day that was allowed, so $0 against the cap. With Reath and Pat Spencer he is one of PHX's three two-ways. An earlier version of this row had him as a standard contract at an inferred minimum cap hit, which was wrong"
@@ -699,8 +707,8 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Vince Williams Jr.,0,free_agent,PG/SG,unsigned free agent; est value $5.9M
 ,UTA,Kevin Love,0,free_agent,C/PF,unsigned free agent; est value $3.9M
 ,UTA,Chris Boucher,0,free_agent,PF/C,unsigned free agent; est value $3.5M
-,UTA,Bez Mbeng,0,free_agent,G,unsigned free agent; est value $2.7M
-,UTA,Hayden Gray,0,free_agent,G,unsigned free agent
+,UTA,Bez Mbeng,0,free_agent,SG,unsigned free agent; est value $2.7M
+,UTA,Hayden Gray,0,free_agent,SG,unsigned free agent
 ,WAS,Anthony Gill,2.45,standard,PF/C,"re-signed WAS 9/15/26: 1yr vet min, $3,066,143 cash against a $2,449,421 cap hit (minimum-salary reimbursement)"
 ,WAS,Blake Wesley,0,free_agent,PG/SG,unsigned free agent; est value $3.0M
 ,WAS,Sharife Cooper,0,free_agent,PG,unsigned free agent; est value $2.2M

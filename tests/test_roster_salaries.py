@@ -301,5 +301,6 @@ def test_the_two_way_scale_still_gets_first_refusal():
 
 def test_the_fill_runs_before_the_dropna_that_deletes_the_unpriced():
     fill = UTILS.index("stats = _fill_salaries_from_roster(stats, season)")
-    drop = UTILS.index('stats = stats.dropna(subset=["salary"])')
+    # the live season's drop of the unpriced (a $0 included since 2026-12-11)
+    drop = UTILS.index('stats = stats[pd.to_numeric(stats["salary"], errors="coerce").fillna(0) > 0]')
     assert fill < drop, "the fill now runs after the rows it was meant to save"

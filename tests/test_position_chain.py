@@ -83,18 +83,24 @@ def test_load_roster_positions_shape():
             assert part in SPOTS, f"{name}: {pos!r} is not a 5-spot string"
 
 
-def test_blank_roster_rows_are_absent():
+def test_blank_roster_rows_are_absent(tmp_path):
     """Every row with a blank pos must be missing from the map, not present
-    with a guessed value."""
-    path = ROOT / "data" / "master_roster.csv"
-    with open(path) as fh:
+    with a guessed value. Planted: the live file has had no blank row since
+    2026-12-11, when the last sixteen were given their positions."""
+    path = tmp_path / "master_roster.csv"
+    path.write_text("asof,team,player,salary_M,kind,pos,notes\n"
+                    ",PHX,Blank Guy,0,free_agent,,waived\n,PHX,Spot Guy,0,standard,SG,x\n",
+                    encoding="utf-8")
+    items = ts.load_roster_positions(path)
+    assert items == {"Spot Guy": "SG"}, items
+    # and the live file, whatever it holds today
+    live = ROOT / "data" / "master_roster.csv"
+    with open(live, encoding="utf-8") as fh:
         rows = list(csv.DictReader(l for l in fh if l.strip()
                                    and not l.lstrip().startswith("#")))
     blank = [(r.get("player") or "").strip() for r in rows
              if (r.get("player") or "").strip() and not (r.get("pos") or "").strip()]
-    assert blank, "expected at least one blank-pos row to exercise this"
-    items = ts.load_roster_positions()
-    assert [n for n in blank if n in items] == []
+    assert [n for n in blank if n in ts.load_roster_positions()] == []
 
 
 def test_load_roster_positions_tolerates_a_missing_file(tmp_path):

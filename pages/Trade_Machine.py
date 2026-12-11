@@ -28,7 +28,8 @@ from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    pick_is_tradeable, pick_guarantee, held_swap_rights,
                    swap_right_folds, fold_pick_debts, owed_cards,
                    claim_cards, pick_card_order, trade_signing,
-                   today_et, trade_exception_live, jan15_raises)
+                   today_et, trade_exception_live, jan15_raises,
+                   free_agent_rights_today, master_roster_positions)
 
 st.set_page_config(page_title="Trade Machine", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -76,6 +77,10 @@ def _payload(today: str) -> str:
     # overridden players read one position on the board and another on
     # Rankings. The artifact's value is a DEFAULT; the live file always wins.
     _posov = position_override_index()
+    # Positions from the LIVE roster file, as /Rosters and Redraft read them,
+    # not team_pages.json's nightly copy: a corrected position reached the
+    # Trade Machine a night after the other two (2026-12-11, sixteen rows).
+    _rpos = master_roster_positions()
     ledger = json.loads((_ROOT / "cache" / "pick_ledger.json").read_text())["teams"]
     vectors = json.loads((_ROOT / "cache" / "trade_vectors.json").read_text())
     cfg = {k: v for k, v in json.loads(
@@ -287,7 +292,8 @@ def _payload(today: str) -> str:
                 "n": display_name(p["n"]),
                 **({"a": p["n"]} if display_name(p["n"]) != p["n"] else {}),
                 "salary": float(p["salary"]),
-                "pos": display_position(p["n"], p.get("pos"), _posov).split("/")[0],
+                "pos": display_position(p["n"], _rpos.get(p["n"]) or p.get("pos"),
+                                        _posov).split("/")[0],
                 "value": p.get("value"), "barrett": p.get("barrett"),
                 "bs_yr": p.get("bs_yr"),
                 **_card_line(p["n"], p.get("bs_yr")),
@@ -434,16 +440,23 @@ def _payload(today: str) -> str:
     # the editable starting salary, minimum-level guys default to the vet min)
     fas = {}
     fa_path = _ROOT / "cache" / "fa_pool_v1.json"
+    # The pool is a July snapshot. Offer a player only while the roster TODAY
+    # still lists him as THIS team's free agent and he can be signed, the rule
+    # the Teams page shows (utils.free_agent_rights_today).
+    _rights = free_agent_rights_today()
     if fa_path.exists():
         for f in json.loads(fa_path.read_text())["fas"]:
             ab = f.get("team", "")
             if ab not in teams or not f.get("n"):
                 continue
+            if _rights.get(f["n"]) != ab:
+                continue
             pid = heads.get(f["n"])
             fas.setdefault(ab, []).append({
                 "n": display_name(f["n"]),
                 **({"a": f["n"]} if display_name(f["n"]) != f["n"] else {}),
-                "pos": display_position(f["n"], f.get("pos"), _posov).split("/")[0],
+                "pos": display_position(f["n"], _rpos.get(f["n"]) or f.get("pos"),
+                                        _posov).split("/")[0],
                 "value": round(f.get("value") or 2.1, 1),
                 # the market value itself, or None: `value` above doubles as
                 # the starting salary and is seeded at 2.1 when there is none,

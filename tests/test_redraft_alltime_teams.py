@@ -167,10 +167,14 @@ def test_known_seasons_wear_the_right_team():
         ("Kevin Durant", "2022-23"): "BKN",
         ("James Harden", "2021-22"): "BKN",
         ("Luka Dončić", "2024-25"): "LAL",
-        ("Rasheed Wallace", "2003-04"): "POR",
     }
     got = {k: by.get(k) for k in want}
     assert got == want
+    # Traded TWICE (POR 45 games, ATL 1, DET 22), asked of the rule itself: which
+    # of his seasons the pool picks moved when 2003-04 got its missing players
+    # back (2026-12-11), and the rule does not depend on that.
+    b = _builder()
+    assert b.season_team("Rasheed Wallace", "2003-04", "DET", 68, b.load_stints()) == ("POR", "stints")
     # teams that no longer exist by that name keep their own identity
     teams = {p["tm"] for p in _alltime()}
     for t in ("SEA", "NJN", "VAN", "KCK", "BUF", "SDC", "NOJ", "NOH", "CHB", "CHH", "WSB"):

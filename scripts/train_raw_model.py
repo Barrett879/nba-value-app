@@ -166,8 +166,12 @@ def build_rows(pairs, careers: dict, all_nba_lookup: dict) -> pd.DataFrame:
 
         # Curr-season salary lookup + PIE distribution for the market anchor.
         curr_sal = dict(zip(curr_df["PLAYER_ID"], curr_df["salary"].fillna(0)))
-        curr_pie_sorted = np.sort(curr_df["PIE"].fillna(0).values)[::-1]
-        curr_sal_sorted = np.sort(curr_df["salary"].fillna(0).values)[::-1]
+        # The market anchor's ladder holds PRICED players only, as
+        # utils.apply_projections builds it: a finished season keeps a player
+        # no source priced at salary 0 (utils.keeps_unpriced_players).
+        _curr_priced = curr_df[curr_df["salary"].fillna(0) > 0]
+        curr_pie_sorted = np.sort(_curr_priced["PIE"].fillna(0).values)[::-1]
+        curr_sal_sorted = np.sort(_curr_priced["salary"].values)[::-1]
 
         # Positions (prev season).
         try:

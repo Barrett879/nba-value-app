@@ -18,6 +18,7 @@ from utils import (
     render_barrett_score_explainer, _bootstrap_warm,
     PRE_1990_SALARY_NOTE,
     render_rail, face_img, TEAM_HEX, hex_rgba,
+    salary_cell, money_cell,
 )
 
 st.set_page_config(page_title="Team Analysis", page_icon="static/favicon.svg", layout="wide")
@@ -125,10 +126,20 @@ elif not _is_pre_1990:
 # Team Analysis content
 # ══════════════════════════════════════════════════════════════════════════════
 
-team_grp = df.groupby("Team").agg(
+# The money columns count only players some source prices. A finished season
+# keeps a player nobody priced, at salary 0 (utils.keeps_unpriced_players), and
+# his value_diff is unknown (NaN), which sum() and idxmin() skip; his projected
+# salary is left out the same way, so Actual - Projected = Net for every team.
+# Summed as $0 against a full projection, 2014-15 Washington's best value was
+# Nene at -$5.83M while the sources paid him $13.0M (2026-12-11).
+_priced = df["salary"] > 0
+_n_unpriced = int((~_priced).sum())
+team_grp = df.assign(_proj_priced=df["projected_salary"].where(_priced),
+                     _priced=_priced).groupby("Team").agg(
     players        = ("Player",           "count"),
+    priced         = ("_priced",          "sum"),
     actual_payroll = ("salary",           "sum"),
-    proj_payroll   = ("projected_salary", "sum"),
+    proj_payroll   = ("_proj_priced",     "sum"),
     net_delta      = ("value_diff",       "sum"),
     avg_score      = ("barrett_score",    "mean"),
 ).reset_index()
@@ -137,15 +148,22 @@ team_grp["actual_payroll"] /= 1e6
 team_grp["proj_payroll"]   /= 1e6
 team_grp["net_delta"]      /= 1e6
 team_grp["avg_score"]       = team_grp["avg_score"].round(2)
+# A team with NOBODY priced has an unknown payroll, not a $0.0M one that sorts
+# as break-even (1994-95: 23 of 29 teams, before the salary tables were
+# re-scraped; every season before 1984-85): dashes, the bottom of the table,
+# and no bar.
+_unpriced_team = team_grp["priced"] == 0
+team_grp.loc[_unpriced_team, ["actual_payroll", "proj_payroll", "net_delta"]] = float("nan")
 
-team_grp = team_grp.sort_values("net_delta")
+team_grp = team_grp.sort_values("net_delta", na_position="last")
+_chart_grp = team_grp[~_unpriced_team.loc[team_grp.index]]
 
 render_rail("League view", "Payroll Efficiency by Team",
             count=f"{len(team_grp)} teams",
             meta="negative = underpaying · positive = overpaying")
 
 fig_teams = px.bar(
-    team_grp,
+    _chart_grp,
     x="Team", y="net_delta",
     color="net_delta",
     # Same job as the Rankings scatter's Delta Market, so the same scale: green
@@ -156,7 +174,7 @@ fig_teams = px.bar(
     color_continuous_midpoint=0,
     labels={"net_delta": "Net Δ ($M)", "Team": ""},
     height=420,
-    text=team_grp["net_delta"].apply(lambda v: f"${v:+.1f}M"),
+    text=_chart_grp["net_delta"].apply(lambda v: f"${v:+.1f}M"),
 )
 fig_teams.update_traces(textposition="outside", textfont_size=10)
 fig_teams.update_layout(
@@ -176,10 +194,11 @@ fig_teams.update_layout(
 )
 st.plotly_chart(theme_fig(fig_teams), use_container_width=True, config={"displayModeBar": False})
 
-best_player  = df.loc[df.groupby("Team")["value_diff"].idxmin(), ["Team", "Player"]].set_index("Team")["Player"]
-worst_player = df.loc[df.groupby("Team")["value_diff"].idxmax(), ["Team", "Player"]].set_index("Team")["Player"]
+_valued = df[df["value_diff"].notna()]       # a team with nobody priced has neither
+best_player  = _valued.loc[_valued.groupby("Team")["value_diff"].idxmin(), ["Team", "Player"]].set_index("Team")["Player"]
+worst_player = _valued.loc[_valued.groupby("Team")["value_diff"].idxmax(), ["Team", "Player"]].set_index("Team")["Player"]
 
-team_tbl = team_grp.copy()
+team_tbl = team_grp.drop(columns=["priced"]).copy()
 team_tbl["Best Value"]  = team_tbl["Team"].map(best_player)
 team_tbl["Worst Value"] = team_tbl["Team"].map(worst_player)
 team_tbl.columns = ["Team", "Players", "Actual $M", "Proj. $M",
@@ -209,9 +228,10 @@ _as_rng = (float(team_tbl["Avg Score"].max()) - _as_lo) or 1.0
 
 
 def _face_cell(v):
-    n = str(v)
-    return (f'<span class="hv-mini-wrap">{face_img(n, "hv-mini-face")}</span>'
-            f'{html.escape(n)}')
+    if not isinstance(v, str) or not v.strip():
+        return "—"                    # nobody on the team is priced
+    return (f'<span class="hv-mini-wrap">{face_img(v, "hv-mini-face")}</span>'
+            f'{html.escape(v)}')
 
 
 html_table(
@@ -219,9 +239,9 @@ html_table(
     formatters={
         "Team": lambda v: (f'<span class="tdot tdot-{html.escape(str(v), quote=True)}"></span>'
                            f'{html.escape(str(v))}'),
-        "Actual $M": lambda v: f"${v:.1f}M",
-        "Proj. $M":  lambda v: f"${v:.1f}M",
-        "Net Δ $M":  lambda v: f"${v:.1f}M",
+        "Actual $M": lambda v: money_cell(v, places=1),
+        "Proj. $M":  lambda v: money_cell(v, places=1),
+        "Net Δ $M":  lambda v: money_cell(v, places=1),
         "Avg Score": lambda v: f"{v:.2f}",
         "Best Value": _face_cell,
         "Worst Value": _face_cell,
@@ -238,8 +258,8 @@ html_table(
             "Proj. $M": "right", "Net Δ $M": "right", "Avg Score": "right"},
     numeric={"#", "Players", "Actual $M", "Proj. $M", "Net Δ $M", "Avg Score"},
     helps={
-        "Actual $M": "Sum of all qualifying players' actual salaries.",
-        "Proj. $M": "Sum of what those players would earn paid by Barrett Score rank.",
+        "Actual $M": "Sum of the qualifying players' actual salaries, where a source records one.",
+        "Proj. $M": "Sum of what those same players would earn paid by Barrett Score rank.",
         "Net Δ $M": "Actual − Projected. Negative (green) = getting value; positive (red) = overpaying.",
         "Avg Score": "Average Barrett Score across qualifying players on the team.",
         "Best Value": "Most underpaid player (lowest Actual − Projected).",
@@ -250,6 +270,10 @@ html_table(
 st.caption(
     f"Based on **{len(df)}** players with ≥ {min_threshold} total minutes. "
     "Only players in the rankings pool are included; rookies on minimum deals may not appear."
+    + ((" 1 of them has no salary on record, so he counts" if _n_unpriced == 1 else
+        f" {_n_unpriced} of them have no salary on record, so they count")
+       + " toward Players and Avg Score but not the money columns."
+       if _n_unpriced and not _is_pre_1990 else "")
 )
 
 render_rail("Drill-down", "Team Roster Detail")
@@ -293,9 +317,9 @@ if drill_team:
                     f'<span class="hv-mini-wrap"{_ring}>{face_img(str(v), "hv-mini-face")}</span>'
                     f'{html.escape(str(v))}'),
                 "Barrett Score": lambda v: f"{v:.2f}",
-                "Salary $M":     lambda v: f"${v:.2f}M",
-                "Proj. $M":      lambda v: f"${v:.2f}M",
-                "Δ $M":          lambda v: f"${v:.2f}M",
+                "Salary $M":     salary_cell,
+                "Proj. $M":      money_cell,
+                "Δ $M":          money_cell,
             },
             raw={"Player"},
             styles={

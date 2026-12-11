@@ -875,7 +875,8 @@ if len(selected) == 1:
             "STL": lambda v: f"{v:.2f}", "BLK": lambda v: f"{v:.2f}",
             "TOV": lambda v: f"{v:.2f}", "TS%": lambda v: f"{v:.1f}%",
             "Barrett Score": lambda v: f"{v:.2f}", "Barrett (Raw)": lambda v: f"{v:.2f}",
-            "Salary $M": lambda v: f"${v:.2f}M",
+            # 0 is "no source records it" (utils.keeps_unpriced_players), not $0
+            "Salary $M": lambda v: f"${v:.2f}M" if v and v > 0 else "\u2014",
         },
         raw={"Team"},
         styles={SCORE_COL: _score_bar_style(float(tbl[SCORE_COL].max()))},
@@ -884,7 +885,7 @@ if len(selected) == 1:
         numeric={"GP", "MPG", "PTS", "AST", "REB", "STL", "BLK", "TOV", "TS%",
                  "Barrett Score", "Barrett (Raw)", "Salary $M"},
         helps={
-            "Salary $M": "Salary that season ($M). Some pre-2000 deals may show $0.",
+            "Salary $M": "Salary that season ($M). A dash means no source records it.",
             "Barrett Score": "Era-adjusted via pace. The canonical Barrett Score.",
             "Barrett (Raw)": "Un-adjusted version for that season.",
             "Rank": "Score rank that season (era-adjusted Barrett Score).",

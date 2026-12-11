@@ -164,3 +164,48 @@ def test_the_host_is_named_after_the_content(monkeypatch):
     assert same_a.endswith(f"</{tag(same_a)}></div>")
     # the wrap still holds the table directly: app.py styles `.hv-table-wrap > table`
     assert re.search(r'<div class="hv-table-wrap"[^>]*><table class="hv-table[^"]*"', same_a)
+
+
+def test_an_unknown_number_sorts_last_whichever_way_it_is_clicked(tmp_path):
+    """A season's unpriced players have no market gap (NaN, printed as a dash).
+    As -Infinity they led every ascending sort, so they topped "most
+    underpaid" on the first click of the column."""
+    src = utils._HV_SORT_SCRIPT
+    js = (_lift(src, "function hvCompare(") + "\n" + r"""
+var vals = ["-5.8", "nan", "3", "", "-12", "0", "nan"];
+function by(asc) { return vals.slice().sort(function (a, b) { return hvCompare(a, b, true, asc); }); }
+JSON.stringify({asc: by(true), desc: by(false),
+                pair: [hvCompare("nan", "3", true, true), hvCompare("3", "nan", true, true),
+                       hvCompare("nan", "3", true, false), hvCompare("nan", "", true, true)]});
+""")
+    fp = tmp_path / "nan.js"
+    fp.write_text(js, encoding="utf-8")
+    r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    o = json.loads(r.stdout.strip())
+    assert o["asc"][:4] == ["-12", "-5.8", "0", "3"] and set(o["asc"][4:]) == {"nan", ""}
+    assert o["desc"][:4] == ["3", "0", "-5.8", "-12"] and set(o["desc"][4:]) == {"nan", ""}
+    assert o["pair"] == [1, -1, 1, 0]
+
+
+def test_an_empty_text_cell_sorts_last_too(tmp_path, monkeypatch):
+    """A text column's dash (Team Analysis's Best Value for a team nobody is
+    priced on) sorted first on a descending click: U+2014 is above every
+    ASCII letter."""
+    src = utils._HV_SORT_SCRIPT
+    js = (_lift(src, "function hvCompare(") + "\n" + r"""
+var vals = ["Cy", "", "ann", "Bo", ""];
+function by(asc) { return vals.slice().sort(function (a, b) { return hvCompare(a, b, false, asc); }); }
+JSON.stringify({asc: by(true), desc: by(false)});
+""")
+    fp = tmp_path / "text.js"
+    fp.write_text(js, encoding="utf-8")
+    r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    o = json.loads(r.stdout.strip())
+    assert o["asc"] == ["ann", "Bo", "Cy", "", ""] and o["desc"] == ["Cy", "Bo", "ann", "", ""]
+    out = []
+    monkeypatch.setattr(utils.st, "markdown", lambda body, **k: out.append(body))
+    utils.html_table(pd.DataFrame({"Team": ["A", "B"], "Best": ["Joe", "—"]}))
+    assert re.findall(r'<td data-v="([^"]*)"[^>]*>(?:—|Joe)</td>', out[0]) == ["Joe", ""]

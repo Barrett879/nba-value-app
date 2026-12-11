@@ -26,6 +26,7 @@ from utils import (
     normalize,
     player_param_key,
     _apply_name_canon,
+    salary_cell,
     SEASONS,
     DEFAULT_MIN_THRESHOLD,
     get_all_player_names,
@@ -971,7 +972,10 @@ for _i, _r in _pool.iterrows():
         # extra depth for the Right Now quadrant
         "GP": int(_r.get("GP") or 0), "MPG": float(_r.get("MPG") or 0),
         "TS": float(_r.get("ts_pct") or 0), "DLEB": float(_r.get("d_lebron") or 0),
-        "SalRank": int(_r.get("salary_rank") or 0),
+        # NaN for a row nobody priced (apply_rankings); never one here, as the
+        # live board drops such a row, but int(NaN) would take the page down
+        "SalRank": (int(_r["salary_rank"]) if _r.get("salary_rank") == _r.get("salary_rank")
+                    and _r.get("salary_rank") else 0),
         "Avail": float(_r.get("avail_mult") or 0),
         "Next": _next_M,
         "ProjValue": float(_r.get("projected_salary") or 0) / 1e6,
@@ -1266,7 +1270,11 @@ def _board():
             f"{_score_yr} Salary": lambda v: f"${v:.2f}M",
             f"{_score_yr} Value": lambda v: ("—" if v is None or (isinstance(v, float) and v != v) or v == 0
                                         else f"${v:.2f}M"),
-            "+/-": lambda v: ("—" if v is None or (isinstance(v, float) and v != v) or v == 0
+            # an exact $0 gap is a real value (a salary that IS the rung at
+            # his rank, common at the max and the minimum): shown, and sorted
+            # in the middle; only an unknown one is a dash, which sorts last
+            "+/-": lambda v: ("—" if v is None or (isinstance(v, float) and v != v)
+                              else "$0.0M" if v == 0
                               else ("-" if v < 0 else "+") + f"${abs(v):.1f}M"),
         },
         raw={"Player", "Team", f"{_score_yr} Barrett Score"},
@@ -1873,7 +1881,10 @@ if _sel:
                     _line_hex = _hex_darken(_chex, 0.72) if _hex_is_light(_chex) else _chex
                     _pk = _mine.loc[_mine["barrett_score"].idxmax()]
                     _fig = go.Figure()
-                    _fig.add_bar(x=_mine["Season"], y=_mine["salary"] / 1e6, yaxis="y2",
+                    # An unknown salary (0: no source records it) draws no bar
+                    # rather than a $0.0M one.
+                    _fig.add_bar(x=_mine["Season"],
+                                 y=_mine["salary"].where(_mine["salary"] > 0) / 1e6, yaxis="y2",
                                  marker_color=_hex_rgba(_chex, 0.22),
                                  hovertemplate="$%{y:.1f}M<extra></extra>")
                     # Fill from zero, and scale the axis 0 -> career best. A
@@ -1931,7 +1942,7 @@ if _sel:
                     _ct,
                     formatters={"Score": lambda v: f"{v:.2f}",
                                 "Rank": lambda v: f"#{int(v)}" if v == v else "—",
-                                "Salary": lambda v: f"${v:.1f}M"},
+                                "Salary": lambda v: salary_cell(v, places=1)},
                     styles={"Score": lambda v, _r: ("color:var(--gold);font-weight:800"
                                                     if v == _pk_score else "")},
                     row_style=lambda rd: ("background:rgba(241,196,15,0.07)"
@@ -2035,7 +2046,7 @@ if _sel:
                             "Avg Score": lambda v: f"{v:.2f}",
                             "Peak": lambda v: f"{v:.2f}",
                             "Best Rank": lambda v: f"#{int(v)}" if v == v else "—",
-                            "Top Salary": lambda v: f"${v:.1f}M",
+                            "Top Salary": lambda v: salary_cell(v, places=1),
                         },
                         raw={"Player", "Arc"},
                         styles={

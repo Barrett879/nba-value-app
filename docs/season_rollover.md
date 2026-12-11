@@ -199,6 +199,14 @@ itself wrong. `check_cache_seeding.py` checks every `raw_*_<BOARD_REV>.parquet`
 is tracked, because a copy written and not committed is the same bug under a
 new name.
 
+`BOARD_REV` is `b2` since 2026-12-11: `scripts/rebuild_history.py` rebuilt every
+finished season from 1996-97 that had dropped players for want of a salary, and
+carried 2025-26's `b1` forward. Bumping orphans every copy under the old
+revision, so a season that has one needs a copy under the new revision too, or
+it falls back to its plain file; the script's `carry_forward` does that, and
+`tests/test_history_and_availability.py` checks it. At the next rollover, a
+`b2` copy of the season just finished is the step above.
+
 ## Compile the contract-years CSV before the flip, or Next $ goes blank
 
 **Also a step, not a note**, and it has already cost a week of production.

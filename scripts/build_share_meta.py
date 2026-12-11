@@ -166,13 +166,31 @@ def rerender() -> None:
     if not season:
         raise SystemExit("FAIL: share_meta.json has no _meta.season; run a full build")
     recs = {k: v for k, v in meta.items() if not k.startswith("_") and isinstance(v, dict)}
-    status = _statuses([v["n"] for v in recs.values()])
+    # A spelling decision made since the last full build (data/name_canon.csv)
+    # reaches the previews and the search index here too, under the key a full
+    # build gives it: the board applies the decisions on read, so a full build
+    # already writes "Terrence Shannon Jr.", and a re-render kept "Terrence
+    # Shannon Jr" until the nightly. Never onto another record's key.
+    canon = utils._name_canon_map()
+    named = {k: canon.get(str(v["n"]), str(v["n"])) for k, v in recs.items()}
+    for k, v in recs.items():
+        # Never onto another record's key: such a record keeps its own name.
+        if utils.normalize(named[k]) != k and utils.normalize(named[k]) in recs:
+            named[k] = str(v["n"])
+    # Statuses for the names the records END with. Asked for the canonical
+    # names only, a record kept under its stored name found no status, so a
+    # waived free agent read "Paid $X.XM" as if still under contract.
+    status = _statuses(list(named.values()))
     out = {}
     for k, v in recs.items():
-        out[k] = _record(v["n"], v["tm"], float(v["s"]), int(v["r"]), v["pd"], v["w"],
-                         v["vd"], str(v.get("sy") or ""), season, v.get("pcv"),
-                         status.get(utils.normalize(str(v["n"]))))
-    changed = sorted(k for k in out if out[k] != recs[k])
+        n = named[k]
+        nk = utils.normalize(n)
+        if nk != k and nk in recs:
+            n, nk = str(v["n"]), k
+        out[nk] = _record(n, v["tm"], float(v["s"]), int(v["r"]), v["pd"], v["w"],
+                          v["vd"], str(v.get("sy") or ""), season, v.get("pcv"),
+                          status.get(utils.normalize(n)))
+    changed = sorted(k for k in out if out[k] != recs.get(k))
     out["_meta"] = dict(meta["_meta"], rerendered_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     print(f"re-rendered {OUT.name}: {len(recs)} records, {len(changed)} reworded, "

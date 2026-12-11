@@ -424,11 +424,16 @@ def test_today_positions_match_teams_and_the_trade_machine(quiet_injuries):
     assert len(hits) >= 40
     assert all(got[pool_names.get(n)] == p for n, p in hits), [
         (n, p, got[pool_names.get(n)]) for n, p in hits if got[pool_names.get(n)] != p][:10]
-    # the Trade Machine shows the first position of the same resolution
-    tm = NameIndex()
+    # the Trade Machine shows the first position of the same resolution, from
+    # the live roster file first (pages/Trade_Machine.py's _rpos), so a
+    # corrected position does not wait for the nightly's team_pages.json
+    tm, live = NameIndex(), master_roster_positions()
     for t in json.loads((ROOT / "cache" / "team_pages.json").read_text())["teams"].values():
         for p in t.get("players", []):
-            tm.add(p["n"], display_position(p["n"], p.get("pos"), idx).split("/")[0])
+            tm.add(p["n"], display_position(p["n"], live.get(p["n"]) or p.get("pos"), idx).split("/")[0])
+    tm_src = (ROOT / "pages" / "Trade_Machine.py").read_text(encoding="utf-8")
+    assert tm_src.count('display_position(p["n"], _rpos.get(p["n"]) or p.get("pos"),') == 1
+    assert tm_src.count('display_position(f["n"], _rpos.get(f["n"]) or f.get("pos"),') == 1
     both = [n for n in got if tm.get(n) is not None]
     assert len(both) > 450
     assert [n for n in both if tm.get(n) != got[n].split("/")[0]] == []
@@ -452,8 +457,18 @@ def test_the_live_roster_wins_over_the_pools_copy():
     roster = NameIndex({"Edited Guy": "SG/PG", "Other": "C"})
     got = redraft_positions(rows, NameIndex(), roster)
     assert [q["pos"] for q in got] == ["SG/PG", "SF"]
-    # the raw string, as /Rosters shows it: not reordered, G kept as G
-    assert master_roster_positions().get("Max Shulga") == "G"
+
+
+
+def test_the_roster_layer_keeps_the_raw_string(tmp_path):
+    """As /Rosters shows it: not reordered, a bare G kept as G. Planted, so a
+    corrected live row (Max Shulga was "G" until 2026-12-11) cannot void it."""
+    f = tmp_path / "master_roster.csv"
+    f.write_text("asof,team,player,salary_M,kind,pos,notes\n"
+                 ",BOS,Bare Guard,0,free_agent,G,x\n,BOS,Two Spot,0,standard,SG/PG,x\n",
+                 encoding="utf-8")
+    idx = master_roster_positions(f)
+    assert idx.get("Bare Guard") == "G" and idx.get("Two Spot") == "SG/PG"
 
 
 

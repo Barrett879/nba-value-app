@@ -18,6 +18,7 @@ from utils import (
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     tier_color, gradient_points,
     render_rail, face_img, TEAM_HEX, spark_svg, is_phone, franchise_codes,
+    salary_cell, money_cell,
 )
 
 
@@ -327,7 +328,7 @@ with tab_rank:
         formatters={
             "Team": _team_dot_cell,
             "Barrett Score": lambda v: f"{v:.2f}", "Season Rank": lambda v: str(int(v)),
-            "Salary $M": lambda v: f"${v:.2f}M", "Δ Market $M": lambda v: f"${v:.2f}M",
+            "Salary $M": salary_cell, "Δ Market $M": money_cell,
         },
         raw={"Team"},
         styles={"Δ Market $M": _hl_delta,
@@ -525,7 +526,7 @@ with tab_arc:
                     arc_tbl,
                     formatters={
                         "Team": _team_dot_cell,
-                        "Barrett Score": lambda v: f"{v:.2f}", "Salary $M": lambda v: f"${v:.2f}M",
+                        "Barrett Score": lambda v: f"{v:.2f}", "Salary $M": salary_cell,
                         "Total Min": lambda v: str(int(v)), "GP": lambda v: str(int(v)),
                         "Season Rank": lambda v: str(int(v)),
                     },
@@ -788,7 +789,7 @@ with tab_team:
                                      f'{html.escape(str(v))}'),
                 "Barrett Score": lambda v: f"{v:.2f}",
                 "League Rank That Season": lambda v: str(int(v)),
-                "Salary $M": lambda v: f"${v:.2f}M", "Δ Market $M": lambda v: f"${v:.2f}M",
+                "Salary $M": salary_cell, "Δ Market $M": money_cell,
             },
             raw={"Player"},
             styles={"Δ Market $M": _hl_delta,

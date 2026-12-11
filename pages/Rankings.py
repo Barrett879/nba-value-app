@@ -24,7 +24,7 @@ from utils import (
     fetch_dlebron, fetch_defense_blend, fetch_defense_blend_meta, fetch_career_trend, fetch_player_season_splits,
     fetch_monthly_scores, build_splits_data,
     _fmt_salary, fmt_next_contract,
-    html_table,
+    html_table, money_cell,
     team_cell,
     render_nav, render_page_chrome, render_rail, face_img, TEAM_HEX,
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
@@ -184,7 +184,11 @@ def _fmt_next_contract_local(player_name: str) -> str:
 df["next_contract"] = df["Player"].apply(_fmt_next_contract_local)
 
 season_games = int(df["GP"].max())
-splits_mpg_lookup = df.set_index("Player")["MPG"]
+# first row per name: two players of one name (2007-08's Marcus Williamses)
+# made a duplicate index, and .map raised on it, crashing the page at a low
+# minutes filter
+_one_per_name = df[~df["Player"].duplicated()]
+splits_mpg_lookup = _one_per_name.set_index("Player")["MPG"]
 
 _is_pre_1990 = int(season.split("-")[0]) < 1990
 if _is_pre_1990:
@@ -355,20 +359,32 @@ with h1:
         "Best player right now", _best_row["Player"], _best_row["Team"],
         "teal", f"{_best_row['barrett_score']:.2f}", _best_sub,
     ), unsafe_allow_html=True)
+# Nobody left with a salary on record (the minutes slider above every priced
+# player of an early postseason): there is no steal and no overpay to name,
+# and the fallback row's unknown gap printed "-$nanM".
+_no_pay_sub = "No salary on record for these players"
 with h2:
-    steal_diff = abs(_steal_row['value_diff'] / 1e6)
-    st.markdown(_hero_card(
-        "Biggest steal", _steal_row["Player"], _steal_row["Team"],
-        "good", f"-${steal_diff:.1f}M",
-        f"paid ${_steal_row['salary'] / 1e6:.1f}M · worth ${_steal_row['projected_salary'] / 1e6:.1f}M",
-    ), unsafe_allow_html=True)
+    if _value_pool.empty:
+        st.markdown(_hero_card("Biggest steal", "\u2014", "", "good", "\u2014", _no_pay_sub),
+                    unsafe_allow_html=True)
+    else:
+        steal_diff = abs(_steal_row['value_diff'] / 1e6)
+        st.markdown(_hero_card(
+            "Biggest steal", _steal_row["Player"], _steal_row["Team"],
+            "good", f"-${steal_diff:.1f}M",
+            f"paid ${_steal_row['salary'] / 1e6:.1f}M · worth ${_steal_row['projected_salary'] / 1e6:.1f}M",
+        ), unsafe_allow_html=True)
 with h3:
-    over_diff = _overpaid_row['value_diff'] / 1e6
-    st.markdown(_hero_card(
-        "Most overpaid", _overpaid_row["Player"], _overpaid_row["Team"],
-        "bad", f"+${over_diff:.1f}M",
-        f"paid ${_overpaid_row['salary'] / 1e6:.1f}M · worth ${_overpaid_row['projected_salary'] / 1e6:.1f}M",
-    ), unsafe_allow_html=True)
+    if _value_pool.empty:
+        st.markdown(_hero_card("Most overpaid", "\u2014", "", "bad", "\u2014", _no_pay_sub),
+                    unsafe_allow_html=True)
+    else:
+        over_diff = _overpaid_row['value_diff'] / 1e6
+        st.markdown(_hero_card(
+            "Most overpaid", _overpaid_row["Player"], _overpaid_row["Team"],
+            "bad", f"+${over_diff:.1f}M",
+            f"paid ${_overpaid_row['salary'] / 1e6:.1f}M · worth ${_overpaid_row['projected_salary'] / 1e6:.1f}M",
+        ), unsafe_allow_html=True)
 with h4:
     if _improved_row is not None:
         _sign = "+" if _improved_delta >= 0 else ""
@@ -548,14 +564,38 @@ def _score_bar_style(max_val):
     return _sty
 
 def _hsty_salary(_v, row):
-    if normalize(str(row.get("Player", ""))) in _rookie_scale:
+    # an unknown salary is a plain dash, never a purple one with no RS mark
+    if _priced(row) and normalize(str(row.get("Player", ""))) in _rookie_scale:
         return "color:var(--purple);font-weight:600"
     return ""
+
+def _priced(row) -> bool:
+    """Whether some source records this row's salary. A finished season keeps
+    a player nobody priced, at 0 (utils.keeps_unpriced_players): his salary,
+    his salary rank and his rank difference are unknown, not a $0.00M salary
+    at the bottom of the ladder."""
+    try:
+        v = float(row.get("Salary"))
+    except (TypeError, ValueError):
+        return False
+    return v == v and v > 0
+
+def _fmt_salary_rank(v, row):
+    return str(int(v)) if _priced(row) else "—"
+
+def _fmt_rank_diff(v, row):
+    return f"{int(v):+d}" if _priced(row) else "—"
+
+def _hsty_rankdiff_priced(v, row):
+    return _hsty_rankdiff(v, row) if _priced(row) else ""
 
 def _fmt_salary_rs(v, row):
     """Salary cell: rookie-scale contracts get a tiny RS superscript so the
     purple color is not the only signal (colorblind-safe). Output is trusted
-    HTML — the column must be listed in raw=."""
+    HTML — the column must be listed in raw=. A dash when no source records
+    the salary."""
+    if not _priced({"Salary": v}):
+        return "—"
     s = f"${v:.2f}M"
     if normalize(str(row.get("Player", ""))) in _rookie_scale:
         return (s + '<sup style="color:var(--fg-6);font-size:0.62em;'
@@ -1261,8 +1301,9 @@ if show_splits and splits_df is not None:
     df_with_pace_alias = df.copy()
     if "base_score_pace" in df_with_pace_alias.columns:
         df_with_pace_alias["base_score"] = df_with_pace_alias["base_score_pace"]
-    season_scores = df_with_pace_alias.set_index("Player")[["base_score", "avail_mult", "barrett_score"]]
-    proj_lookup   = df.set_index("Player")[["salary", "projected_salary", "value_diff",
+    season_scores = df_with_pace_alias[~df_with_pace_alias["Player"].duplicated()].set_index(
+        "Player")[["base_score", "avail_mult", "barrett_score"]]
+    proj_lookup   = _one_per_name.set_index("Player")[["salary", "projected_salary", "value_diff",
                                             "score_rank", "salary_rank", "rank_diff",
                                             "d_lebron", "ts_pct"]]
     traded_players = set(splits_df[splits_df["Team"] == "TOT"]["Player"])
@@ -1304,7 +1345,7 @@ if show_splits and splits_df is not None:
     s_col, s_asc = s_sort_map[view]
     sdisplay = sdisplay.sort_values(s_col, ascending=s_asc).reset_index(drop=True)
 
-    _nc_lookup = df.set_index("Player")["next_contract"]
+    _nc_lookup = _one_per_name.set_index("Player")["next_contract"]
     sdisplay["Next $"] = sdisplay["Player"].map(_nc_lookup).fillna("—")
 
     render_rail("The board", f"{season} Splits", count=_count(len(sdisplay), "row"))
@@ -1373,13 +1414,13 @@ if show_splits and splits_df is not None:
             "GP": lambda v: str(int(v)), "MPG": lambda v: f"{v:.2f}",
             "Base Score": lambda v: f"{v:.2f}", "Avail ×": lambda v: f"{v:.3f}",
             "Barrett Score": lambda v: f"{v:.2f}", "Score Rank": lambda v: str(int(v)),
-            "Salary": _fmt_salary_rs, "Proj. Salary": lambda v: f"${v:.2f}M",
-            "Δ Market": lambda v: f"${v:.2f}M", "Salary Rank": lambda v: str(int(v)),
-            "Rank Diff": lambda v: f"{int(v):+d}", "Defense": lambda v: f"{v:.2f}",
+            "Salary": _fmt_salary_rs, "Proj. Salary": money_cell,
+            "Δ Market": money_cell, "Salary Rank": _fmt_salary_rank,
+            "Rank Diff": _fmt_rank_diff, "Defense": lambda v: f"{v:.2f}",
             "TS%": lambda v: f"{v:.1f}%",
         },
         raw={"Team", "Next $", "Salary"},
-        styles={"Rank Diff": _hsty_rankdiff, "Δ Market": _hsty_delta,
+        styles={"Rank Diff": _hsty_rankdiff_priced, "Δ Market": _hsty_delta,
                 "Barrett Score": _s_bar, "Salary": _hsty_salary},
         aligns={c: "right" for c in _s_num},
         numeric=_s_num,
@@ -1459,16 +1500,16 @@ else:
             "Barrett Score": lambda v: f"{v:.2f}",
             "Score Rank":    lambda v: str(int(v)),
             "Salary":        _fmt_salary_rs,
-            "Proj. Salary":  lambda v: f"${v:.2f}M",
-            "Δ Market":      lambda v: f"${v:.2f}M",
-            "Salary Rank":   lambda v: str(int(v)),
-            "Rank Diff":     lambda v: f"{int(v):+d}",
+            "Proj. Salary":  money_cell,
+            "Δ Market":      money_cell,
+            "Salary Rank":   _fmt_salary_rank,
+            "Rank Diff":     _fmt_rank_diff,
             "Defense":      lambda v: f"{v:.2f}",
             "TS%":           lambda v: f"{v:.1f}%",
         },
         raw={"Team", "Next $", "Salary"},
         styles={
-            "Rank Diff":     _hsty_rankdiff,
+            "Rank Diff":     _hsty_rankdiff_priced,
             "Δ Market":      _hsty_delta,
             "Barrett Score": _r_bar,
             "Salary":        _hsty_salary,
@@ -1481,7 +1522,9 @@ else:
             "Salary": "Player's actual salary this season. Purple with the RS mark = rookie-scale contract.",
             "Proj. Salary": "Salary earned by whoever holds the same rank by pay.",
             "Δ Market": "Actual − Projected. Positive (red) = overpaid; negative (green) = underpaid.",
-            "Rank Diff": "Salary Rank − Score Rank. Positive (green) = underpaid.",
+            "Rank Diff": ("Salary Rank minus where his score ranks among the players with a salary "
+                          "on record. Positive (green) = underpaid. Equal to Salary Rank minus Score "
+                          "Rank when every player in the season has a salary on record."),
             "Defense": "Defensive impact in points prevented per game. Higher is better, and the score counts it 1.75 times this season.",
             "TS%": "True Shooting %. League avg ~57%.",
         },
@@ -1511,7 +1554,8 @@ else:
         # on the advanced view"; it was one run-on paragraph).
         st.caption("**Proj. Salary** = what this player would earn paid by Barrett Score rank.  \n"
                    "**Δ Market** = Actual − Projected (red = overpaid, green = underpaid).  \n"
-                   "**Rank Diff** = Salary Rank − Score Rank (red = overpaid, green = underpaid).  \n"
+                   "**Rank Diff** = Salary Rank minus his score's rank among the players with a salary "
+                   "on record (red = overpaid, green = underpaid).  \n"
                    "**Next $**: plain = guaranteed · TO chip = team option · PO chip = player option · gray = UFA. "
                    "Purple salary with the small RS mark = rookie scale contract (1st-round pick, yrs 1–4).")
     else:

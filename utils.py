@@ -614,6 +614,31 @@ def two_way_players() -> tuple:
     return tuple(out)
 
 
+def free_agent_rights_today() -> "NameIndex":
+    """NameIndex of spelling -> team for every player data/master_roster.csv
+    lists as a FREE AGENT today (the team is the one holding his rights), less
+    anyone unavailable_players() says cannot be signed: the free agents the
+    Teams page shows, as a lookup. A surface offering a team's own free agents
+    asks this rather than a snapshot. The Trade Machine's sign-and-trade list
+    read cache/fa_pool_v1.json alone, built in July, and on 2026-12-11 still
+    offered Norchad Omier (a CLE two-way since November), Mason Plumlee (SAC)
+    and six men who cannot be signed (abroad or in the G League)."""
+    out = NameIndex()
+    gone = NameIndex(unavailable_players())
+    try:
+        fp = Path(__file__).resolve().parent / "data" / "master_roster.csv"
+        with open(fp, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip()
+                                    and not l.lstrip().startswith("#")):
+                nm = (r.get("player") or "").strip()
+                if (nm and (r.get("kind") or "").strip() == "free_agent"
+                        and not gone.get(nm)):
+                    out.add(nm, (r.get("team") or "").strip())
+    except Exception:
+        logger.warning("master_roster.csv unreadable: no free agent can be offered")
+    return out
+
+
 def _roster_salary_rows(fp) -> tuple:
     """The parse behind roster_salaries, split out so a test can run THIS code
     over a temp file instead of a reimplementation of it. A test that rewrites
@@ -1964,10 +1989,15 @@ _HV_SORT_SCRIPT = """
     if (ga !== undefined && ga !== gb) return ga < gb ? 1 : -1;
     if (numeric) {
       av = parseFloat(av); bv = parseFloat(bv);
-      if (isNaN(av)) av = -Infinity; if (isNaN(bv)) bv = -Infinity;
+      /* An unknown (NaN, a blank) sorts LAST whichever way the column is
+         clicked. As -Infinity it led every ascending sort, so a season's
+         unpriced players topped "Most underpaid" on the first click. */
+      if (isNaN(av) || isNaN(bv)) return isNaN(av) === isNaN(bv) ? 0 : (isNaN(av) ? 1 : -1);
       return asc ? av - bv : bv - av;
     }
     av = (av || '').toLowerCase(); bv = (bv || '').toLowerCase();
+    /* an empty text cell (a dash: unknown) sorts last whichever way, too */
+    if (!av || !bv) return !av === !bv ? 0 : (!av ? 1 : -1);
     return av < bv ? (asc ? -1 : 1) : av > bv ? (asc ? 1 : -1) : 0;
   }
   // Which rows start a group, given the group values in display order.
@@ -2230,11 +2260,16 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
             # (raw) cols -- storing the full markup bloated data-v AND made the
             # column sort on its tags instead of the name.
             if c in numeric:
-                sv = v
+                # A cell that SHOWS a dash or nothing is unknown, and sorts
+                # last like NaN (hvCompare): an unpriced salary is 0 in the
+                # data, and as data-v 0 it led every ascending Salary sort.
+                sv = "" if disp.strip() in ("", "—") else v
             elif c in raw:
                 sv = re.sub(r"<[^>]+>", "", disp)
             else:
                 sv = disp
+            if c not in numeric and str(sv).strip() == "—":
+                sv = ""                    # a text dash is unknown too: last both ways
             style_attr = f' style="{stl}"' if stl else ""
             cell = disp if c in raw else html.escape(disp)
             if detail is not None and c == (detail_col or cols[0]):
@@ -3859,6 +3894,22 @@ def name_keys(name: str) -> list:
     return out
 
 
+def first_per_name(rows, name_of) -> list:
+    """`rows` with one row per player, in their original order: the first
+    whose IDENTITY key has not been seen. The key is the letters and digits of
+    the normalize()d name (`name_of(row)`), so "C.J. Example" and "CJ Example",
+    or a hyphen and a space, are one player; a suffix stays in it, so a father
+    and a son ("Joe Example", "Joe Example Jr.") stay two."""
+    seen: set = set()
+    out = []
+    for r in rows:
+        k = re.sub(r"[^a-z0-9]", "", normalize(str(name_of(r))))
+        if k not in seen:
+            seen.add(k)
+            out.append(r)
+    return out
+
+
 def name_split(name: str):
     """(given name, surname) from the flattened, suffix-stripped name."""
     parts = " ".join(_NAME_PUNC.sub("", _NAME_SUF.sub("", name)).split()).split()
@@ -4007,6 +4058,32 @@ def availability_multiplier(gp: float, total_min: float, season_games: int = 82)
 def _fmt_salary(player_name: str, salary_dollars: float) -> str:
     """Format salary as '$X.XXM'."""
     return f"${salary_dollars / 1_000_000:.2f}M"
+
+
+def salary_cell(millions, *, places: int = 2) -> str:
+    """A table cell for a salary already in $M: '$X.XXM', or a dash when no
+    source records one. A finished season keeps a player nobody priced at
+    salary 0 (keeps_unpriced_players), which is "unknown", never "$0.00M".
+    `places` is keyword-only: html_table hands a two-argument formatter the
+    row as its second argument."""
+    try:
+        v = float(millions)
+    except (TypeError, ValueError):
+        return "—"
+    return f"${v:.{places}f}M" if v == v and v > 0 else "—"
+
+
+def money_cell(millions, *, places: int = 2, sign: bool = False) -> str:
+    """A table cell for a market value or a pay difference in $M, a dash when
+    it is unknown (NaN: apply_projections leaves an unpriced player's
+    value_diff unknown). 0 is a real difference and prints."""
+    try:
+        v = float(millions)
+    except (TypeError, ValueError):
+        return "—"
+    if v != v:
+        return "—"
+    return f"${v:+.{places}f}M" if sign else f"${v:.{places}f}M"
 
 
 def fmt_next_contract(player_name: str, next_contracts: dict) -> str:
@@ -5438,6 +5515,22 @@ def _league_stats_live(season: str, season_type: str, path):
     return df
 
 
+# League-stats files known to be WRONG on disk. fetch_league_stats answers an
+# empty frame for them, which every consumer already reads as "use
+# Basketball-Reference's table" (build_raw, the career fast path, the component
+# distribution), so the fix needs no second code path. Measured, not suspected:
+# tests/test_history_and_availability.py holds each entry to its evidence.
+UNTRUSTED_LEAGUE_FEEDS = {
+    # 2003-04 playoffs: most teams carry about a third of their real minutes
+    # (Steve Francis 14.2 a game against Basketball-Reference's 44.4; Houston's
+    # players add up to 31% of five 48-minute games) and 19 players are
+    # missing, Kobe Bryant, Reggie Miller, Jermaine O'Neal and Richard Hamilton
+    # among them. Found 2026-12-11 when scripts/rebuild_history.py refused the
+    # board it built from this file.
+    ("2003-04", "Playoffs"),
+}
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_league_stats(season: str, season_type: str = "Regular Season") -> pd.DataFrame:
     """Per-game player stats for one season.
@@ -5446,6 +5539,8 @@ def fetch_league_stats(season: str, season_type: str = "Regular Season") -> pd.D
     own values: "Regular Season" (default) or "Playoffs". Each variant gets
     its own disk cache so the two modes don't clobber each other.
     """
+    if (season, season_type) in UNTRUSTED_LEAGUE_FEEDS:
+        return pd.DataFrame()
     suffix = "_playoff" if season_type == "Playoffs" else ""
     path = _dc_path(f"league_stats_{season.replace('-','_')}{suffix}.parquet")
     stale = None
@@ -5594,7 +5689,19 @@ def _salary_cache_path(espn_year: int) -> Path:
     return _dc_path(f"espn_salaries_v1_{espn_year}.parquet")
 
 
+# ESPN's salary pages begin with 1999-2000 (espn_year 2000). For an earlier
+# year ESPN does not say so: it serves its DEFAULT page, the current season's
+# salaries, under the old year's URL. Fifteen such pages were cached locally as
+# espn_salaries_v1_1985 ... _1999, byte-identical copies of the 2025-26 list
+# (Stephen Curry at $62.6M), and _build_raw_live joins them by exact name, so a
+# rebuilt 1990s season would have paid anyone sharing a current player's name
+# that player's salary. Found 2026-12-11; no saved season carried one yet.
+ESPN_FIRST_SALARY_YEAR = 2000
+
+
 def fetch_salaries(espn_year: int) -> pd.DataFrame:
+    if int(espn_year) < ESPN_FIRST_SALARY_YEAR:
+        return pd.DataFrame(columns=["name", "salary"])
     rows = []
     truncated = False
     for page in range(1, 15):
@@ -5625,9 +5732,18 @@ def fetch_salaries(espn_year: int) -> pd.DataFrame:
             break
         rows.append(data)
     if not rows:
-        # ESPN returned no salary tables (uncovered year / outage). Return an
-        # empty frame with the expected columns rather than crashing build_raw
-        # on pd.concat([]) — the caller tolerates a missing salary lookup.
+        # Nothing came back: an outage, a blocked request, or no network. That
+        # is not "this year has no salaries", so serve the last complete scrape
+        # when there is one (stale beats empty, the doctrine below). A rebuild
+        # of a finished season otherwise lost every ESPN-priced player.
+        try:
+            prev = pd.read_parquet(_salary_cache_path(espn_year))
+            if len(prev):
+                logger.warning("ESPN salaries for %s: fetch returned nothing - "
+                               "serving the cached copy (%d rows)", espn_year, len(prev))
+                return prev
+        except Exception:
+            pass
         return pd.DataFrame(columns=["name", "salary"])
     combined = pd.concat(rows, ignore_index=True)
     combined.columns = ["rank", "name_pos", "team", "salary"]
@@ -5780,6 +5896,13 @@ def _bref_team_salaries(team_abbr: str, end_year: int) -> list[tuple[str, float]
                     continue
             return rows
         return []
+    except RuntimeError:
+        # The rate limit, raised above. It used to be swallowed by the line
+        # below, so a 429 read as "this team has no salaries": the scraper
+        # kept going at full speed, every later team came back empty, and the
+        # partial table was cached as complete (1998-99 kept 246 salaries,
+        # 2003-04 173, 1990-91 53), which is how whole seasons lost players.
+        raise
     except Exception:
         return []
 
@@ -5788,11 +5911,11 @@ def _bref_team_salaries(team_abbr: str, end_year: int) -> list[tuple[str, float]
 def fetch_bref_salaries(season: str) -> dict:
     """Aggregated salary lookup from BBRef team pages.
 
-    Returns {normalized_name: salary}. Used as a fallback when ESPN doesn't
-    have salary data for the season (i.e. pre-1999-2000). Caches both in
-    Streamlit's cache and to disk so we only hit BBRef once per season.
+    Returns {normalized_name: salary}. The fallback for a season ESPN does not
+    cover (before 1999-2000) or covers only in part, which for a FINISHED
+    season is any gap at all (see _build_raw_live). Cached in Streamlit and on
+    disk, and on disk only when every team's page answered.
     """
-    end_year = season_to_espn_year(season)
     disk_path = _dc_path(f"bref_salaries_{season}.pkl")
     if _dc_fresh(disk_path, ttl=30 * 86_400):
         try:
@@ -5800,34 +5923,115 @@ def fetch_bref_salaries(season: str) -> dict:
         except Exception:
             pass
 
-    result: dict[str, float] = {}
     try:
-        abbrs = _bref_team_abbrs(end_year)
+        prev = _pkl_load(disk_path) if disk_path.exists() else {}
+    except Exception:
+        prev = {}
+    try:
+        result, missing = scrape_bref_salaries(season)
+    except BrefRateLimited as e:
+        # Rate-limited partway: the teams answered before the 429 still serve
+        # this build, laid over what an earlier run kept. Nothing is written.
+        return {**prev, **e.table}
     except RuntimeError:
-        # Rate-limited fetching team list — bail out without caching empty
-        return {}
-
-    for i, abbr in enumerate(abbrs):
-        try:
-            for player, salary in _bref_team_salaries(abbr, end_year):
-                result[normalize(player)] = salary
-        except RuntimeError:
-            # Rate-limited mid-season — stop, don't cache partial result
-            return result if len(result) > 50 else {}
-        except Exception:
-            pass
-        # Be polite to BBRef — sleep between requests to avoid rate limiting
-        if i < len(abbrs) - 1:
-            time.sleep(1.5)
-
-    # Only cache to disk if we got a meaningful result. Empty caches are evil
-    # because they look fresh but defeat the fallback chain.
-    if len(result) > 50:
+        # Rate-limited before any team page (the team list itself).
+        return dict(prev)
+    # Cache a table only when EVERY team's page gave salaries. A partial one
+    # looks fresh for 30 days and silently prices only part of the league;
+    # see _bref_team_salaries. A partial scrape still serves this build, laid
+    # over what an earlier run kept.
+    if result and not missing:
         try:
             _pkl_save(disk_path, result)
         except Exception:
             pass
-    return result
+        return result
+    return {**prev, **result}
+
+
+# Basketball-Reference allows about 20 requests a minute and jails an IP that
+# goes faster; this repo's own rule is one request every 3.5 seconds.
+BREF_REQUEST_GAP_S = 3.5
+
+
+class BrefRateLimited(RuntimeError):
+    """Basketball-Reference answered 429 partway through a season's team pages.
+    Carries what the pages before it gave (`rows_by_team`, and `table` built
+    from them) and the teams still unread (`missing`), so a caller that can
+    use part of a season is not handed nothing. Still a RuntimeError: a
+    caller that must stop on a rate limit stops."""
+
+    def __init__(self, message: str, rows_by_team=None, missing=None):
+        super().__init__(message)
+        self.rows_by_team = dict(rows_by_team or {})
+        self.missing = list(missing or [])
+
+    @property
+    def table(self) -> dict:
+        return bref_salary_table(self.rows_by_team)
+
+
+def scrape_bref_team_rows(season: str, abbrs=None) -> tuple:
+    """({team: [(player, salary), ...]}, [teams whose page gave no salaries])
+    for one season, one Basketball-Reference team page every
+    BREF_REQUEST_GAP_S. `abbrs` reads just those teams (a retry) without
+    asking for the team list. Raises BrefRateLimited on a 429, carrying the
+    teams read before it. No cache."""
+    end_year = season_to_espn_year(season)
+    if abbrs is None:
+        abbrs = _bref_team_abbrs(end_year)
+        if not abbrs:
+            return {}, ["(team list)"]
+    abbrs = list(abbrs)
+    rows_by_team: dict = {}
+    missing: list = []
+    for i, abbr in enumerate(abbrs):
+        time.sleep(BREF_REQUEST_GAP_S)       # after the team-list request too
+        try:
+            rows = _bref_team_salaries(abbr, end_year)
+        except RuntimeError as e:
+            raise BrefRateLimited(str(e), rows_by_team, missing + abbrs[i:]) from e
+        if rows:
+            rows_by_team[abbr] = rows
+        else:
+            missing.append(abbr)
+    return rows_by_team, missing
+
+
+def bref_salary_table(rows_by_team: dict) -> dict:
+    """{normalized name: {team: salary}} from scrape_bref_team_rows' per-team
+    rows; bref_salary_lookup decides which page prices which player.
+
+    Keyed by the name alone, the last team page read won: 1998-99 has two
+    Charles Smiths on Basketball-Reference's pages, the Clipper who played
+    (PLAYER_ID 1520, $677,080) and the Spur who did not ($4,375,143), and the
+    Clipper was paid the Spur's salary; 2012-13's two Chris Johnsons (MIN and
+    MEM) were both paid one of them. Tables saved before 2026-12-11 hold a
+    bare number where the pages agreed; the lookup reads those too."""
+    seen: dict = {}
+    for abbr in sorted(rows_by_team):
+        for player, salary in rows_by_team[abbr]:
+            # A page that lists a player at $0 (a two-way deal, a camp cut)
+            # says nothing about his pay: kept, the $0 on his own team's page
+            # outranked the real figure on another (2017-18 Joel Bolomboy: MIL
+            # $0, UTA $1,312,611).
+            if float(salary) > 0:
+                seen.setdefault(normalize(str(player)), {})[abbr] = float(salary)
+    # Every name keeps its teams, even one page's or several that agree: a
+    # bare number cannot say whose it is when two players share the name
+    # (2008-09's two Marcus Williamses, 2013-14's two Tony Mitchells, one page
+    # each, were both paid that page's figure). bref_salary_lookup collapses.
+    return {name: dict(by_team) for name, by_team in seen.items()}
+
+
+def scrape_bref_salaries(season: str) -> tuple:
+    """(bref_salary_table, [teams whose page gave no salaries]) for one
+    season, from every team's Basketball-Reference page, BREF_REQUEST_GAP_S
+    apart. Raises BrefRateLimited (a RuntimeError) when Basketball-Reference
+    rate-limits. No cache: fetch_bref_salaries decides what is kept, and
+    scripts/rebuild_history.py replaces a partial table with it."""
+    rows_by_team, missing = scrape_bref_team_rows(season)
+    return bref_salary_table(rows_by_team), missing
 
 
 # ── BBRef playoff round scraper ───────────────────────────────────────────────
@@ -5926,6 +6130,90 @@ def fetch_playoff_rounds(season: str) -> dict:
 # fall back to Basketball Reference's per-game stats table. Output schema
 # matches fetch_league_stats so this is a drop-in replacement upstream of
 # build_raw's formula.
+def bref_player_id(name: str) -> int:
+    """The NBA Stats player id for a Basketball-Reference box-score name, from
+    the static player list (most players, pre-1996 included), else a
+    deterministic synthetic NEGATIVE id from the name."""
+    try:
+        results = nba_players_static.find_players_by_full_name(name)
+        if results:
+            return int(results[0]["id"])
+    except Exception:
+        pass
+    # Deterministic, NOT hash(): Python salts string hashing per process, so
+    # this drew a different id on every build. Harmless for scoring, which
+    # never reads the id, but it churned the parquet on every rebuild and made
+    # the id useless as a cross-build key for exactly the players new enough
+    # to need one.
+    return -(int(hashlib.md5(name.encode('utf-8')).hexdigest()[:12], 16) % (10 ** 9))
+
+
+def _repair_synthetic_ids(df: pd.DataFrame) -> pd.DataFrame:
+    """A synthetic (negative) PLAYER_ID on an ACCENTED name, re-resolved from
+    the name as it now reads, in place. Boards built from Basketball-Reference
+    tables while their names were mojibake got an id hashed from the garbled
+    spelling, so one career sat under two ids and the hub's id-keyed career
+    list showed Drazen Petrovic twice (1989-90 is still served from such a
+    board). Accented names only: a plain name can belong to two players, and
+    the static list would hand both the first one's id."""
+    if "PLAYER_ID" not in df.columns or "Player" not in df.columns:
+        return df
+    ids = pd.to_numeric(df["PLAYER_ID"], errors="coerce")
+    syn = (ids < 0) & ~df["Player"].astype(str).map(str.isascii)
+    if syn.any():
+        df.loc[syn, "PLAYER_ID"] = df.loc[syn, "Player"].map(bref_player_id)
+    return df
+
+
+def undo_latin1_mojibake(name) -> str:
+    """`name` as it was written, if it reached us as UTF-8 bytes read as
+    latin-1 ("PÃ©tur GuÃ°mundsson" for "Pétur Guðmundsson"); otherwise
+    unchanged. Only a string whose latin-1 bytes are valid UTF-8 changes, so a
+    correctly decoded name ("José", "Đurišić") and plain ASCII pass through."""
+    s = str(name)
+    try:
+        return s.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return s
+
+
+def bref_names_repaired(df: pd.DataFrame) -> pd.DataFrame:
+    """The player names of a Basketball-Reference box-score table on disk,
+    repaired (undo_latin1_mojibake). Those tables were scraped before
+    utils._html_text existed, while requests decoded Basketball-Reference's
+    charset-less pages as latin-1, and 53 names in 22 of them (1981-82 to
+    1995-96) are mojibake: Dražen Petrović, Šarūnas Marčiulionis, Toni Kukoč.
+    Repaired on READ, so a copy Render seeded earlier is repaired too; the
+    rebuilt boards refused them as players who had vanished (2026-12-11)."""
+    for col in ("PLAYER_NAME", "Player"):
+        if col in df.columns:
+            fixed = df[col].map(undo_latin1_mojibake)
+            changed = fixed != df[col].astype(str)
+            df[col] = fixed
+            # The id was resolved from the garbled name, so the player list
+            # never found him and he got a synthetic one: Toni Kukoc's three
+            # seasons before 1996-97 sat under -801548394 while his other ten
+            # are 389, and the hub's id-keyed career list showed him twice.
+            if "PLAYER_ID" in df.columns and changed.any():
+                df.loc[changed, "PLAYER_ID"] = df.loc[changed, col].map(bref_player_id)
+    return df
+
+
+def bref_box_scores_on_disk(season: str, playoffs: bool = False) -> pd.DataFrame:
+    """Basketball-Reference's per-game table for `season`, from the disk cache
+    ONLY (empty when there is none). The league's own feed is empty before
+    1996-97, so these are the only box scores for 23 seasons; a request path
+    must read them without the scrape fetch_bref_player_stats falls back to.
+    Same columns as the feed (PTS, AST, OREB, DREB, STL, BLK, TOV, PF per
+    game, no REB), one row per player, a traded player's as his total. Names
+    are repaired (bref_names_repaired)."""
+    path = _dc_path(f"bref_stats_v3_{season}{'_playoff' if playoffs else ''}.parquet")
+    try:
+        return bref_names_repaired(pd.read_parquet(path)) if path.exists() else pd.DataFrame()
+    except Exception:
+        return pd.DataFrame()
+
+
 @st.cache_data(ttl=30 * 86_400, show_spinner=False)
 def fetch_bref_player_stats(season: str, playoffs: bool = False) -> pd.DataFrame:
     """Per-game player stats from BBRef. Returns DataFrame with the same
@@ -5959,7 +6247,7 @@ def fetch_bref_player_stats(season: str, playoffs: bool = False) -> pd.DataFrame
             cached = pd.read_parquet(disk_path)
             required = {"PLAYER_NAME", "TEAM_ABBREVIATION", "GP", "PTS"}
             if required.issubset(cached.columns):
-                return cached
+                return bref_names_repaired(cached)
             # Silently fall through and re-fetch if cache somehow lacks columns
         except Exception:
             pass
@@ -6067,24 +6355,7 @@ def fetch_bref_player_stats(season: str, playoffs: bool = False) -> pd.DataFrame
         df["OREB"] = (df["TRB"] * 0.30).round(2)
         df["DREB"] = (df["TRB"] * 0.70).round(2)
 
-    # Map BBRef player names to NBA Stats player IDs where possible. Static
-    # list covers most players including pre-1996. For unknown players we
-    # generate a deterministic synthetic negative ID from the name.
-    def _resolve_pid(name: str) -> int:
-        try:
-            results = nba_players_static.find_players_by_full_name(name)
-            if results:
-                return int(results[0]["id"])
-        except Exception:
-            pass
-        # Deterministic, NOT hash(): Python salts string hashing per
-        # process, so this drew a different id on every build. Harmless
-        # for scoring, which never reads the id, but it churned the
-        # parquet on every rebuild and made the id useless as a
-        # cross-build key for exactly the players new enough to need one.
-        return -(int(hashlib.md5(name.encode('utf-8')).hexdigest()[:12], 16)
-                 % (10 ** 9))
-    df["PLAYER_ID"] = df["PLAYER_NAME"].apply(_resolve_pid)
+    df["PLAYER_ID"] = df["PLAYER_NAME"].apply(bref_player_id)
 
     # Final column set + dropna on the essentials
     df = df.dropna(subset=["GP", "MIN", "PTS"])
@@ -6539,7 +6810,14 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                         # The feed is NOT canonicalised; the name it is matched against is (Bobby
                         # Portis Jr., Terrence Shannon Jr.: data/name_canon.csv), so the decisions
                         # go on this copy too, or a respelled player loses every earlier season.
-                        stats = _apply_name_canon(fetch_league_stats(season, season_type).copy())
+                        stats = fetch_league_stats(season, season_type)
+                        if stats.empty or "PLAYER_NAME" not in stats.columns:
+                            # Before 1996-97 the feed is empty: Basketball-
+                            # Reference's table, from disk only. Search read
+                            # 0.0 points for every such season (Gary Payton's
+                            # career, 10.4 PPG) until 2026-12-11.
+                            stats = bref_box_scores_on_disk(season, playoffs)
+                        stats = _apply_name_canon(stats.copy())
                         if not stats.empty and "PLAYER_NAME" in stats.columns:
                             m2 = stats["PLAYER_NAME"].apply(normalize) == name_norm
                             if m2.any():
@@ -7097,6 +7375,13 @@ def get_player_id_map() -> dict:
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_bref_positions(espn_year: int, cache_v: int = 3, _force: bool = False) -> dict:
     """Returns {normalized_name: "Guard"|"Forward"|"Center"} from ESPN salary pages."""
+    # ESPN's salary pages start with 1999-2000 and serve the CURRENT list for
+    # any earlier year (see ESPN_FIRST_SALARY_YEAR): the saved 1989-1999 tables
+    # are 2026's players, and the empty 1974-1988 ones read as "no cache", so a
+    # Rankings or Team Analysis visit to those seasons scraped ESPN on the
+    # request path and saved today's list under that year. Nothing to fetch.
+    if int(espn_year) < ESPN_FIRST_SALARY_YEAR:
+        return {}
     path = _dc_path(f"bref_positions_{espn_year}_v{cache_v}.pkl")
     # Serve whatever is on disk and refresh behind the visitor. A request must
     # never wait on a scrape: these loops retry with 10-15s timeouts, and on
@@ -7141,7 +7426,22 @@ def fetch_bref_positions(espn_year: int, cache_v: int = 3, _force: bool = False)
     except Exception as e:
         logger.warning("fetch_bref_positions(espn_year=%s) scrape failed: %s",
                        espn_year, e)
-    _pkl_save(path, result)
+    # A failed or short scrape never replaces what the disk holds. It used to:
+    # the background refresh saved its empty result over the file, and an
+    # empty file reads as "no cache", so every later request scraped on the
+    # request path (two tracked seasons were blanked this way by a local run
+    # with the network off, 2026-12-11).
+    try:
+        prev = _pkl_load(path) if path.exists() else {}
+    except Exception:
+        prev = {}
+    if result and len(result) >= 0.9 * len(prev or {}):
+        _pkl_save(path, result)
+        return result
+    if prev:
+        logger.warning("fetch_bref_positions(espn_year=%s): scrape gave %d of %d; "
+                       "keeping the saved copy", espn_year, len(result), len(prev))
+        return prev
     return result
 
 
@@ -7345,6 +7645,96 @@ def _name_canon_memo() -> dict:
     m = _name_canon_map()
     _CANON_MEMO = (stamp, m)
     return m
+
+
+# Letters NFKD cannot take apart, as English text spells them in plain ASCII
+# (Đurišić is "Djurisic"). templates/rosters.html's fold does the same.
+_PLAIN_LETTERS = str.maketrans({"\u0110": "Dj", "\u0111": "dj", "\u0141": "L", "\u0142": "l",
+                                "\u00d8": "O", "\u00f8": "o", "\u0131": "i", "\u00df": "ss",
+                                "\u00c6": "Ae", "\u00e6": "ae"})
+
+
+def plain_spelling(word: str) -> str:
+    """`word` in plain ASCII letters, the way an English feed writes it."""
+    w = str(word or "").translate(_PLAIN_LETTERS)
+    return "".join(c for c in unicodedata.normalize("NFKD", w) if not unicodedata.combining(c))
+
+
+def respell_own_name(text, shown_name, others=None) -> str:
+    """`text` with the player's OWN name spelled as the site shows it.
+
+    ESPN's injury comments write names in plain ASCII ("Porzingis announced on
+    his social media" on Kristaps Porziņģis' card). This restores the accented
+    words of `shown_name` (what display_name gives) wherever `text` has their
+    plain form as a whole word, and changes nothing else: another player the
+    comment mentions, and every other word, stay as the source wrote them.
+    "Another player" means the word before and this one make the full name of
+    someone else on data/master_roster.csv (`others`, normalized plain-letter
+    full names, defaults to that file): "Brook Lopez" stays on Karim López's
+    card, "If Lopez can't go" does not.
+    """
+    if not text:
+        return text or ""
+    out = str(text)
+    words = str(shown_name or "").split()
+    others = _other_full_names(shown_name) if others is None else others
+    for w in words:
+        plain = plain_spelling(w)
+        if plain == w or len(plain) < 3:
+            continue
+        pieces, last = [], 0
+        for m in re.finditer(r"\b" + re.escape(plain) + r"\b", out):
+            # Another player's name when the word before it and this one make
+            # a CURRENT player's full name that is not this player's: "Brook
+            # Lopez" on Karim López's card, "N'Faly Dante" on Danté Exum's.
+            # Any other capitalized word ("If Lopez can't go", "When Doncic
+            # returns", "Tuesday Doncic") is just English and gets respelled.
+            prev = re.search(r"(\S+) $", out[:m.start()])
+            pair = f"{prev.group(1)} {plain}" if prev else ""
+            other = bool(pair) and normalize(plain_spelling(pair)) in others
+            pieces += [out[last:m.start()], m.group(0) if other else w]
+            last = m.end()
+        out = "".join(pieces) + out[last:]
+    return out
+
+
+def _other_full_names(shown_name) -> frozenset:
+    """normalize()d plain-letter full names of every player on
+    data/master_roster.csv except `shown_name`'s own."""
+    own = normalize(plain_spelling(str(shown_name or "")))
+    return frozenset(n for n in _roster_plain_names() if n != own)
+
+
+_ROSTER_PLAIN_MEMO: tuple = (None, frozenset())
+_ROSTER_FILE = Path(__file__).resolve().parent / "data" / "master_roster.csv"
+
+
+def _roster_plain_names() -> frozenset:
+    """The players on data/master_roster.csv, normalize()d in plain letters,
+    with the display spellings the decisions give them. Read from the file
+    itself and re-read whenever its stamp changes: master_roster_kinds() is
+    cached for an hour, so a memo filled from it after an edit kept the old
+    roster under the new stamp."""
+    global _ROSTER_PLAIN_MEMO
+    try:
+        st_ = _ROSTER_FILE.stat()
+        stamp = (str(_ROSTER_FILE), st_.st_mtime_ns, st_.st_size)
+    except OSError:
+        return frozenset()
+    if _ROSTER_PLAIN_MEMO[0] == stamp:
+        return _ROSTER_PLAIN_MEMO[1]
+    names = set()
+    try:
+        with open(_ROSTER_FILE, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip() and not l.lstrip().startswith("#")):
+                n = (r.get("player") or "").strip()
+                if n:
+                    for v in (n, _name_canon_memo().get(n, n)):
+                        names.add(normalize(plain_spelling(v)))
+    except Exception:
+        return frozenset()
+    _ROSTER_PLAIN_MEMO = (stamp, frozenset(names))
+    return _ROSTER_PLAIN_MEMO[1]
 
 
 def display_name(name) -> str:
@@ -7564,11 +7954,10 @@ def current_position_index() -> "NameIndex":
     pages still resolve it to real spots through the curated files, Basketball-
     Reference and the roster layer's group widening, as before: their position
     filter matches on spots, and "G" would drop the player from every guard
-    filter. On 2026-12-11 that is the only difference left from Teams, and it is
-    seven players, all fringe: Norchad Omier ("F", SF/PF here), four free agents
-    the file lists as "G" (Max Shulga, Yuki Kawamura, Curtis Jones, Bez Mbeng:
-    SG/PG here) and two waived free agents with no position (Jeremy Sochan,
-    Koby Brea).
+    filter. That was the last difference from Teams, seven fringe players (Omier
+    "F", four free agents at "G", Sochan and Brea blank), until 2026-12-11, when
+    the roster file was given the positions their Wikipedia pages list; none is
+    left, and a future bare "G" falls back the same way.
     The 2K / reviewed / manual files remain the model's positions
     (team_suitors), and the display answer for anyone the roster file does
     not list.
@@ -8391,7 +8780,12 @@ PLAYOFF_VERSION = "p4"
 # AT EVERY SEASON ROLLOVER: the season just finished stops using _rev_path and
 # starts using the plain name, which is the exact moment this trap re-arms. Ship
 # a BOARD_REV copy for it. See docs/season_rollover.md.
-BOARD_REV = "b1"
+#
+# b2, 2026-12-11: scripts/rebuild_history.py rebuilt every finished season from
+# 1996-97 that had lost players for want of a salary (2,338 player-seasons;
+# see keeps_unpriced_players) and ships them as b2. 2025-26's b1 copy is
+# superseded by its b2; a season with no b2 reads its plain file, as before.
+BOARD_REV = "b2"
 
 
 def _raw_disk_path(season: str, playoffs: bool = False) -> Path:
@@ -8620,6 +9014,7 @@ def build_raw(season: str, playoffs: bool = False) -> pd.DataFrame:
             # on READ, so a parquet written before data/name_canon.csv gained a
             # row is corrected without being rebuilt.
             _apply_name_canon(cached)
+            _repair_synthetic_ids(cached)
         except Exception as e:
             # Corrupted file — fall through to a live rebuild (which also
             # rewrites it). Spawning happens only after a successful read, so
@@ -8849,6 +9244,150 @@ def _fill_salaries_from_roster(stats: "pd.DataFrame", season: str) -> "pd.DataFr
     return stats
 
 
+def keeps_unpriced_players(season: str) -> bool:
+    """Whether `season`'s board keeps a player no salary source priced, at
+    salary 0, meaning UNKNOWN, instead of dropping him.
+
+    Every FINISHED season does. History is a record of who played: dropping
+    the unpriced cut 2,338 player-seasons from 1996-97 to 2024-25, 760 of
+    them over 500 minutes, among them Tim Duncan, Grant Hill and Chris
+    Webber's 1999-00 and Amar'e Stoudemire's and Gilbert Arenas' 2003-04
+    (found 2026-12-11). Seasons before 2000 always did, for want of a source.
+    The LIVE season does not: its board is value against contract, and a
+    player it cannot price is dropped rather than shown at $0; so is a
+    finished season's unpriced row that build_ranked_blended would carry
+    onto it.
+
+    What keeps a 0 reading as unknown downstream: apply_projections leaves
+    such a player off the salary ladder and his value_diff NaN, so sums,
+    idxmin and "underpaid" counts skip him; salary_cell and money_cell print
+    a dash for him; Team Analysis counts him in Players and Avg Score only.
+    A new reader of a finished season's salary must do the same.
+    """
+    return season != SEASONS[0] or int(season.split("-")[0]) < 2000
+
+
+def wants_bref_salaries(season: str, missing_share: float) -> bool:
+    """Whether to fill salaries from Basketball-Reference's team pages: when
+    most of a season is unpriced (ESPN does not cover it), and for any gap in
+    a finished season. The live season leans on ESPN, the last board and
+    Spotrac, and goes to Basketball-Reference only when they mostly failed."""
+    return missing_share > 0.5 or (missing_share > 0 and season != SEASONS[0])
+
+
+def salary_canon_keys() -> dict:
+    """normalize(variant) -> normalize(canonical) for every data/name_canon.csv
+    decision that is more than accents, so a salary source that spells a player
+    one way prices the stats feed that spells him another. Both sides of a
+    salary join go through it (salary_name_key).
+
+    The decisions were applied only after pricing, so a restored season kept a
+    player at "no salary" while the table on disk held his: the feed's Steven
+    Smith against Basketball-Reference's and ESPN's Steve Smith, its "Clar."
+    Weatherspoon against Clarence, its Nene against Nene Hilario (found
+    2026-12-11; 34 player-seasons on the boards rebuilt that day)."""
+    out: dict = {}
+    for variant, canonical in _name_canon_map().items():
+        nv, nc = normalize(variant), normalize(canonical)
+        if nv != nc:
+            out[nv] = nc
+    return out
+
+
+def salary_name_key(name, keys: dict | None = None) -> str:
+    """The key a salary join matches `name` on: normalize(), then the
+    spelling decision (salary_canon_keys, or the `keys` given)."""
+    k = normalize(str(name))
+    keys = salary_canon_keys() if keys is None else keys
+    return keys.get(k, k)
+
+
+# Team codes the NBA's feed and Basketball-Reference's salary pages spell
+# differently for one franchise in one season, beyond BBREF_TO_NBA (which also
+# folds rosters and must stay as it is): Washington was the Bullets, "WSB", on
+# Basketball-Reference's pages through 1996-97, and is "WAS" in the feed.
+_SALARY_TEAM_ALIASES = {"WAS": ("WSB",), "WSB": ("WAS",)}
+
+
+def bref_salary_lookup(table: dict):
+    """(name, team=None, sole=False) -> salary from a fetch_bref_salaries
+    table, matching the way utils.name_keys does after the spelling decisions
+    (salary_name_key): punctuation and Jr./Sr./II/III ignored, a first name
+    never stretched (a prefix match inside one season's table could pay Chris
+    Johnson Christian Johnson's salary). An exact spelling outranks a stripped
+    one, so "Gary Trent" never reads "Gary Trent Jr."'s salary.
+
+    A name the table holds PER TEAM (two team pages, two salaries; see
+    bref_salary_table) is priced, in order:
+      1. through `team`, his team on the stats row, in either code dialect;
+      2. when he is the only player of that name in the season (`sole`),
+         through `teams`, the teams he played for (traded_stint_teams; a
+         combined 2TM/TOT row names no team): the larger of those pages, his
+         biggest contract that year. 1985-86 Eddie Johnson (ATL and CLE)
+         reads Atlanta's page, not the Kings' Eddie Johnson's;
+      3. when every page gives the same figure.
+    Otherwise unknown (None). Pages that disagree and are none of his teams'
+    could be a namesake's who did not play: 1997-98's Clipper Charles Smith
+    was on no page, and the larger figure was the Spur's $3,957,143. With
+    two of that name on the floor only his own team's page can say. A $0 on
+    any page is no figure at all (a two-way listing)."""
+    ck = salary_canon_keys()
+    names = [(salary_name_key(nm, ck), sal) for nm, sal in table.items()]
+    keyed: dict = {}
+    for base, sal in names:                       # exact spellings first
+        keyed.setdefault(base, sal)
+    for base, sal in names:
+        for k in name_keys(base)[1:]:
+            keyed.setdefault(k, sal)
+
+    def at(name, team=None, sole=False, teams=None):
+        sal = next((keyed[k] for k in name_keys(salary_name_key(name, ck)) if k in keyed), None)
+        if not isinstance(sal, dict):
+            # a bare number (a table saved before names kept their teams) is
+            # nobody's in particular: only the sole player of the name gets it
+            return sal if sal is not None and sal > 0 and sole else None
+        # $0 entries carry no pay (tables saved before bref_salary_table
+        # dropped them still hold some): what is left decides.
+        paid = {t: v for t, v in sal.items() if v and v > 0}
+        if not paid:
+            return None
+
+        def codes(t):
+            t = str(t)
+            return (t, resolve_team_code(t, paid.keys()), *_SALARY_TEAM_ALIASES.get(t, ()))
+        if team:                                   # 1. his own team's page
+            for code in codes(team):
+                if code in paid:
+                    return paid[code]
+        if not sole:                               # two of that name on the floor
+            return None
+        mine = {paid[c] for t in (teams or ()) for c in codes(t) if c in paid}
+        if mine:                                   # 2. the teams he played for (a trade)
+            return max(mine)
+        if len(set(paid.values())) == 1:           # 3. every page agrees
+            return next(iter(paid.values()))
+        return None                                # pages that disagree, none of them his
+    return at
+
+
+@lru_cache(maxsize=64)
+def traded_stint_teams(season: str) -> dict:
+    """salary_name_key -> the team codes a traded player played for in
+    `season`, from data/traded_stints.csv (Basketball-Reference, every
+    season). Only players who played for two teams or more are in it."""
+    out: dict = {}
+    ck = salary_canon_keys()
+    try:
+        fp = Path(__file__).resolve().parent / "data" / "traded_stints.csv"
+        with open(fp, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip() and not l.lstrip().startswith("#")):
+                if r.get("season") == season and r.get("team"):
+                    out.setdefault(salary_name_key(r["player"], ck), set()).add(r["team"].strip())
+    except Exception:
+        return {}
+    return {k: frozenset(v) for k, v in out.items()}
+
+
 def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     """Fetch from the APIs, compute the Barrett-score frame, and persist it to
     disk. The expensive path; build_raw only calls this on a true cache miss or
@@ -8881,9 +9420,23 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     # other. Self-superseding; see _merge_provisional_box_scores.
     stats = _merge_provisional_box_scores(stats, season)
 
-    sal_lookup = ({normalize(n): s for n, s in zip(salaries["name"], salaries["salary"])}
+    # Keyed through the spelling decisions on both sides (salary_name_key):
+    # ESPN's "Steve Smith" and "Nene Hilario" are the feed's Steven Smith and
+    # Nene.
+    _skeys = salary_canon_keys()
+    sal_lookup = ({salary_name_key(n, _skeys): s
+                   for n, s in zip(salaries["name"], salaries["salary"])}
                   if not salaries.empty and "name" in salaries.columns else {})
-    stats["salary"] = stats["PLAYER_NAME"].apply(lambda n: sal_lookup.get(normalize(n)))
+    # ESPN's list has no team, so two players of one name in a FINISHED season
+    # would both take whichever row came last (2007-08: both Marcus Williamses
+    # at $50,254; 2013-14: both Tony Mitchells at $500,000). Leave them to
+    # Basketball-Reference's per-team pages, which every gap in a finished
+    # season reaches (wants_bref_salaries). The live season keeps ESPN for
+    # them: its Basketball-Reference fallback is only for a collapse.
+    _name_count = stats["PLAYER_NAME"].map(lambda n: salary_name_key(n, _skeys)).value_counts()
+    stats["salary"] = stats["PLAYER_NAME"].apply(
+        lambda n: sal_lookup.get(salary_name_key(n, _skeys))
+        if season == SEASONS[0] or _name_count.get(salary_name_key(n, _skeys), 0) < 2 else None)
 
     supplement = SALARY_SUPPLEMENT.get(season, {})
     if supplement:
@@ -8926,21 +9479,34 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
             logger.info("salaries: %s covered %d of %d missing",
                         _label, int(_filled.notna().sum()), int(_missing.sum()))
 
-    # Pre-2000 fallback: ESPN doesn't have those years, so scrape BBRef team
-    # pages for salaries. We trigger this only when most rows are still missing
-    # (cheap heuristic — current/recent seasons should be 95%+ filled by ESPN).
-    if stats["salary"].isna().mean() > 0.5:
+    # Basketball-Reference's team pages: for a season ESPN does not cover
+    # (before 1999-2000), and for any gap at all in a FINISHED season, whose
+    # salaries can no longer change (see wants_bref_salaries).
+    if wants_bref_salaries(season, float(stats["salary"].isna().mean())):
         bref_lookup = fetch_bref_salaries(season)
         if bref_lookup:
             still_missing = stats["salary"].isna()
-            stats.loc[still_missing, "salary"] = stats.loc[still_missing, "PLAYER_NAME"].apply(
-                lambda n: bref_lookup.get(normalize(n), float("nan"))
-            )
+            _bref_at = bref_salary_lookup(bref_lookup)
+            # With the team, and whether he is the only player of that name in
+            # the season: a name two team pages price differently is a
+            # namesake pair or a player who moved (bref_salary_lookup).
+            _teams = (stats.loc[still_missing, "TEAM_ABBREVIATION"]
+                      if "TEAM_ABBREVIATION" in stats.columns
+                      else pd.Series(None, index=stats.index[still_missing]))
+            _keys = stats["PLAYER_NAME"].map(lambda n: salary_name_key(n, _skeys))
+            _count = _keys.value_counts()
+            _stints = traded_stint_teams(season)
+            stats.loc[still_missing, "salary"] = pd.to_numeric(pd.Series(
+                [_bref_at(n, t, sole=_count.get(k, 0) == 1, teams=_stints.get(k)) for n, t, k in
+                 zip(stats.loc[still_missing, "PLAYER_NAME"], _teams, _keys[still_missing])],
+                index=stats.index[still_missing], dtype=object), errors="coerce")
 
     # Seasons with no reliable salary source keep every player with valid stats
     # and fill the missing salary with 0, already documented as "salary
     # unavailable" in the UI. Dropping salary-less rows there would leave ~50
-    # players and bogus "1/50" ranks for legends like MJ.
+    # players and bogus "1/50" ranks for legends like MJ. Since 2026-12-11 every
+    # FINISHED season does the same (keeps_unpriced_players); only the live
+    # board drops a player it cannot price.
     #
     # The cutoff was 1996 while the reason given for it, ESPN's coverage
     # starting around 2000, extends to 1999-2000. That three-season gap was not
@@ -8965,11 +9531,12 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     # master_roster LAST. See _fill_salaries_from_roster.
     stats = _fill_salaries_from_roster(stats, season)
 
-    no_salary_source = int(season.split("-")[0]) < 2000
-    if no_salary_source:
+    if keeps_unpriced_players(season):
         stats["salary"] = stats["salary"].fillna(0)
     else:
-        stats = stats.dropna(subset=["salary"])
+        # a $0 from any source is no price either: the live board shows only
+        # what it can price (and apply_rankings gives a $0 row a NaN rank)
+        stats = stats[pd.to_numeric(stats["salary"], errors="coerce").fillna(0) > 0]
 
     # D-LEBRON: only available for regular-season. For playoffs we always
     # fall through to the box-score defense estimate (same formula already
@@ -10261,6 +10828,15 @@ def build_ranked_blended(season: str, min_minutes: int | None = None) -> pd.Data
                 tracked = NameIndex({n: True for n in tracked_players()})
             fresh = [f and tracked.get(n) is not None
                      for f, n in zip(fresh, old["Player"])]
+        # PRICED rows only. A finished season keeps a player no source priced,
+        # at salary 0 (keeps_unpriced_players), and this board is value against
+        # contract: it drops a player it cannot price, as the live season's own
+        # build does. Carried, 2025-26's rebuilt board put 29 men on the
+        # homepage at "$0.00M" and read each as a bargain (2026-12-11). Such a
+        # player is not marked taken, so an older season that priced him can
+        # still carry him, which is what happened before his row existed.
+        fresh = [f and s > 0 for f, s in
+                 zip(fresh, pd.to_numeric(old["salary"], errors="coerce").fillna(0))]
         keep = old[fresh].copy()
         if not len(keep):
             continue
@@ -10291,24 +10867,59 @@ def apply_rankings(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = pd.Series(dtype=int)
         return df
     df["score_rank"]  = df["barrett_score"].rank(ascending=False, method="min").astype(int)
-    df["salary_rank"] = df["salary"].rank(ascending=False, method="min").astype(int)
-    df["rank_diff"]   = df["salary_rank"] - df["score_rank"]
+    salary = pd.to_numeric(df["salary"], errors="coerce")
+    priced = salary.fillna(0) > 0
+    if priced.all():
+        df["salary_rank"] = salary.rank(ascending=False, method="min").astype(int)
+        df["rank_diff"]   = df["salary_rank"] - df["score_rank"]
+        return df
+    # A finished season keeps players no source priced, at salary 0 = unknown
+    # (keeps_unpriced_players). Their salary rank and rank gap are unknown
+    # (NaN), and a priced player's gap compares him with the PRICED players
+    # only, as apply_projections' ladder does. Ranked over everyone, the gap
+    # counted every unpriced player above him: 1990-91's Duane Ferrell read
+    # -174 ("overpaid", bold red) beside a market gap of -$0.40M (underpaid).
+    df["salary_rank"] = salary.where(priced).rank(ascending=False, method="min")
+    df["rank_diff"]   = df["salary_rank"] - df["barrett_score"].where(priced).rank(
+        ascending=False, method="min")
     return df
 
 
 def apply_projections(df: pd.DataFrame) -> pd.DataFrame:
-    """Projected salary = the actual salary of whoever holds the same rank position by salary."""
+    """Projected salary = the actual salary of whoever holds the same rank
+    position by salary: the k-th best score is worth the k-th highest pay.
+
+    Only PRICED players (salary > 0) make the ladder and are counted for k. A
+    finished season keeps a player no source priced at salary 0
+    (keeps_unpriced_players), and on the ladder those zeros were read as real
+    pay: the bottom ranks of a season were "worth" $0, so Gordon Hayward's
+    2017-18 read $29.7M overpaid and Dorian Finney-Smith's 2025-26 $12.7M
+    (2026-12-11). An unpriced player still gets the market value of his score,
+    but his value_diff is unknown (NaN), never a bargain he did not have:
+    aggregates skip it, comparisons exclude it, and pages print a dash.
+
+    With every row priced this is exactly the old rule, rank for rank.
+    """
     df = df.copy()
     if df.empty:
         df["projected_salary"] = pd.Series(dtype=float)
         df["value_diff"]       = pd.Series(dtype=float)
         return df
-    salaries_by_rank = df.sort_values("salary", ascending=False)["salary"].values
-    n = len(salaries_by_rank)
-    df["projected_salary"] = df["score_rank"].apply(
-        lambda r: float(salaries_by_rank[min(int(r) - 1, n - 1)])
-    )
-    df["value_diff"] = df["salary"] - df["projected_salary"]  # positive = overpaid
+    salary = pd.to_numeric(df["salary"], errors="coerce")
+    priced = salary.fillna(0) > 0
+    ladder = np.sort(salary[priced].to_numpy(dtype=float))[::-1]
+    if not len(ladder):
+        df["projected_salary"] = np.nan
+        df["value_diff"] = np.nan
+        return df
+    # How many PRICED players score strictly higher: the rank among the priced
+    # (method="min", as apply_rankings ranks), and for an unpriced player the
+    # rung he would stand on.
+    priced_scores = np.sort(df.loc[priced, "barrett_score"].to_numpy(dtype=float))
+    above = len(priced_scores) - np.searchsorted(
+        priced_scores, df["barrett_score"].to_numpy(dtype=float), side="right")
+    df["projected_salary"] = ladder[np.minimum(above, len(ladder) - 1)].astype(float)
+    df["value_diff"] = (salary - df["projected_salary"]).where(priced)  # positive = overpaid
     return df
 
 
