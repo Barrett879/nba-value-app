@@ -69,7 +69,7 @@ def _box_lines():
     except Exception:
         pass
     try:
-        _art = _ROOT / "cache" / f"per_game_{SEASONS[0].replace('-', '_')}_v54.json"
+        _art = _ROOT / "cache" / f"per_game_{SEASONS[0].replace('-', '_')}_v55.json"
         for _nm, _d in (json.loads(_art.read_text()).get("values") or {}).items():
             if _d.get("PTS") is not None:
                 cur.add(_nm, {"ppg": round(float(_d["PTS"]), 1),
