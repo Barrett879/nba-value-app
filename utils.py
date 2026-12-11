@@ -92,6 +92,7 @@
 ║     always wrapped in try/except + logger.warning so failures surface.   ║
 ╚══════════════════════════════════════════════════════════════════════════╝
 """
+import collections
 import hashlib
 import html
 import csv
@@ -2193,7 +2194,7 @@ _STICKY_RANKS = frozenset({"#", "rk", "rank"})
 def html_table(df, *, formatters=None, styles=None, aligns=None,
                numeric=None, helps=None, height=560, row_style=None,
                max_rows=1000, raw=None, detail=None, detail_col=None,
-               group_col=None):
+               group_col=None, hidden=None):
     """Render a DataFrame as a themed, sortable HTML table (follows light/dark).
 
     formatters: {col: value -> display str}          (default str(value))
@@ -2227,6 +2228,9 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
                 by detail_col becomes a <details> whose summary is that cell's
                 normal content, so clicking the row opens the panel underneath it.
     detail_col: which column carries the disclosure (default: the first).
+    hidden:     columns carried in the row dict `styles`, `formatters` and
+                `detail` see, but never drawn (a row's PLAYER_ID, for a panel
+                that has to tell two players of one name apart).
 
     The panel is plain <details>, deliberately. This table renders through
     st.markdown, which strips <script>, and a components.html iframe is not an
@@ -2241,7 +2245,8 @@ def html_table(df, *, formatters=None, styles=None, aligns=None,
     numeric = set(numeric or [])
     helps = helps or {}
     raw = set(raw or [])
-    cols = list(df.columns)
+    _hidden = set(hidden or ())
+    cols = [c for c in df.columns if c not in _hidden]
 
     _acl = {"right": ' class="tar"', "center": ' class="tac"'}   # left is default
     # Which columns a phone keeps frozen while the rest scrolls (HV_TABLE_CSS,
@@ -3361,6 +3366,15 @@ def face_img(name: str, css_class: str) -> str:
     """Lazy circular headshot <img> from the NBA CDN, or '' when the id is
     unknown. 404s hide themselves via the capture-phase guard in the chrome
     (Streamlit strips inline onerror= attributes)."""
+    # A career label ("Eddie Johnson (1981-99)") is its own player's face, by
+    # his id; by the name, both Eddie Johnsons wore one face.
+    _career = _career_by_label().get(str(name))
+    if _career is not None:
+        pid = _career[1] if _career[1] > 0 else None
+        if not pid:
+            return ""
+        return (f'<img class="{css_class}" loading="lazy" decoding="async" '
+                f'src="https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png" alt="">')
     key = normalize(str(name))
     pid = _headshot_id_map().get(key)
     if not pid:
@@ -5590,6 +5604,12 @@ UNTRUSTED_LEAGUE_FEEDS = {
     # among them. Found 2026-12-11 when scripts/rebuild_history.py refused the
     # board it built from this file.
     ("2003-04", "Playoffs"),
+    # 2025-26 playoffs: saved on 2026-06-04, between Games 1 and 2 of the
+    # Finals, so every Knicks and Spurs player is up to four games short (New
+    # York's most-used player 15 games of 19, San Antonio's 19 of 23;
+    # Wembanyama 18 of 22). Found 2026-12-11 by review, against the series
+    # totals in data/playoff_rounds.json.
+    ("2025-26", "Playoffs"),
 }
 
 
@@ -6166,7 +6186,108 @@ def scrape_bref_salaries(season: str) -> tuple:
 # than raw GP — so a 7-game first-round loss and a 4-game first-round sweep
 # both count as "1 round played", and the four Finals teams (champion +
 # Finals loser per year) all land at round 4 even when their GP differs.
-@st.cache_data(ttl=30 * 86_400, show_spinner=False)
+# fetch_playoff_rounds carries no in-process memo on purpose: a finished
+# postseason is an lru-cached file read, and a 30-day memo would pin a live
+# postseason's first answer (or its failure) past the 12-hour disk cache.
+#
+# Round names on Basketball-Reference's playoff pages, deepest first: a
+# conference round has to match before the bare "Finals" it contains.
+def _playoff_round_for(text: str):
+    t = str(text).strip().lower()
+    if ("conference final" in t or "eastern final" in t or "east finals" in t
+            or "western final" in t or "west finals" in t):
+        return 3
+    if "semifinal" in t or "conference semi" in t or "second round" in t:
+        return 2
+    if "first round" in t or "conference quarter" in t or "quarterfinal" in t:
+        return 1
+    if "final" in t:  # bare "Finals" or "NBA Finals": round 4
+        return 4
+    return None
+
+
+def parse_bref_playoff_rounds(html_text: str, end_year: int) -> dict:
+    """{team code: deepest round} from a Basketball-Reference playoffs page
+    (/playoffs/NBA_<end_year>.html), in the site's own codes (PHO, BRK).
+
+    The page lists every series in one table, id "all_playoffs": a row whose
+    first cell names the round ("Eastern Conference Semifinals") and links
+    both teams, then a hidden row of its games. Until 2026-12-11 this read
+    <h2>/<h3> round headings, which the page stopped carrying; it found no
+    round anywhere, so every playoff board from 1973-74 on was built with the
+    games-played fallback and the round credit p4 describes never ran. The
+    headings are still tried when the table is missing."""
+    content = str(html_text).replace("<!--", "").replace("-->", "")
+    team_link_re = re.compile(rf"/teams/([A-Z]{{3}})/{int(end_year)}[/.]")
+    rounds: dict = {}
+    soup = BeautifulSoup(content, "html.parser")
+    table = soup.find("table", id="all_playoffs")
+    if table is not None:
+        for tr in table.find_all("tr"):
+            if {"toggleable", "thead"} & set(tr.get("class") or []):
+                continue
+            tds = tr.find_all("td")
+            if not tds:
+                continue
+            rn = _playoff_round_for(tds[0].get_text(" ", strip=True))
+            if rn is None:
+                continue                   # a game row: "Game 1", a date
+            for team in set(team_link_re.findall(str(tr))):
+                rounds[team] = max(rounds.get(team, 0), rn)
+    if rounds:
+        return rounds
+    header_re = re.compile(r"<h[23][^>]*>([^<]+)</h[23]>", re.IGNORECASE)
+    markers = sorted((m.start(), rn) for m in header_re.finditer(content)
+                     if (rn := _playoff_round_for(m.group(1))) is not None)
+    for i, (pos, rn) in enumerate(markers):
+        end = markers[i + 1][0] if i + 1 < len(markers) else len(content)
+        for team in set(team_link_re.findall(content[pos:end])):
+            rounds[team] = max(rounds.get(team, 0), rn)
+    return rounds
+
+
+def parse_bref_playoff_games(html_text: str, end_year: int) -> dict:
+    """{team code: playoff games played} from the same page: the sum of each
+    of its series' results, "(4-1)" being five games. A board's iron man plays
+    them all, so a team whose most-used player has fewer was built from a feed
+    saved mid-series (2025-26: saved between Finals Games 1 and 2)."""
+    content = str(html_text).replace("<!--", "").replace("-->", "")
+    team_link_re = re.compile(rf"/teams/([A-Z]{{3}})/{int(end_year)}[/.]")
+    score_re = re.compile(r"\((\d+)-(\d+)\)")
+    games: dict = {}
+    table = BeautifulSoup(content, "html.parser").find("table", id="all_playoffs")
+    if table is None:
+        return games
+    for tr in table.find_all("tr"):
+        if {"toggleable", "thead"} & set(tr.get("class") or []):
+            continue
+        tds = tr.find_all("td")
+        if len(tds) < 2 or _playoff_round_for(tds[0].get_text(" ", strip=True)) is None:
+            continue
+        m = score_re.search(tds[1].get_text(" ", strip=True))
+        if not m:
+            continue
+        n = int(m.group(1)) + int(m.group(2))
+        for team in set(team_link_re.findall(str(tr))):
+            games[team] = games.get(team, 0) + n
+    return games
+
+
+PLAYOFF_ROUNDS_FILE = Path(__file__).parent / "data" / "playoff_rounds.json"
+
+
+@lru_cache(maxsize=1)
+def _committed_playoff_rounds() -> dict:
+    """data/playoff_rounds.json: {season: {team: round}} for every finished
+    postseason, from scripts/build_playoff_rounds.py."""
+    try:
+        d = json.loads(PLAYOFF_ROUNDS_FILE.read_text())
+        return {str(k): {str(t): int(r) for t, r in v.items()}
+                for k, v in (d.get("seasons") or {}).items()}
+    except Exception:
+        return {}
+
+
 def fetch_playoff_rounds(season: str) -> dict:
     """Returns {team_abbr: rounds_played} for one postseason.
 
@@ -6176,24 +6297,43 @@ def fetch_playoff_rounds(season: str) -> dict:
       3 = conf finals exit
       4 = Finals (winner OR loser)
 
-    Scraped once from Basketball Reference's playoff summary page and cached
-    to disk. Empty dict if the page returns nothing (very old seasons /
-    network failure / 429); callers should fall back to GP-only heuristic.
+    A finished postseason is read from data/playoff_rounds.json and never
+    fetched. Any other is scraped from Basketball-Reference's playoff summary
+    page and cached to disk: for 12 hours while the season is being played,
+    since a series ends most nights, and 30 days otherwise. Empty dict if the
+    page returns nothing (network failure / 429); callers fall back to the
+    GP-only heuristic. Codes are the page's own (PHO, BRK): the caller puts
+    them in its frame's dialect.
     """
+    committed = _committed_playoff_rounds().get(season)
+    if committed:
+        return dict(committed)
     end_year = season_to_espn_year(season)
     disk_path = _dc_path(f"bref_playoff_rounds_{season}.pkl")
-    if _dc_fresh(disk_path, ttl=30 * 86_400):
+    if _dc_fresh(disk_path, ttl=(43_200 if season_is_live(season) else 30 * 86_400)):
         try:
             return _pkl_load(disk_path)
         except Exception:
             pass
+
+    def _stale() -> dict:
+        # Stale beats empty: a refresh that fails mid-postseason keeps the last
+        # rounds it had, rather than building the board on the games-played
+        # fallback twice a day for as long as the site is unreachable.
+        try:
+            old = _pkl_load(disk_path) if disk_path.exists() else {}
+        except Exception:
+            old = {}
+        if old:
+            logger.warning("playoff rounds for %s: refresh failed, keeping the saved copy", season)
+        return old
 
     url = f"https://www.basketball-reference.com/playoffs/NBA_{end_year}.html"
     try:
         r = requests.get(url, headers={"User-Agent": _BREF_UA}, timeout=15)
     except Exception as e:
         logger.warning("BBRef GET failed for %s: %s", url, e)
-        return {}
+        return _stale()
     # Retry once after a backoff if we hit BBRef's rate limit
     if r.status_code == 429:
         wait = int(r.headers.get("Retry-After", 60))
@@ -6202,53 +6342,29 @@ def fetch_playoff_rounds(season: str) -> dict:
             r = requests.get(url, headers={"User-Agent": _BREF_UA}, timeout=15)
         except Exception as e:
             logger.warning("BBRef retry GET failed for %s: %s", url, e)
-            return {}
+            return _stale()
     if r.status_code != 200:
-        return {}
+        return _stale()
 
-    # BBRef hides some series tables inside HTML comments. Strip the comment
-    # markers so the parser sees one continuous document — but DON'T parse
-    # them as tables, we only want the raw HTML for header/link scanning.
-    content = _html_text(r).replace("<!--", "").replace("-->", "")
-
-    header_re    = re.compile(r"<h[23][^>]*>([^<]+)</h[23]>", re.IGNORECASE)
-    team_link_re = re.compile(rf"/teams/([A-Z]{{3}})/{end_year}[/.]")
-
-    def _round_for(text: str):
-        t = text.strip().lower()
-        # ORDER MATTERS — conference rounds must match before plain "finals"
-        if ("conference final" in t or "eastern final" in t or "east finals" in t
-                or "western final" in t or "west finals" in t):
-            return 3
-        if "semifinal" in t or "conference semi" in t or "second round" in t:
-            return 2
-        if "first round" in t or "conference quarter" in t or "quarterfinal" in t:
-            return 1
-        if "final" in t:  # bare "Finals" or "NBA Finals" — round 4
-            return 4
-        return None
-
-    round_markers = []  # (byte position, round_num)
-    for match in header_re.finditer(content):
-        rn = _round_for(match.group(1))
-        if rn is not None:
-            round_markers.append((match.start(), rn))
-    round_markers.sort()
-
-    team_rounds: dict[str, int] = {}
-    for i, (pos, round_num) in enumerate(round_markers):
-        end_pos = round_markers[i + 1][0] if i + 1 < len(round_markers) else len(content)
-        segment = content[pos:end_pos]
-        for team in set(team_link_re.findall(segment)):
-            if round_num > team_rounds.get(team, 0):
-                team_rounds[team] = round_num
-
-    if team_rounds:
-        try:
-            _pkl_save(disk_path, team_rounds)
-        except Exception:
-            pass
+    team_rounds = parse_bref_playoff_rounds(_html_text(r), end_year)
+    if not team_rounds:
+        return _stale()
+    try:
+        _pkl_save(disk_path, team_rounds)
+    except Exception:
+        pass
     return team_rounds
+
+
+def playoff_rounds_by_team(season: str, teams) -> dict:
+    """fetch_playoff_rounds for `season`, keyed the way `teams` (a board's own
+    team codes) spells them. The page writes PHO and BRK where a board built
+    from the league's feed writes PHX and BKN, and WSB where it writes WAS;
+    looked up raw, those teams found no round and took the first-round
+    default."""
+    known = {str(t) for t in teams if str(t)}
+    return {_feed_team_code(str(t), known): int(r)
+            for t, r in fetch_playoff_rounds(season).items()}
 
 
 # ── BBRef per-game stats scraper ─────────────────────────────────────────────
@@ -7130,8 +7246,207 @@ HISTORICAL_TRADES = [
 ]
 
 
+# ── Careers that share a name ──────────────────────────────────────────────────
+# PLAYER_ID tells two players of one name apart: the two Eddie Johnsons, Mike
+# Dunleavy and his son, three George Johnsons; 29 names and 60 careers from
+# 1973-74 on. The pages that build a CAREER found it by name, so Search read
+# Dunleavy's as one career from 1976 to 2017, Legacy averaged the Eddie
+# Johnsons into one player, and the Rankings compare box drew one man's arc for
+# both. Such a career is shown, and looked up, under a label carrying its
+# years: "Eddie Johnson (1977-87)", "Eddie Johnson (1981-99)". Every other
+# player keeps his name, so nothing changes for the 4,000 names only one player
+# has carried.
+_CAREER_LABEL_RE = re.compile(
+    r"^(?P<name>.+?) \((?P<first>\d{4})-(?P<last>\d{2}|\d{4})(?:, (?P<team>[A-Z0-9]{2,4}))?\)$")
+
+
+def _career_span(first: int, last_end: int) -> str:
+    """1977, 1987 -> '1977-87'; 1997, 2003 -> '1997-2003'; 1985, 1986 -> '1985-86'."""
+    if first // 100 == last_end // 100:
+        return f"{first}-{last_end % 100:02d}"
+    return f"{first}-{last_end}"
+
+
+@st.cache_resource(ttl=3600, show_spinner=False)
+def _career_records() -> list:
+    """One record per player whose name another player in the pool also
+    carries: pid, name (his last season's spelling), norm, first and last
+    season start years, last team, and the label. Reads the committed
+    regular-season pool and never builds it. Every player with a playoff row
+    has a regular one, so its ids label both modes."""
+    try:
+        pool = pd.read_parquet(all_seasons_path(0),
+                               columns=["PLAYER_ID", "Player", "Season", "Team", "GP"])
+    except Exception:
+        return []
+    pool = _apply_name_canon(pool)
+    pool["PLAYER_ID"] = pd.to_numeric(pool["PLAYER_ID"], errors="coerce")
+    pool = pool.dropna(subset=["PLAYER_ID"])
+    pool["PLAYER_ID"] = pool["PLAYER_ID"].astype("int64")
+    pool["_y"] = pd.to_numeric(pool["Season"].astype(str).str[:4], errors="coerce")
+    pool = pool.dropna(subset=["_y"])
+    pool["_norm"] = pool["Player"].astype(str).map(normalize)
+    ids_per_name = pool.groupby("_norm")["PLAYER_ID"].nunique()
+    shared = set(ids_per_name[ids_per_name > 1].index)
+    recs = []
+    for norm, grp in pool[pool["_norm"].isin(shared)].sort_values("_y").groupby("_norm"):
+        mine = []
+        for pid, g in grp.groupby("PLAYER_ID"):
+            last = g.iloc[-1]
+            first_y, last_y = int(g["_y"].min()), int(g["_y"].max())
+            mine.append({"pid": int(pid), "name": str(last["Player"]), "norm": norm,
+                         "first": first_y, "last": last_y, "team": str(last["Team"]),
+                         "games": int(pd.to_numeric(g["GP"], errors="coerce").fillna(0).sum()),
+                         "label": f"{last['Player']} ({_career_span(first_y, last_y + 1)})"})
+        # Two careers over the same years (2013-14's two Tony Mitchells) take
+        # their last team too, and never share a label after that.
+        seen = collections.Counter(r["label"] for r in mine)
+        for r in mine:
+            if seen[r["label"]] > 1:
+                r["label"] = (f"{r['name']} ({_career_span(r['first'], r['last'] + 1)}, "
+                              f"{r['team']})")
+        seen = collections.Counter(r["label"] for r in mine)
+        for r in mine:
+            if seen[r["label"]] > 1:
+                r["label"] = f"{r['label']} #{r['pid']}"
+        recs.extend(sorted(mine, key=lambda r: (r["first"], r["pid"])))
+    return recs
+
+
+@st.cache_resource(ttl=3600, show_spinner=False)
+def _career_by_label() -> dict:
+    """{label: (name, PLAYER_ID)}, one shared dict (read-only)."""
+    return {r["label"]: (r["name"], r["pid"]) for r in _career_records()}
+
+
+def career_labels() -> dict:
+    """{PLAYER_ID: label} for every player whose name another player in the
+    pool carries (see _career_records). A name one player has carried is not
+    in it."""
+    return {r["pid"]: r["label"] for r in _career_records()}
+
+
+def career_label(name, player_id=None) -> str:
+    """The name a career is shown under: its label when another player shares
+    the name, else the name itself."""
+    try:
+        pid = int(player_id)
+    except (TypeError, ValueError):
+        return str(name)
+    return career_labels().get(pid, str(name))
+
+
+def label_careers(df: pd.DataFrame, col: str = "Player") -> pd.Series:
+    """df[col] with every shared name's rows put under their career's label,
+    by PLAYER_ID; every other row as it was."""
+    labels = career_labels()
+    if not labels or "PLAYER_ID" not in df.columns or col not in df.columns:
+        return df[col] if col in df.columns else pd.Series(dtype=object)
+    ids = pd.to_numeric(df["PLAYER_ID"], errors="coerce")
+    mapped = ids.map(lambda x: labels.get(int(x)) if x == x else None)
+    return mapped.where(mapped.notna(), df[col])
+
+
+def careers_named(name) -> list:
+    """The labels of every career a name stands for, oldest first, when more
+    than one player has carried it; [] otherwise (and for a label)."""
+    k = normalize(str(name))
+    return [r["label"] for r in _career_records() if r["norm"] == k]
+
+
+def career_of(text):
+    """(name, PLAYER_ID) of the career a label names, or None for anything
+    else (a plain name included). Matched on the label, then on the name and
+    first year (and the team, when the label carries one): a career still
+    being played ends a year later each season, and a link shared under last
+    season's label must still find him."""
+    s = str(text or "").strip()
+    exact = _career_by_label().get(s)
+    if exact is not None:
+        return exact
+    m = _CAREER_LABEL_RE.match(s)
+    if not m:
+        return None
+    k, first, team = normalize(m.group("name")), int(m.group("first")), m.group("team")
+    hits = [r for r in _career_records() if r["norm"] == k and r["first"] == first
+            and (team is None or r["team"] == team)]
+    return (hits[0]["name"], hits[0]["pid"]) if len(hits) == 1 else None
+
+
+def principal_career(name):
+    """The label of the career a plain shared name most likely means: the one
+    with the most games ("Patrick Ewing" is the Knick, not his son's one
+    2010-11 season). None when one player has carried the name. Search opens
+    it for a link or a home-page pick that names no career; the other career
+    is one pick away in the same box."""
+    k = normalize(str(name))
+    mine = [r for r in _career_records() if r["norm"] == k]
+    if not mine:
+        return None
+    return max(mine, key=lambda r: (r.get("games", 0), r["last"]))["label"]
+
+
+def latest_career(name):
+    """(name, PLAYER_ID) of the most recent of the careers a shared name stands
+    for, or None when one player has carried it. A page that names a player in
+    the present tense means him: the Contract Predictor asked for "Brandon
+    Williams" counted the 1997-2003 Brandon Williams' seasons as the current
+    one's years of service."""
+    k = normalize(str(name))
+    mine = [r for r in _career_records() if r["norm"] == k]
+    if not mine:
+        return None
+    r = max(mine, key=lambda r: (r["last"], r["first"]))
+    return (r["name"], r["pid"])
+
+
+NAMESAKE_DRAFT_GAP = 4      # seasons from a draft to a debut, at most
+
+
+def namesake_draft_years(draft_df: pd.DataFrame) -> dict:
+    """{PLAYER_ID: draft year} for the careers that share a name, from a draft
+    table (fetch_draft_classes) that knows players by name alone. Each draft
+    row of a shared name goes to the career that debuted soonest after it,
+    within NAMESAKE_DRAFT_GAP seasons (or that starts in 1973-74, with the
+    data): the 1977 Eddie Johnson to the Hawk who debuted in 1977-78, the 1981
+    one to the King who debuted in 1981-82, the 1974 Bobby Jones to the one who
+    reached the league in 1976. A row two careers fit equally (2013's two Tony
+    Mitchells) goes to neither, and one no career fits (a 1976 Nate Williams
+    who never played, 46 years before the other debuted) is nobody's. A career
+    with several rows takes the earliest: Charles Jones was the 1979 pick, not
+    one of two 1983 Charles Joneses who never played. A career with none has no
+    draft class (undrafted, or not decidable by name)."""
+    recs = _career_records()
+    if not recs or draft_df is None or draft_df.empty:
+        return {}
+    by_norm = collections.defaultdict(list)
+    for r in recs:
+        by_norm[r["norm"]].append(r)
+    pool_start = min(r["first"] for r in recs)
+    rows: dict = collections.defaultdict(list)
+    norms = draft_df["player_norm"] if "player_norm" in draft_df.columns else draft_df["Player"].map(normalize)
+    for norm, year in zip(norms, pd.to_numeric(draft_df["draft_year"], errors="coerce")):
+        if norm not in by_norm or year != year:
+            continue
+        y = int(year)
+        # A career a draft row can belong to: debuted at most four seasons
+        # after it, or starts with the data itself (1973-74), whose players
+        # may have debuted years earlier.
+        near = [r for r in by_norm[norm] if r["first"] >= y
+                and (r["first"] - y <= NAMESAKE_DRAFT_GAP or r["first"] == pool_start)]
+        if not near:
+            continue
+        gap = min(r["first"] - y for r in near)
+        best = [r for r in near if r["first"] - y == gap]
+        if len(best) == 1:          # two careers debuting the same season: whose? nobody's
+            rows[best[0]["pid"]].append(y)
+    # several rows for one career: his first draft (Charles Jones, 1979, not the
+    # two 1983 Charles Joneses who never played)
+    return {pid: min(ys) for pid, ys in rows.items()}
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_all_player_names(min_seasons: int = 1) -> list[str]:
+def get_all_player_names(min_seasons: int = 1, careers: bool = False) -> list[str]:
     """All player names that appear in any season, sorted by career-average
     Barrett Score (highest first, GP-weighted). Used to populate autocomplete
     dropdowns. Includes EVERY player who appeared in a game, including
@@ -7143,6 +7458,9 @@ def get_all_player_names(min_seasons: int = 1) -> list[str]:
         all_seasons = build_all_seasons_combined(min_threshold=0)
         if all_seasons.empty:
             return []
+        if careers:
+            # one entry per career: a shared name's players under their labels
+            all_seasons = all_seasons.assign(Player=label_careers(all_seasons))
         # GP-weighted career average — so a 17-game cameo doesn't drag a
         # legend's career avg down to a role-player level.
         career = (
@@ -7190,6 +7508,15 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
 
     Only reads seasons that are already on disk, view-time requests must
     NEVER trigger fresh BBRef scrapes. seed_cache.py populates the disk."""
+    # A career label ("Mike Dunleavy (2002-17)") is one player, found by id:
+    # by the name, Search read the father's and the son's seasons as one
+    # career from 1976 to 2017. A plain name two players carry is the latest
+    # of them (latest_career): Search never asks with one, the Contract
+    # Predictor means the player active now.
+    _career = career_of(player_name) or latest_career(player_name)
+    _career_pid = _career[1] if _career else None
+    if _career:
+        player_name = _career[0]
     name_norm = normalize(player_name)
     season_type = "Playoffs" if playoffs else "Regular Season"
 
@@ -7215,7 +7542,10 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
         need = {"Player", "Season", "barrett_score", "score_rank", "GP", "MPG",
                 "Team", "avail_mult", "ts_pct", "d_lebron", "efficiency_adj", "salary"}
         if len(combined) and need.issubset(combined.columns):
-            mask = combined["Player"].astype(str).apply(normalize) == name_norm
+            if _career_pid is not None and "PLAYER_ID" in combined.columns:
+                mask = pd.to_numeric(combined["PLAYER_ID"], errors="coerce") == _career_pid
+            else:
+                mask = combined["Player"].astype(str).apply(normalize) == name_norm
             mine = combined[mask]
             if len(mine):
                 season_sizes = combined["Season"].value_counts()
@@ -7236,7 +7566,8 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                             stats = bref_box_scores_on_disk(season, playoffs)
                         stats = _apply_name_canon(stats.copy())
                         if not stats.empty and "PLAYER_NAME" in stats.columns:
-                            m2 = stats["PLAYER_NAME"].apply(normalize) == name_norm
+                            m2 = (stats["PLAYER_NAME"].apply(normalize)
+                                  == normalize(str(br["Player"])))
                             stat_row = _own_stat_row(stats, m2, br.get("PLAYER_ID"))
                     except Exception:
                         stat_row = None
@@ -7303,6 +7634,9 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
             if ranked.empty:
                 continue
             mask2 = ranked["Player"].apply(normalize) == name_norm
+            if _career_pid is not None and "PLAYER_ID" in ranked.columns:
+                # a career label: his row, never his namesake's
+                mask2 &= pd.to_numeric(ranked["PLAYER_ID"], errors="coerce") == _career_pid
             if not mask2.any():
                 continue
             br_row = ranked[mask2].iloc[0]
@@ -7509,10 +7843,14 @@ def fetch_career_trend(player_id: int, num_seasons: int = 5,
     must NEVER trigger fresh BBRef scrapes (those take ~50s each and would
     block home-page rendering). Cache-population is seed_cache.py's job.
     """
+    # A player whose name another carries is found by his id: by the name
+    # (taken from nba_api's table), comparing either Eddie Johnson drew the
+    # Hawk's arc, and a player that table lacks drew nothing at all.
+    by_id = int(player_id) in career_labels()
     player_info = nba_players_static.find_player_by_id(player_id)
-    if not player_info:
+    if not player_info and not by_id:
         return pd.DataFrame()
-    name_norm = normalize(player_info["full_name"])
+    name_norm = normalize(player_info["full_name"]) if player_info else ""
 
     rows = []
     for season in SEASONS:
@@ -7524,7 +7862,10 @@ def fetch_career_trend(player_id: int, num_seasons: int = 5,
             raw = build_raw(season, playoffs)
             if raw.empty:
                 continue
-            mask = raw["Player"].apply(normalize) == name_norm
+            if by_id and "PLAYER_ID" in raw.columns:
+                mask = pd.to_numeric(raw["PLAYER_ID"], errors="coerce") == int(player_id)
+            else:
+                mask = raw["Player"].apply(normalize) == name_norm
             if not mask.any():
                 continue
             r = raw[mask].iloc[0]
@@ -8320,6 +8661,62 @@ def apply_team_corrections(df: "pd.DataFrame", season: str) -> "pd.DataFrame":
     df.loc[hits.notna(), "Team"] = [resolve_team_code(t, codes)
                                     for t in hits[hits.notna()]]
     return df
+
+
+# A FINISHED season's teams, where the league feed gave a player the team he
+# was on when it was downloaded rather than the last one he played for: 2024-25
+# put Desmond Bane at Orlando from a June 2025 trade. Built and checked by
+# scripts/check_season_teams.py from Basketball-Reference's per-game tables;
+# keyed by PLAYER_ID, so a respelling cannot detach a row.
+SEASON_TEAM_CORRECTIONS_FILE = Path(__file__).parent / "data" / "season_team_corrections.csv"
+
+
+@lru_cache(maxsize=1)
+def season_team_corrections() -> dict:
+    """{(season, season_type): {PLAYER_ID: team}} from
+    data/season_team_corrections.csv."""
+    out: dict = {}
+    try:
+        with SEASON_TEAM_CORRECTIONS_FILE.open(newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                try:
+                    pid = int(r["player_id"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                team = str(r.get("team") or "").strip()
+                if team:
+                    out.setdefault((str(r["season"]).strip(), str(r["season_type"]).strip()),
+                                   {})[pid] = team
+    except Exception:
+        return {}
+    return out
+
+
+def apply_season_team_corrections(stats: "pd.DataFrame", season: str,
+                                  playoffs: bool = False) -> "pd.DataFrame":
+    """A finished season's feed frame (TEAM_ABBREVIATION, PLAYER_ID) with each
+    corrected player on the last team he played for. Never the season being
+    scored or one still being played: there the feed's team is the right one,
+    and data/team_corrections.csv covers what it misses. _build_raw_live runs
+    it after the salaries and before the availability multiplier: a playoff
+    run is credited by the team's round, while a salary gap is still looked
+    for on the feed team's page first, as it always was."""
+    if (stats is None or not len(stats) or season == SEASONS[0] or season_is_live(season)
+            or "TEAM_ABBREVIATION" not in stats.columns or "PLAYER_ID" not in stats.columns):
+        return stats
+    corr = season_team_corrections().get((season, "Playoffs" if playoffs else "Regular Season"))
+    if not corr:
+        return stats
+    ids = pd.to_numeric(stats["PLAYER_ID"], errors="coerce")
+    hits = ids.map(lambda x: corr.get(int(x)) if x == x else None)
+    mask = hits.notna()
+    if not mask.any():
+        return stats
+    stats = stats.copy()
+    stats.loc[mask, "TEAM_ABBREVIATION"] = hits[mask].values
+    logger.info("season teams for %s%s: %d corrected from data/season_team_corrections.csv",
+                season, " playoffs" if playoffs else "", int(mask.sum()))
+    return stats
 
 
 def position_layers(season: str, roster_first: bool = True):
@@ -9212,7 +9609,14 @@ PLAYOFF_VERSION = "p4"
 # 1996-97 that had lost players for want of a salary (2,338 player-seasons;
 # see keeps_unpriced_players) and ships them as b2. 2025-26's b1 copy is
 # superseded by its b2; a season with no b2 reads its plain file, as before.
-BOARD_REV = "b2"
+#
+# b3, 2026-12-11: every playoff board, rebuilt with the round credit p4 always
+# described (fetch_playoff_rounds had found no round since Basketball-Reference
+# dropped the headings it read, so all of them ran the games-played fallback),
+# and the regular boards whose feed named a team the player had not last played
+# for (data/season_team_corrections.csv). Every other board is its b2, carried
+# forward byte for byte (scripts/rebuild_history.carry_forward).
+BOARD_REV = "b3"
 
 
 def _raw_disk_path(season: str, playoffs: bool = False) -> Path:
@@ -10032,6 +10436,15 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
         dlebron = fetch_dlebron(season)
         stats["d_lebron"] = stats["PLAYER_ID"].map(dlebron).fillna(0)
 
+    # A finished season's player on the last team he played for, where the
+    # feed was downloaded after he moved (scripts/check_season_teams.py). AFTER
+    # the salaries, on purpose: a gap is priced from the feed team's page first,
+    # as it always was, and only the label and the playoff credit below take
+    # the team he played for. Ahead of them, Okaro White's 2017-18 (Miami, where
+    # its salary page does not list him) lost his figure, and Ray McCallum's
+    # 2015-16 traded the Spurs' $947,276 for a Memphis 10-day's $111,444.
+    stats = apply_season_team_corrections(stats, season, playoffs)
+
     # ── D-LEBRON proxy fallback ──────────────────────────────────────────────
     # When fetch_dlebron returns no data (pre-2009-10 or playoffs), fall back
     # to the box-score-fit proxy. Replaces the earlier hand-tuned composite
@@ -10123,9 +10536,13 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
         # was a 4-game sweep or a 7-game battle). A player who missed games
         # within their team's run gets a proportional haircut on top.
         # Falls back to GP-only formula if BBRef rounds data is missing.
-        rounds_lookup = fetch_playoff_rounds(season)
+        rounds_lookup = playoff_rounds_by_team(season, stats["TEAM_ABBREVIATION"].dropna().unique())
         team_max_gp = stats.groupby("TEAM_ABBREVIATION")["GP"].max()
         if rounds_lookup:
+            _no_round = sorted(set(stats["TEAM_ABBREVIATION"].astype(str)) - set(rounds_lookup))
+            if _no_round:
+                logger.warning("playoff rounds for %s: no round for %s; counted as "
+                               "first-round exits", season, _no_round)
             stats["_team_rounds"] = (
                 stats["TEAM_ABBREVIATION"].map(rounds_lookup).fillna(1).astype(int)
             )
@@ -11147,6 +11564,11 @@ def fetch_player_career_all_seasons(player_name: str, playoffs: bool = False) ->
     that year.  No minutes threshold, injury years, cameo seasons all included.
     playoffs=True reads postseason caches instead of regular season.
     """
+    # A career label ("Eddie Johnson (1981-99)") is one player, by his id; a
+    # plain name two players carry, the latest of them.
+    _career = career_of(player_name) or latest_career(player_name)
+    if _career:
+        player_name = _career[0]
     name_norm = normalize(player_name)
     frames: list[pd.DataFrame] = []
     for season in SEASONS:
@@ -11154,7 +11576,10 @@ def fetch_player_career_all_seasons(player_name: str, playoffs: bool = False) ->
             raw  = build_raw(season, playoffs)
             if raw.empty:
                 continue
-            mask = raw["Player"].apply(normalize) == name_norm
+            if _career and "PLAYER_ID" in raw.columns:
+                mask = pd.to_numeric(raw["PLAYER_ID"], errors="coerce") == _career[1]
+            else:
+                mask = raw["Player"].apply(normalize) == name_norm
             if not mask.any():
                 continue
             ranked = apply_rankings(raw)

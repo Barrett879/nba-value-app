@@ -251,13 +251,17 @@ def test_the_rebuild_reads_the_board_production_serves_and_carries_old_copies(
 
 
 def test_the_board_revision_ships_every_season_it_names():
-    """BOARD_REV b2 orphans every b1 copy, so a season with a b1 must have a b2
-    (2025-26's b1 exists because Render had built a 347-player board itself),
-    and check_cache_seeding.py requires each b2 to be tracked."""
+    """A BOARD_REV bump orphans every copy under an older revision, so a season
+    with one must have a copy under the current revision too (2025-26's b1
+    exists because Render had built a 347-player board itself; b3, 2026-12-11,
+    carried every board it did not rebuild forward from b2), and
+    check_cache_seeding.py requires each to be tracked."""
     rev = utils.BOARD_REV
-    assert rev == "b2"
-    for f in (ROOT / "cache").glob("raw_*_b1.parquet"):
-        assert (ROOT / "cache" / f.name.replace("_b1.", f"_{rev}.")).exists(), f.name
+    assert rev == "b3"
+    n = int(rev.lstrip("b"))
+    for older in range(1, n):
+        for f in (ROOT / "cache").glob(f"raw_*_b{older}.parquet"):
+            assert (ROOT / "cache" / f.name.replace(f"_b{older}.", f"_{rev}.")).exists(), f.name
     p = utils._raw_disk_path("1999-00")
     assert p.name == f"raw_1999_00_v7_{rev}.parquet" and len(pd.read_parquet(p)) >= 430
 
@@ -312,6 +316,30 @@ def test_a_rerender_applies_a_spelling_decision(monkeypatch, tmp_path):
     assert after["kept apart"].get("st") == "free agent"
     assert after["kept apart"]["d"].startswith("Kept Apart (free agent)")
     assert "st" not in after["kept apart jr."]
+
+
+def test_a_rerender_carries_a_team_correction(monkeypatch, tmp_path):
+    """data/team_corrections.csv reaches the previews between nightlies, the
+    current season's only, as a full build (build_ranked_blended) applies it."""
+    bsm = _load("_bsm_team", "scripts/build_share_meta.py")
+    season = utils.SEASONS[0]
+    before = {"sean pedulla": bsm._record("Sean Pedulla", "LAC", -0.4, 569, 0.6, 0.7, -0.0,
+                                          "2025-26", season, None, None),
+              "_meta": {"built_at": "2026-12-11T13:10:00", "season": season}}
+    f = tmp_path / "share_meta.json"
+    f.write_text(json.dumps(before, separators=(",", ":")), encoding="utf-8")
+    monkeypatch.setattr(bsm, "OUT", f)
+    monkeypatch.setattr(bsm, "_statuses", lambda names: {})
+    monkeypatch.setattr(utils, "team_corrections", lambda: {"sean pedulla": "SAC"})
+    bsm.rerender()
+    after = json.loads(f.read_text(encoding="utf-8"))
+    assert after["sean pedulla"]["tm"] == "SAC"
+    assert after["sean pedulla"]["d"].startswith("Sean Pedulla (SAC)")
+    # a file stamped with another season keeps its teams
+    before["_meta"]["season"] = "2025-26"
+    f.write_text(json.dumps(before, separators=(",", ":")), encoding="utf-8")
+    bsm.rerender()
+    assert json.loads(f.read_text(encoding="utf-8"))["sean pedulla"]["tm"] == "LAC"
 
 
 def test_the_search_index_spells_everyone_as_the_site_does():

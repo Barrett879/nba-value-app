@@ -30,6 +30,7 @@ from utils import (
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     money_diverging_scale, magnitude_scale,
     salary_coverage_note,
+    label_careers, bref_box_scores_on_disk,
 )
 import threading
 
@@ -608,7 +609,11 @@ def _fmt_salary_rs(v, row):
 # Rankings content
 # ══════════════════════════════════════════════════════════════════════════════
 
-player_id_map_full = dict(zip(df["Player"], df["PLAYER_ID"].astype(int)))
+# Keyed by the compare box's option: a career label where two players share
+# the name (utils.career_labels), else the name. By the name alone the second
+# Eddie Johnson's id overwrote the first's, and comparing either drew the
+# other's career.
+player_id_map_full = dict(zip(label_careers(df), df["PLAYER_ID"].astype(int)))
 dlebron_lookup = fetch_dlebron(season)
 _gp_sum = float(df["GP"].sum())
 league_avg_ts = float((df["ts_pct"] * df["GP"]).sum() / _gp_sum) if _gp_sum > 0 else 0.0
@@ -644,7 +649,8 @@ def render_splits_panel(player_name, season):
     # (df uses LeagueDashPlayerStats PerGame; splits use PlayerCareerStats totals/GP
     # which can differ slightly). For non-traded players this makes the panel match
     # the rankings table exactly. For traded players the TOT row gets the df values.
-    df_row = df[df["Player"] == player_name]
+    # by id: a compare option is a career label where two players share a name
+    df_row = df[pd.to_numeric(df["PLAYER_ID"], errors="coerce") == pid]
     is_traded = len(splits) > 1  # multiple team stints
 
     rows_out = []
@@ -710,7 +716,10 @@ def render_splits_panel(player_name, season):
 
 
 # ── Compare players (multiselect) ─────────────────────────────────────────
-_all_seasons = build_all_seasons_combined()
+_all_seasons = build_all_seasons_combined().copy()
+# One option per career: a name two players carry is offered once per player,
+# under his career label, and averaged over his seasons alone.
+_all_seasons["Player"] = label_careers(_all_seasons)
 # GP-weighted career avg so a 17-game cameo season doesn't drag legends down
 # to role-player level in the dropdown ordering.
 _career_avg_rnk = (
@@ -726,7 +735,7 @@ _career_avg_rnk = (
 # Options drawn from the filtered frame drop players as the slider rises, and a
 # keyed multiselect holding a player who is no longer an option loses him
 # without a word.
-_current_players = set(_df_all["Player"].unique())
+_current_players = set(label_careers(_df_all).unique())
 all_player_names = (
     _career_avg_rnk[_career_avg_rnk["Player"].isin(_current_players)]["Player"].tolist()
 )
@@ -771,8 +780,12 @@ with col_d:
 # bare normalize() because the two frames come from different sources and
 # disagree on suffixes and transliterations; a bare key silently shows an empty
 # panel for exactly the players whose names are awkward.
+_PG_KEEP = ("PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK",
+            "TOV", "PF", "MIN", "GP", "FG_PCT", "FG3_PCT", "FT_PCT")
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def _per_game_lookup(season_key):
+def _per_game_lookup(season_key, playoffs=False):
     """Per-game line for the row panel, from the COMMITTED artifact first.
 
     The live fetch is the fallback, not the default: on Render it reaches
@@ -782,26 +795,54 @@ def _per_game_lookup(season_key):
     locally and for NONE in production, silently, because an empty lookup just
     skips the panel. Regenerate with scripts/build_per_game.py.
     """
-    art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v55.json")
-    if art.exists():
-        try:
-            _d = json.loads(art.read_text())
-            return _d.get("values") or {}
-        except Exception:
-            pass
-    src = fetch_league_stats(season_key)
-    if src is None or getattr(src, "empty", True) or "PTS" not in getattr(src, "columns", []):
-        src = fetch_bref_player_stats(season_key)
-    if src is None or getattr(src, "empty", True):
+    if playoffs:
+        # A playoff board's panel reads playoff lines; it read the regular
+        # season's until 2026-12-11. The live postseason has no committed
+        # artifact and its feed is not on Render: no panel rather than a fetch.
+        if season_key == SEASONS[0] or season_is_live(season_key):
+            return {}
+        src = fetch_league_stats(season_key, "Playoffs")
+        if src is None or getattr(src, "empty", True) or "PTS" not in getattr(src, "columns", []):
+            src = bref_box_scores_on_disk(season_key, True)
+    else:
+        art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v55.json")
+        if art.exists():
+            try:
+                _d = json.loads(art.read_text())
+                return _d.get("values") or {}
+            except Exception:
+                pass
+        src = fetch_league_stats(season_key)
+        if src is None or getattr(src, "empty", True) or "PTS" not in getattr(src, "columns", []):
+            src = fetch_bref_player_stats(season_key)
+    if src is None or getattr(src, "empty", True) or "PLAYER_NAME" not in src.columns:
         return {}
-    keep = [c for c in ("PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK",
-                        "TOV", "PF", "MIN", "GP", "FG_PCT", "FG3_PCT", "FT_PCT")
-            if c in src.columns]
+    keep = [c for c in _PG_KEEP if c in src.columns]
     # A name two players share (1985-86's Eddie Johnsons) is left out: the
-    # panel looks a line up by name alone, and each would show the other's.
+    # name cannot say whose line it is. _per_game_by_id has theirs.
     shared = set(src["PLAYER_NAME"][src["PLAYER_NAME"].duplicated()].astype(str))
     return {str(n): {c: r[c] for c in keep}
             for n, r in zip(src["PLAYER_NAME"], src.to_dict("records")) if str(n) not in shared}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _per_game_by_id(season_key, playoffs=False):
+    """{PLAYER_ID: per-game line} for a FINISHED season, from its feed or,
+    before 1996-97, Basketball-Reference's table, both on disk. Asked only for
+    a name two players share on the board. Not the live season: its feed is
+    not on Render, and the committed artifact is keyed by name, so a shared
+    name there shows no panel rather than the other player's line."""
+    if season_key == SEASONS[0] or season_is_live(season_key):
+        return {}
+    src = fetch_league_stats(season_key, "Playoffs" if playoffs else "Regular Season")
+    if src is None or getattr(src, "empty", True) or "PTS" not in getattr(src, "columns", []):
+        src = bref_box_scores_on_disk(season_key, playoffs)
+    if src is None or getattr(src, "empty", True) or "PLAYER_ID" not in src.columns:
+        return {}
+    keep = [c for c in _PG_KEEP if c in src.columns]
+    ids = pd.to_numeric(src["PLAYER_ID"], errors="coerce")
+    return {int(i): {c: r[c] for c in keep}
+            for i, r in zip(ids, src.to_dict("records")) if i == i}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -824,7 +865,7 @@ def _per_game_meta(season_key):
     return {}
 
 
-_pg = _per_game_lookup(season)
+_pg = _per_game_lookup(season, playoff_mode)
 _pg_meta = _per_game_meta(season)
 _bar_ref = _pg_meta.get("bar_scale") or {}
 _bar_pool = int(_pg_meta.get("ranked_pool") or 0)
@@ -837,8 +878,30 @@ _def_ends = tuple((fetch_defense_blend_meta(season).get("scaled_to") or {})
 # dict. The row dict only carries the columns the CURRENT view renders, so in
 # simple view those two cells do not exist and both bars silently vanished --
 # visible in Barrett's screenshot as a panel that stops after PFPG.
-_ts_by_player = dict(zip(df["Player"], df["ts_pct"])) if "ts_pct" in df else {}
-_def_by_player = dict(zip(df["Player"], df["d_lebron"])) if "d_lebron" in df else {}
+#
+# A name two players share on this board (1985-86's Eddie Johnsons, 2007-08's
+# Marcus Williamses) is keyed by name AND id here and below, every other player
+# by the name alone as before. By the name, the dicts kept one of the two, and
+# both rows' panels showed that one's TS% and defence.
+_shared_names = set(_df_all["Player"][_df_all["Player"].duplicated(keep=False)].astype(str))
+
+
+def _bkey(name, pid=None) -> str:
+    """The key a board row is looked up under in the panel's maps."""
+    n = str(name)
+    if n in _shared_names:
+        try:
+            return f"{n}#{int(pid)}"
+        except (TypeError, ValueError):
+            return n
+    return n
+
+
+_ts_by_player = ({_bkey(n, i): v for n, i, v in zip(df["Player"], df["PLAYER_ID"], df["ts_pct"])}
+                 if "ts_pct" in df else {})
+_def_by_player = ({_bkey(n, i): v for n, i, v in zip(df["Player"], df["PLAYER_ID"], df["d_lebron"])}
+                  if "d_lebron" in df else {})
+_pg_by_id = _per_game_by_id(season, playoff_mode) if _shared_names else {}
 
 
 def _rank_map(pairs, best_is_low):
@@ -879,12 +942,19 @@ def _rank_map(pairs, best_is_low):
 # so those two were ranked against 319 players while everyone else was ranked
 # against 321.
 _pg_idx = NameIndex(_pg) if _pg else None
-_board_names = [str(p) for p in df["Player"]]
+_board_names = [_bkey(n, i) for n, i in zip(df["Player"], df["PLAYER_ID"])]
 
 
 def _pg_rec(name) -> dict:
-    """The feed's per-game record for a BOARD name, spelling differences and all."""
-    return (_pg_idx.get(str(name)) or {}) if _pg_idx else {}
+    """The feed's per-game record for a BOARD key (_bkey), spelling differences
+    and all: by id for a name two players share, by name otherwise."""
+    k = str(name)
+    if "#" in k and k.rsplit("#", 1)[0] in _shared_names:
+        try:
+            return _pg_by_id.get(int(k.rsplit("#", 1)[1])) or {}
+        except ValueError:
+            return {}
+    return (_pg_idx.get(k) or {}) if _pg_idx else {}
 
 
 def _mpg(name) -> float:
@@ -934,10 +1004,11 @@ def _ord(v):
 
 def _row_panel(rd):
     """The stat line that drops down when a row is clicked."""
-    if _pg_idx is None:
+    if _pg_idx is None and not _pg_by_id:
         return ""
     import html as _h
-    rec = _pg_idx.get(str(rd.get("Player", "")))
+    _key = _bkey(rd.get("Player", ""), rd.get("PLAYER_ID"))
+    rec = _pg_rec(_key)
     if not rec:
         return ""
     pool = _bar_pool
@@ -948,7 +1019,7 @@ def _row_panel(rd):
         percentile: percentile saturates where it matters, since everyone in
         the league's top 25 of 388 drew at 94-100%."""
         if key == "__TS":
-            v = _ts_by_player.get(str(rd.get("Player", "")))
+            v = _ts_by_player.get(_key)
             if v is None or v != v:
                 return ""
             v = float(v) * 100.0
@@ -958,18 +1029,18 @@ def _row_panel(rd):
             _span = (_TS_HI - _TS_LO) or 1.0
             txt = f"{v:.1f}"
             width = min(100.0, max(0.0, (v - _TS_LO) / _span * 100.0))
-            _r = _ts_rank.get(str(rd.get("Player", "")))
+            _r = _ts_rank.get(_key)
             return (f'<span class="bar"><i>{label}</i><b>{txt}</b>'
                     f'<span class="trk"><span class="fil" style="width:{width:.0f}%">'
                     f'</span></span><u>{_ord(_r) if _r else ""}</u></span>')
         if key == "__DEF":
-            v = _def_by_player.get(str(rd.get("Player", "")))
+            v = _def_by_player.get(_key)
             if v is None or v != v:
                 return ""
             # Signed, so position in its range rather than a proportion of it.
             lo, hi = _def_ends
             width = min(100.0, max(3.0, (float(v) - lo) / (hi - lo) * 100.0))
-            _r = _def_rank.get(str(rd.get("Player", "")))
+            _r = _def_rank.get(_key)
             return (f'<span class="bar"><i>{label}</i><b>{float(v):.2f}</b>'
                     f'<span class="trk"><span class="fil" style="width:{width:.0f}%">'
                     f'</span></span><u>{_ord(_r) if _r else ""}</u></span>')
@@ -978,9 +1049,9 @@ def _row_panel(rd):
             return ""
         r = rec.get(rank_key) if rank_key else None
         if key == "TOV":
-            r = _tov_rank.get(str(rd.get("Player", "")))
+            r = _tov_rank.get(_key)
         elif key == "PF":
-            r = _pf_rank.get(str(rd.get("Player", "")))
+            r = _pf_rank.get(_key)
         has_rank = r is not None and r == r and int(r) > 0
         ref = _bar_ref.get(key)
         try:
@@ -1458,7 +1529,9 @@ else:
     ]].copy()
     if _base_col != "base_score":
         display_fmt = display_fmt.rename(columns={_base_col: "base_score"})
-    display_fmt["MPG"] = display_fmt["Player"].map(splits_mpg_lookup)
+    # the row's own minutes: by name, the second of two players sharing one
+    # (1985-86's Eddie Johnsons) showed the first one's
+    display_fmt["MPG"] = display["MPG"].values
     display_fmt = display_fmt[["Player", "Team", "GP", "MPG",
                                "base_score", "avail_mult", "barrett_score",
                                "score_rank", "salary", "projected_salary", "value_diff",
@@ -1477,6 +1550,9 @@ else:
     display_fmt["Next $"] = display["next_contract"].values
     if not advanced:
         display_fmt = display_fmt[["#", "Player", "Team", "Barrett Score", "Salary", "Proj. Salary", "Δ Market", "Next $"]]
+    # Not a column on screen: the row panel's key for a name two players share
+    # (html_table's hidden=)
+    display_fmt["PLAYER_ID"] = display["PLAYER_ID"].values
 
     render_rail("The board",
                 f"{season} {'Playoff ' if playoff_mode else ''}Rankings",
@@ -1551,6 +1627,7 @@ else:
         height="calc(100vh - 160px)",
         detail=_row_panel,
         detail_col="Player",
+        hidden={"PLAYER_ID"},
     )
     # Export CSV removed at Barrett's request (2026-11-01); see the note above.
     if advanced:
@@ -1678,8 +1755,9 @@ if new_selected:
                     render_rail("Month by month", f"{_solo} Cumulative Score", meta=season)
                     st.caption("Each point is the cumulative season-to-date Barrett Score through end of that month.")
 
-                    _season_score = float(df.loc[df["Player"] == _solo, "barrett_score"].iloc[0]) \
-                        if _solo in df["Player"].values else None
+                    _solo_row = df[pd.to_numeric(df["PLAYER_ID"], errors="coerce") == _solo_pid]
+                    _season_score = (float(_solo_row["barrett_score"].iloc[0])
+                                     if len(_solo_row) else None)
 
                     _mfig = go.Figure()
 

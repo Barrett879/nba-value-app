@@ -181,13 +181,19 @@ def rerender() -> None:
     # names only, a record kept under its stored name found no status, so a
     # waived free agent read "Paid $X.XM" as if still under contract.
     status = _statuses(list(named.values()))
+    # A team correction made since the last full build (data/team_corrections.
+    # csv) reaches the previews too, as build_ranked_blended applies it to a
+    # full build: the current season's only. Sean Pedulla, carried on his
+    # 2025-26 LAC row with a SAC two-way, read "Sean Pedulla (LAC)" until the
+    # nightly.
+    corr = utils.team_corrections() if season == utils.SEASONS[0] else {}
     out = {}
     for k, v in recs.items():
         n = named[k]
         nk = utils.normalize(n)
         if nk != k and nk in recs:
             n, nk = str(v["n"]), k
-        out[nk] = _record(n, v["tm"], float(v["s"]), int(v["r"]), v["pd"], v["w"],
+        out[nk] = _record(n, corr.get(nk) or v["tm"], float(v["s"]), int(v["r"]), v["pd"], v["w"],
                           v["vd"], str(v.get("sy") or ""), season, v.get("pcv"),
                           status.get(utils.normalize(n)))
     changed = sorted(k for k in out if out[k] != recs.get(k))

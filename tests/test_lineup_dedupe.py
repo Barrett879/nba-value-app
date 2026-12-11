@@ -66,11 +66,25 @@ def kept():
 
 def test_the_feed_holds_no_game_espn_does_not_report_completed(kept):
     """The direction nobody checked. A surplus is a double count, a preseason
-    fixture, or the wrong season -- never benign."""
-    surplus = L.feed_surplus(SEASON)
+    fixture, or the wrong season -- never benign.
+
+    Judged up to the last day ESPN's answer is SAVED for. espn_completed
+    refetches the two latest days every time and never saves them, so with
+    the network refused (as this suite runs) a night's games read as
+    surplus for two days after every nightly: 13 games of 2026-12-10 did on
+    2026-12-11. The nightly's own check runs online and covers those days."""
+    saved = sorted(p.stem for p in (ROOT / "cache" / "espn_sched").glob("2???????.json"))
+    if not saved:
+        pytest.skip("ESPN's schedule is not saved here")
+    surplus = [k for k in L.feed_surplus(SEASON) if k[0] <= saved[-1]]
     assert not surplus, (
         f"{len(surplus)} game(s) in the lineup feed are not completed ESPN "
         f"games: {surplus[:8]}")
+    # the window it cannot judge is the two newest days, never more
+    newest = max(L._game_key(g)[0] for g in kept)
+    import datetime as _d
+    gap = (_d.datetime.strptime(newest, "%Y%m%d") - _d.datetime.strptime(saved[-1], "%Y%m%d")).days
+    assert gap <= 2, f"ESPN saved only through {saved[-1]}, the feed runs to {newest}"
 
 
 def test_no_team_has_more_lineup_games_than_it_has_played(kept):

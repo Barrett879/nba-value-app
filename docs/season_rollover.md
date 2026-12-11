@@ -185,27 +185,40 @@ said 347. Nothing on the site could show it either, because a player the board
 cannot price is simply absent rather than blank; it surfaced only when Splits
 View joined an artifact built on this machine onto that board.
 
-So, at rollover, for the season that just finished:
+So, at rollover, for the season that just finished, the copy is a REBUILD,
+made after the two Basketball-Reference records below exist (its rounds and
+its teams feed the build): `scripts/rebuild_history.py` builds both boards
+through `utils._build_raw_live` and writes them under the `BOARD_REV` name.
 
 ```bash
-# regular season and playoffs, from the COMMITTED copy, not the working tree
-git show "HEAD:cache/raw_<season>_v7.parquet"              > cache/raw_<season>_v7_b1.parquet
-git show "HEAD:cache/raw_<season>_playoff_p4_v7.parquet"   > cache/raw_<season>_playoff_p4_v7_b1.parquet
-/opt/anaconda3/bin/python3 scripts/check_cache_seeding.py  # must list both as ok
+# AFTER the flip, when the season just finished is SEASONS[1] (both scripts
+# refuse the season the site scores):
+/opt/anaconda3/bin/python3 -u scripts/build_playoff_rounds.py --seasons <season>
+/opt/anaconda3/bin/python3 -u scripts/check_season_teams.py --seasons <season> --write   # read the list
+/opt/anaconda3/bin/python3 -u scripts/rebuild_history.py --seasons <season> --new-boards   # read its compare
+/opt/anaconda3/bin/python3 scripts/check_cache_seeding.py  # must list both copies as ok
 ```
 
-Bump `utils.BOARD_REV` instead if a season already has a `b1` copy that is
-itself wrong. `check_cache_seeding.py` checks every `raw_*_<BOARD_REV>.parquet`
+There is no plain `raw_<season>_v7.parquet` to copy: a live season's boards
+carry DATA_REV names (`raw_<season>_v7_r<N>.parquet`). If a copy is ever
+needed instead of the rebuild, take the last DATA_REV board and compare its
+row count with the site's before committing it.
+
+Bump `utils.BOARD_REV` instead if a season already has a copy under the current
+revision that is itself wrong. `check_cache_seeding.py` checks every `raw_*_<BOARD_REV>.parquet`
 is tracked, because a copy written and not committed is the same bug under a
 new name.
 
-`BOARD_REV` is `b2` since 2026-12-11: `scripts/rebuild_history.py` rebuilt every
-finished season from 1996-97 that had dropped players for want of a salary, and
-carried 2025-26's `b1` forward. Bumping orphans every copy under the old
+`BOARD_REV` is `b3` since 2026-12-11. `b2` was `scripts/rebuild_history.py`
+rebuilding every finished season from 1996-97 that had dropped players for want
+of a salary, with 2025-26's `b1` carried forward; `b3` is every playoff board
+rebuilt with its round credit and the regular boards whose teams
+`data/season_team_corrections.csv` corrects, every other board carried forward
+from `b2`. Bumping orphans every copy under the old
 revision, so a season that has one needs a copy under the new revision too, or
 it falls back to its plain file; the script's `carry_forward` does that, and
 `tests/test_history_and_availability.py` checks it. At the next rollover, a
-`b2` copy of the season just finished is the step above.
+`b3` copy of the season just finished is the step above.
 
 ## Build the finished season's Basketball-Reference table (v4)
 
@@ -221,6 +234,46 @@ postseason:
 ```bash
 /opt/anaconda3/bin/python3 -u scripts/build_bref_box_scores.py --seasons <season>
 /opt/anaconda3/bin/python3 scripts/check_cache_seeding.py   # wants it whenever the feed is not committed
+```
+
+## Record the finished postseason's rounds, and check the season's teams
+
+The two records the rebuild above reads. Both scripts refuse the season the
+site scores, so they run after the flip, and the rebuild after them.
+
+The postseason's rounds. A playoff board's availability is round x engagement:
+a team's deepest round over four, times a player's share of his team's games.
+While the postseason is live, `utils.fetch_playoff_rounds` reads Basketball-
+Reference's summary page and keeps it for 12 hours (and keeps the saved copy
+when a refresh fails); once recorded here it is read from
+`data/playoff_rounds.json` and never fetched. Until 2026-12-11 the reader
+looked for headings the page had stopped printing, so no playoff board from
+1973-74 to 2025-26 ever got its round credit. The script also records each
+team's playoff games from the series results, which tests hold every playoff
+board to (a feed saved mid-series shows up as an iron man short of them: the
+2025-26 feed was saved between Finals Games 1 and 2). It refuses a season
+whose field does not add up (two teams at round 4, two at 3, four at 2, eight
+at 1):
+
+```bash
+/opt/anaconda3/bin/python3 -u scripts/build_playoff_rounds.py --seasons <season>
+```
+
+The season's teams. The league feed gives a player the team he is on when it
+is DOWNLOADED, so a season fetched after the June trades and July signings puts
+the players who moved on teams they never played for that season: 2024-25 had
+Desmond Bane at Orlando from a June 2025 trade, and 80 player-seasons from
+1996-97 to 2025-26 needed correcting. `scripts/check_season_teams.py` writes
+those to `data/season_team_corrections.csv` (the team becomes his playoff team
+if he played in the postseason, else the last team Basketball-Reference's
+per-game table lists). It does not correct a feed team he DID play for: that
+table lists each team once, in the order of his first stint, so a player who
+went back to an earlier team (Greg Monroe's 2021-22 Minnesota) cannot be told
+from one who left it. `utils._build_raw_live` applies the file to a finished
+season after its salaries and before the playoff availability reads the team.
+
+```bash
+/opt/anaconda3/bin/python3 -u scripts/check_season_teams.py --seasons <season> --write
 ```
 
 ## Compile the contract-years CSV before the flip, or Next $ goes blank

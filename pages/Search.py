@@ -14,6 +14,7 @@ from utils import (
     normalize,
     player_param_key,
     get_all_player_names, fetch_player_full_career,
+    career_of, careers_named, principal_career,
     fetch_season_component_distribution, fetch_position_peer_distribution,
     fetch_player_positions_detailed, position_to_bucket,
     render_nav, render_page_chrome, html_table, stat_cards,
@@ -45,7 +46,10 @@ else:
 
 
 # ── Search box ─────────────────────────────────────────────────────────────────
-all_names = get_all_player_names()
+# One option per CAREER: a name two players carry is offered once per player,
+# under a label with his years ("Eddie Johnson (1977-87)"), so neither is read
+# as the other's seasons (utils.career_labels).
+all_names = get_all_player_names(careers=True)
 if not all_names:
     st.error("Player database not yet loaded. Try again in a moment.")
     st.stop()
@@ -63,28 +67,42 @@ _qs_players = st.query_params.get_all("player") if hasattr(st.query_params, "get
 )
 
 # Case-insensitive resolve so /Search?player=jokic still finds "Nikola Jokić".
-def _resolve_qs_name(qs_name: str) -> str | None:
+def _resolve_qs_name(qs_name: str) -> list[str]:
+    """The options a link's ?player= names. A career label is one; a name two
+    players carry is the career with the most games (utils.principal_career:
+    the home page's search box and older links name no career, and "Patrick
+    Ewing" means the Knick, not his son's one season; the other career is
+    one pick away in the box); a label with last season's years is the
+    career it named (utils.career_of)."""
     if qs_name in all_names:
-        return qs_name
+        return [qs_name]
+    main = principal_career(qs_name)
+    if main and main in all_names:
+        return [main]
+    hit = career_of(qs_name)
+    if hit is not None:
+        return [o for o in careers_named(hit[0]) if career_of(o) == hit][:1]
     # the named player, or a current player's other spelling ("C.J.
     # McCollum"), never a historical player's modern namesake: the rule the
     # homepage and the Contract Predictor use, utils.player_param_key
     target = player_param_key(qs_name, {normalize(n) for n in all_names})
-    return next((full for full in all_names if normalize(full) == target), None)
+    found = next((full for full in all_names if normalize(full) == target), None)
+    return [found] if found else []
 
 # Home-page hand-off wins over the query string: a stale ?player= can
 # linger in the URL, and letting it beat an explicit pick would show the
 # wrong player. Pop the hand-off so it can't replay on later reruns, and
 # point the URL at the player actually shown.
 _handed_off = st.session_state.pop("search_player", None)
-if _handed_off and _handed_off in all_names:
-    _default = [_handed_off]
-    st.query_params["player"] = _handed_off
+_handed = _resolve_qs_name(_handed_off) if _handed_off else []
+if _handed:
+    _default = _handed[:10]
+    st.query_params["player"] = _default
 else:
     for _qsp in _qs_players[:10]:
-        _resolved = _resolve_qs_name(_qsp)
-        if _resolved and _resolved not in _default:
-            _default.append(_resolved)
+        for _resolved in _resolve_qs_name(_qsp):
+            if _resolved not in _default and len(_default) < 10:
+                _default.append(_resolved)
 
 selected = st.multiselect(
     "Type a player name…  (add up to 10 to compare)",
@@ -302,6 +320,23 @@ _RADAR_ORDER = ["Scoring", "Playmaking", "Rebounding", "Defense",
                 "Efficiency", "Availability"]
 
 
+def _name_of(option: str) -> str:
+    """The player's name behind a Search option: a career label's name, else
+    the option itself."""
+    hit = career_of(option)
+    return hit[0] if hit else option
+
+
+def _rows_for(frame, option):
+    """`frame`'s rows (Player, and PLAYER_ID where it has one) for one Search
+    option. A career label is matched on its player id: on the name, a season
+    the two Eddie Johnsons both played gave each the other's line."""
+    hit = career_of(option)
+    if hit is not None and "PLAYER_ID" in frame.columns:
+        return frame[pd.to_numeric(frame["PLAYER_ID"], errors="coerce") == hit[1]]
+    return frame[frame["Player"].apply(normalize) == normalize(_name_of(option))]
+
+
 def _peak_components(name, season):
     """Six-component percentiles for a player in one season, ranked vs that
     season's whole league (era-fair). None if the season's distribution isn't
@@ -312,7 +347,7 @@ def _peak_components(name, season):
         return None
     if dist is None or dist.empty:
         return None
-    row = dist[dist["Player"].apply(normalize) == normalize(name)]
+    row = _rows_for(dist, name)
     if row.empty:
         return None
     r = row.iloc[0]
@@ -688,7 +723,7 @@ if len(selected) == 1:
     else:
         # Resolve this player's row in the distribution by PLAYER_ID first
         # (most reliable) and fall back to normalized name.
-        _this_row = _dist[_dist["Player"].apply(normalize) == normalize(player_name)]
+        _this_row = _rows_for(_dist, player_name)
         if _this_row.empty:
             st.info("This player isn't in the season's ranking pool (minute-threshold).")
         else:
@@ -784,7 +819,7 @@ if len(selected) == 1:
         _peer_pos_lookup = fetch_player_positions_detailed(_bd_season, cache_v=3)
     except Exception:
         pass
-    _peer_pos = _peer_pos_lookup.get(normalize(player_name))
+    _peer_pos = _peer_pos_lookup.get(normalize(_name_of(player_name)))
 
     if _peer_pos and _peer_pos in {"PG", "SG", "SF", "PF", "C"}:
         st.markdown("")  # small visual gap
@@ -801,9 +836,7 @@ if len(selected) == 1:
                 f"position-peer percentiles (need ≥20, have {len(_peer_dist)})."
             )
         else:
-            _peer_row = _peer_dist[
-                _peer_dist["Player"].apply(normalize) == normalize(player_name)
-            ]
+            _peer_row = _rows_for(_peer_dist, player_name)
             # If the player isn't in the pooled distribution (e.g. fell
             # below the minute threshold one season), still compute
             # percentiles vs the pool using the snapshot from `_this`.

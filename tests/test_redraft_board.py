@@ -107,7 +107,12 @@ def test_the_page_lays_today_over_the_pool():
     # its per_game literal is registered, so a version bump moves it too
     nightly = (ROOT / "scripts" / "nightly.py").read_text(encoding="utf-8")
     assert '("pages/Redraft.py",' in nightly
-    assert "per_game_{SEASONS[0].replace('-', '_')}_v54.json" in src
+    # the version the nightly last bumped to, read where Rankings names it: a
+    # literal here went stale the first night it moved (v54 -> v55, 2026-12-11)
+    import re
+    rk = (ROOT / "pages" / "Rankings.py").read_text(encoding="utf-8")
+    ver = re.search(r"per_game_\{season_key\.replace\('-', '_'\)\}_v(\d+)\.json", rk).group(1)
+    assert f"per_game_{{SEASONS[0].replace('-', '_')}}_v{ver}.json" in src
 
 
 # ── the labels ────────────────────────────────────────────────────────────────

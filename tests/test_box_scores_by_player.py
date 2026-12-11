@@ -505,7 +505,7 @@ def test_the_boards_keep_both_namesakes_with_their_own_ids_and_pay():
         for po in (False, True):
             d = pd.read_parquet(utils._raw_disk_path(season, po))
             v4 = pd.read_parquet(utils.bref_stats_path(season, po))
-            assert utils._raw_disk_path(season, po).name.endswith("_b2.parquet"), (season, po)
+            assert utils._raw_disk_path(season, po).name.endswith(f"_{utils.BOARD_REV}.parquet"), (season, po)
             assert len(d) == len(v4) and not d["PLAYER_ID"].duplicated().any(), (season, po)
 
 
@@ -522,7 +522,7 @@ def test_recorded_salaries_win_and_estimates_only_fill():
 @pytest.mark.parametrize("season", ["2022-23", "2023-24", "2024-25"])
 def test_the_new_postseason_boards_read_as_their_seasons(season):
     po, reg = _board(season, True), _board(season)
-    assert utils._raw_disk_path(season, True).name.endswith("_playoff_p4_v7_b2.parquet")
+    assert utils._raw_disk_path(season, True).name.endswith(f"_playoff_p4_v7_{utils.BOARD_REV}.parquet")
     assert len(po) >= 180 and po["Team"].nunique() == 16
     assert set(po["Team"]) <= set(reg["Team"])                                  # BKN, PHX
     ids = dict(zip(reg["PLAYER_ID"], reg["Player"]))

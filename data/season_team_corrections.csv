@@ -1,0 +1,81 @@
+season,season_type,player_id,player,feed_team,team,bref_id,bref_teams,note
+2012-13,Regular Season,203159,Scott Machado,GSW,HOU,machasc01,HOU,never played for GSW in 2012-13; last listed team HOU
+2014-15,Regular Season,101122,Danny Granger,PHX,MIA,grangda01,MIA,never played for PHX in 2014-15; last listed team MIA
+2014-15,Regular Season,202343,Elliot Williams,PHI,NOP,williel01,UTA|NOP,never played for PHI in 2014-15; last listed team NOP
+2014-15,Regular Season,203539,Gal Mekel,DAL,NOP,mekelga01,NOP,never played for DAL in 2014-15; last listed team NOP
+2014-15,Regular Season,202399,Jeff Adrien,HOU,MIN,adrieje01,MIN,never played for HOU in 2014-15; last listed team MIN
+2014-15,Regular Season,203968,Jerrelle Benimon,DEN,UTA,benimje01,UTA,never played for DEN in 2014-15; last listed team UTA
+2014-15,Regular Season,203565,Patrick Christopher,MEM,UTA,chrispa01,UTA,never played for MEM in 2014-15; last listed team UTA
+2014-15,Regular Season,203805,Will Cherry,TOR,CLE,cherrwi01,CLE,never played for TOR in 2014-15; last listed team CLE
+2015-16,Regular Season,203946,Cameron Bairstow,DET,CHI,bairsca01,CHI,never played for DET in 2015-16; last listed team CHI
+2015-16,Regular Season,101236,Chuck Hayes,LAC,HOU,hayesch01,HOU,never played for LAC in 2015-16; last listed team HOU
+2015-16,Regular Season,202343,Elliot Williams,CHA,MEM,williel01,MEM,never played for CHA in 2015-16; last listed team MEM
+2015-16,Regular Season,202690,Jimmer Fredette,SAS,NYK,fredeji01,NOP|NYK,never played for SAS in 2015-16; last listed team NYK
+2015-16,Regular Season,202712,Justin Harper,BKN,DET,harpeju01,DET,never played for BKN in 2015-16; last listed team DET
+2015-16,Regular Season,203485,Lorenzo Brown,DET,PHX,brownlo01,PHX,never played for DET in 2015-16; last listed team PHX
+2015-16,Regular Season,203515,Phil Pressey,POR,PHX,pressph01,PHI|PHX,never played for POR in 2015-16; last listed team PHX
+2015-16,Regular Season,203915,Spencer Dinwiddie,CHI,DET,dinwisp01,DET,never played for CHI in 2015-16; played the postseason for DET
+2015-16,Regular Season,203100,Tony Wroten,NYK,PHI,wroteto01,PHI,never played for NYK in 2015-16; last listed team PHI
+2015-16,Playoffs,203915,Spencer Dinwiddie,CHI,DET,dinwisp01,DET,never played for CHI in 2015-16; last listed team DET
+2017-18,Regular Season,202697,Iman Shumpert,SAC,CLE,shumpim01,CLE,never played for SAC in 2017-18; last listed team CLE
+2017-18,Regular Season,1627855,Okaro White,CLE,MIA,whiteok01,MIA,never played for CLE in 2017-18; last listed team MIA
+2018-19,Regular Season,203089,John Henson,CLE,MIL,hensojo01,MIL,never played for CLE in 2018-19; last listed team MIL
+2018-19,Regular Season,1628365,Markelle Fultz,ORL,PHI,fultzma01,PHI,never played for ORL in 2018-19; last listed team PHI
+2018-19,Regular Season,203585,Rodney McGruder,LAC,MIA,mcgruro01,MIA,never played for LAC in 2018-19; last listed team MIA
+2018-19,Regular Season,1628979,Trevon Duval,HOU,MIL,duvaltr01,MIL,never played for HOU in 2018-19; last listed team MIL
+2019-20,Regular Season,203991,Clint Capela,ATL,HOU,capelca01,HOU,never played for ATL in 2019-20; last listed team HOU
+2019-20,Regular Season,1628021,David Nwaba,HOU,BKN,nwabada01,BKN,never played for HOU in 2019-20; last listed team BKN
+2019-20,Regular Season,202323,Evan Turner,MIN,ATL,turneev01,ATL,never played for MIN in 2019-20; last listed team ATL
+2019-20,Regular Season,1629607,Jared Harper,NYK,PHX,harpeja01,PHX,never played for NYK in 2019-20; last listed team PHX
+2019-20,Regular Season,1628395,Jordan Bell,CLE,MEM,belljo01,MIN|MEM,never played for CLE in 2019-20; last listed team MEM
+2019-20,Regular Season,1628383,Justin Patton,DET,OKC,pattoju01,OKC,never played for DET in 2019-20; last listed team OKC
+2019-20,Regular Season,1626159,Justise Winslow,MEM,MIA,winslju01,MIA,never played for MEM in 2019-20; last listed team MIA
+2019-20,Regular Season,1629016,Omari Spellman,MIN,GSW,spellom01,GSW,never played for MIN in 2019-20; last listed team GSW
+2019-20,Regular Season,1629151,Ryan Broekhoff,PHI,DAL,broekry01,DAL,never played for PHI in 2019-20; last listed team DAL
+2019-20,Regular Season,1627746,Skal Labissiere,ATL,POR,labissk01,POR,never played for ATL in 2019-20; last listed team POR
+2019-20,Regular Season,1629033,Theo Pinson,NYK,BKN,pinsoth01,BKN,never played for NYK in 2019-20; last listed team BKN
+2020-21,Regular Season,201143,Al Horford,BOS,OKC,horfoal01,OKC,never played for BOS in 2020-21; last listed team OKC
+2020-21,Regular Season,1629610,DaQuan Jeffries,SAS,HOU,jeffrda01,SAC|HOU,never played for SAS in 2020-21; last listed team HOU
+2020-21,Regular Season,203957,Dante Exum,HOU,CLE,exumda01,CLE,never played for HOU in 2020-21; last listed team CLE
+2020-21,Regular Season,202689,Kemba Walker,OKC,BOS,walkeke02,BOS,never played for OKC in 2020-21; played the postseason for BOS
+2020-21,Regular Season,1629650,Moses Brown,BOS,OKC,brownmo01,OKC,never played for BOS in 2020-21; last listed team OKC
+2020-21,Playoffs,202689,Kemba Walker,OKC,BOS,walkeke02,BOS,never played for OKC in 2020-21; last listed team BOS
+2021-22,Regular Season,1630237,Anthony Lamb,HOU,SAS,lamban01,SAS,never played for HOU in 2021-22; last listed team SAS
+2021-22,Regular Season,1629626,Bol Bol,ORL,DEN,bolbo01,DEN,never played for ORL in 2021-22; last listed team DEN
+2021-22,Regular Season,202339,Eric Bledsoe,POR,LAC,bledser01,LAC,never played for POR in 2021-22; last listed team LAC
+2021-22,Regular Season,204060,Joe Ingles,POR,UTA,inglejo01,UTA,never played for POR in 2021-22; last listed team UTA
+2021-22,Regular Season,201937,Ricky Rubio,IND,CLE,rubiori01,CLE,never played for IND in 2021-22; last listed team CLE
+2021-22,Regular Season,1630218,Robert Woodard II,SAS,SAC,woodaro01,SAC,never played for SAS in 2021-22; last listed team SAC
+2022-23,Regular Season,1629735,Chris Silva,ATL,DAL,silvach01,DAL,never played for ATL in 2022-23; last listed team DAL
+2022-23,Regular Season,1630613,Duane Washington Jr.,NYK,PHX,washidu02,PHX,never played for NYK in 2022-23; last listed team PHX
+2022-23,Regular Season,1628402,Frank Jackson,PHX,UTA,jacksfr01,UTA,never played for PHX in 2022-23; last listed team UTA
+2022-23,Regular Season,1629676,Isaiah Roby,NYK,SAS,robyis01,SAS,never played for NYK in 2022-23; last listed team SAS
+2022-23,Regular Season,203920,Khem Birch,SAS,TOR,birchkh01,TOR,never played for SAS in 2022-23; last listed team TOR
+2022-23,Regular Season,1627885,Shaquille Harrison,LAL,POR,harrish01,POR,never played for LAL in 2022-23; last listed team POR
+2022-23,Regular Season,1626169,Stanley Johnson,UTA,SAS,johnsst04,SAS,never played for UTA in 2022-23; last listed team SAS
+2022-23,Regular Season,1630243,Trevelin Queen,PHI,IND,queentr01,IND,never played for PHI in 2022-23; last listed team IND
+2022-23,Regular Season,1630176,Vernon Carey Jr.,UTA,WAS,careyve01,WAS,never played for UTA in 2022-23; last listed team WAS
+2023-24,Regular Season,1628391,D.J. Wilson,ORL,PHI,wilsodj01,PHI,never played for ORL in 2023-24; last listed team PHI
+2023-24,Regular Season,1631298,Jack White,OKC,MEM,whiteja03,MEM,never played for OKC in 2023-24; last listed team MEM
+2023-24,Regular Season,1629669,Jaylen Nowell,SAC,DET,nowelja01,MEM|DET,never played for SAC in 2023-24; last listed team DET
+2023-24,Regular Season,1629007,Jontay Porter,DET,TOR,portejo01,TOR,never played for DET in 2023-24; last listed team TOR
+2023-24,Regular Season,1628995,Kevin Knox II,POR,DET,knoxke01,DET,never played for POR in 2023-24; last listed team DET
+2023-24,Regular Season,1629117,Wenyen Gabriel,BOS,MEM,gabriwe01,MEM,never played for BOS in 2023-24; last listed team MEM
+2023-24,Regular Season,1630285,Zavier Simpson,DET,MEM,simpsza01,MEM,never played for DET in 2023-24; last listed team MEM
+2024-25,Regular Season,1631214,Alondes Williams,LAC,DET,willial06,DET,never played for LAC in 2024-25; last listed team DET
+2024-25,Regular Season,1627742,Brandon Ingram,TOR,NOP,ingrabr01,NOP,never played for TOR in 2024-25; last listed team NOP
+2024-25,Regular Season,1630175,Cole Anthony,MEM,ORL,anthoco01,ORL,never played for MEM in 2024-25; played the postseason for ORL
+2024-25,Regular Season,1631306,Cole Swider,IND,TOR,swideco01,DET|TOR,never played for IND in 2024-25; last listed team TOR
+2024-25,Regular Season,1629001,De'Anthony Melton,BKN,GSW,meltode01,GSW,never played for BKN in 2024-25; last listed team GSW
+2024-25,Regular Season,1630217,Desmond Bane,ORL,MEM,banede01,MEM,never played for ORL in 2024-25; played the postseason for MEM
+2024-25,Regular Season,1629667,Jalen McDaniels,SAC,WAS,mcdanja01,WAS,never played for SAC in 2024-25; last listed team WAS
+2024-25,Regular Season,1629669,Jaylen Nowell,WAS,NOP,nowelja01,NOP,never played for WAS in 2024-25; last listed team NOP
+2024-25,Regular Season,203484,Kentavious Caldwell-Pope,MEM,ORL,caldwke01,ORL,never played for MEM in 2024-25; played the postseason for ORL
+2024-25,Regular Season,1630283,Kylor Kelley,LAL,NOP,kelleky01,DAL|NOP,never played for LAL in 2024-25; last listed team NOP
+2024-25,Regular Season,1630201,Malachi Flynn,SAS,CHA,flynnma01,CHA,never played for SAS in 2024-25; last listed team CHA
+2024-25,Regular Season,1630346,Matt Ryan,NOP,NYK,ryanma01,NYK,never played for NOP in 2024-25; last listed team NYK
+2024-25,Regular Season,1628467,Maxi Kleber,LAL,DAL,klebima01,DAL,never played for LAL in 2024-25; last listed team DAL
+2025-26,Regular Season,203076,Anthony Davis,WAS,DAL,davisan02,DAL,never played for WAS in 2025-26; last listed team DAL
+2025-26,Regular Season,1626156,D'Angelo Russell,WAS,DAL,russeda01,DAL,never played for WAS in 2025-26; last listed team DAL
+2025-26,Regular Season,1641801,Emanuel Miller,SAS,CHI,milleem01,CHI,never played for SAS in 2025-26; last listed team CHI
+2025-26,Regular Season,1641787,Tosan Evbuomwan,CHA,NYK,evbuoto01,NYK,never played for CHA in 2025-26; last listed team NYK

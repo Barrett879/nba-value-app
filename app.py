@@ -25,6 +25,7 @@ from utils import (
     season_to_espn_year,
     normalize,
     player_param_key,
+    career_label,
     _apply_name_canon,
     salary_cell,
     SEASONS,
@@ -1951,7 +1952,11 @@ if _sel:
                     numeric={"Score", "Rank", "Salary"},
                     height=216,
                 )
-                st.markdown(f'<div class="hub-go"><a href="/Search?player={_q}" target="_top">'
+                # one career: a plain name two players carry opens both on
+                # Search (Brandon Williams with 1997-2003's), so the link
+                # names this player's career label (utils.career_label)
+                _q_career = _urlquote(career_label(_sel["Player"], _sel.get("PID")))
+                st.markdown(f'<div class="hub-go"><a href="/Search?player={_q_career}" target="_top">'
                             f'Full profile & career →</a></div>', unsafe_allow_html=True)
 
         with _left:   # ── Quadrant 3: Similar Today ────────────────────────────────

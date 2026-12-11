@@ -14,6 +14,7 @@ from utils import (
     normalize, name_search_mask,
     build_all_seasons_combined, fetch_draft_classes,
     fetch_player_career_all_seasons,
+    label_careers, namesake_draft_years,
     render_nav, render_page_chrome, html_table, stat_cards,
     theme_fig, render_playoff_toggle, render_barrett_score_explainer, _bootstrap_warm,
     tier_color, gradient_points,
@@ -132,6 +133,15 @@ if all_df.empty:
     else:
         st.error("Historical data unavailable. Please try again shortly.")
     st.stop()
+
+# A name two players carry is two careers. Each player's rows go under his
+# career label ("Eddie Johnson (1977-87)", "Eddie Johnson (1981-99)"), so every
+# board and chart below that groups by Player keeps them apart; grouped by the
+# name, the page averaged the two into one player and drew one arc through
+# both. _name keeps the name itself for the draft table, which knows players
+# by name alone.
+all_df["_name"] = all_df["Player"]
+all_df["Player"] = label_careers(all_df)
 
 # Season sort helper (ascending chronological order for charts)
 def _season_year(s: str) -> int:
@@ -1062,10 +1072,17 @@ with tab_draft:
 
         class_players = draft_df[draft_df["draft_year"] == draft_year_sel]["player_norm"].tolist()
 
-        # Match to our combined dataset by normalized name
-        class_arc = all_df[
-            all_df["Player"].apply(normalize).isin(class_players)
-        ].copy()
+        # Match to our combined dataset by normalized name. A name two players
+        # carry goes by career instead: the draft table names both Eddie
+        # Johnsons alike, so each joined both classes (1977 and 1981) with the
+        # other's seasons. Each career takes the draft year that precedes its
+        # first season most closely (utils.namesake_draft_years).
+        _draft_of = namesake_draft_years(draft_df)
+        _pid = pd.to_numeric(all_df["PLAYER_ID"], errors="coerce")
+        _shared = all_df["Player"] != all_df["_name"]
+        _in_class = all_df["_name"].apply(normalize).isin(class_players) & ~_shared
+        _in_class |= _shared & _pid.map(lambda p: p == p and _draft_of.get(int(p)) == draft_year_sel)
+        class_arc = all_df[_in_class].copy()
 
         if class_arc.empty:
             st.info(f"No players from the {draft_year_sel} draft class found in our data yet.")
@@ -1079,10 +1096,13 @@ with tab_draft:
             # Merge peak score per player
             class_peaks = (
                 class_arc.groupby("Player")
-                .agg(peak_score=("barrett_score", "max"), seasons=("Season", "nunique"))
+                .agg(peak_score=("barrett_score", "max"), seasons=("Season", "nunique"),
+                     _name=("_name", "last"))
                 .reset_index()
             )
-            class_peaks["player_norm"] = class_peaks["Player"].apply(normalize)
+            # the pick is the draft table's, which knows the name, not the label
+            class_peaks["player_norm"] = class_peaks["_name"].apply(normalize)
+            class_peaks = class_peaks.drop(columns=["_name"])
             # Drop draft_info's own "Player" column before merging to avoid Player_x / Player_y
             _draft_info_merge = draft_info.drop(columns=["Player"], errors="ignore")
             class_summary = class_peaks.merge(_draft_info_merge, on="player_norm", how="left")
