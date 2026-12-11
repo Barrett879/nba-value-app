@@ -3145,6 +3145,87 @@ TEAM_HEX_2 = {
     "SAC": "#63727A", "SAS": "#2E2E2E", "TOR": "#2E2E2E", "UTA": "#002B5C", "WAS": "#002B5C",
 }
 
+# The teams a past season was played for that no longer exist under that name,
+# for surfaces that colour a season by its team (the Redraft board's all-time
+# pool). Keyed by the codes the pooled board and Basketball-Reference write,
+# plus CHB for the 2004-14 Charlotte Bobcats, whom both also wrote CHA (see
+# team_identity). Colours: Wikipedia's Module:Sports color/basketball, the
+# palette its NBA navboxes use, read 2026-12-10: each entry's first and third
+# values (its second and fourth are text colours); black becomes TEAM_HEX_2's
+# charcoal. The Capital Bullets (1973-74) have no entry there and take the
+# Washington Bullets' red and blue, which they wore too. Two entries were
+# wrong for the seasons the board holds and were replaced after a review
+# against other sources the same day:
+#   - BUF: the module's black and orange is the Braves' 1971-73 look; from
+#     1973-74 to the move they wore Columbia blue and white with black
+#     accents (Wikipedia, "Buffalo Braves"), so Columbia blue, Pantone 292
+#     (Wikipedia, "Columbia blue", which lists the Braves), and charcoal.
+#   - CHH: the module's #283A97 is a royal blue; the 1988-2002 Hornets were
+#     teal and purple (Wikipedia, "Charlotte Hornets"), so its teal and the
+#     purple #280071 (teamcolorcodes.com, Hornets logo colours 1988-2002).
+# A team that changed only its colours under the same name keeps today's: the
+# identity is the city and the name, not the uniform.
+HIST_TEAM_HEX = {
+    "BUF": "#69B3E7", "CAP": "#EA2A33", "CHB": "#E75300", "CHH": "#0391AB", "KCK": "#1D3D92",
+    "KCO": "#1D3D92", "NJN": "#00285E", "NOH": "#0093B1", "NOJ": "#4C3262", "NOK": "#0093B1",
+    "NYN": "#0C479D", "SDC": "#3E8EDE", "SEA": "#005830", "VAN": "#00AFAA", "WSB": "#EA2A33",
+}
+HIST_TEAM_HEX_2 = {
+    "BUF": "#2E2E2E", "CAP": "#174BAA", "CHB": "#3D6085", "CHH": "#280071", "KCK": "#CF321F",
+    "KCO": "#CF321F", "NJN": "#CE1141", "NOH": "#FDB927", "NOJ": "#EFC33D", "NOK": "#FDB927",
+    "NYN": "#FA002C", "SDC": "#E24301", "SEA": "#FEC222", "VAN": "#96694C", "WSB": "#174BAA",
+}
+HIST_TEAM_NAMES = {
+    "BUF": "Buffalo Braves", "CAP": "Capital Bullets", "CHB": "Charlotte Bobcats",
+    "CHH": "Charlotte Hornets", "KCK": "Kansas City Kings", "KCO": "Kansas City-Omaha Kings",
+    "NJN": "New Jersey Nets", "NOH": "New Orleans Hornets",
+    "NOJ": "New Orleans Jazz", "NOK": "New Orleans/Oklahoma City Hornets",
+    "NYN": "New York Nets", "SDC": "San Diego Clippers", "SEA": "Seattle SuperSonics",
+    "VAN": "Vancouver Grizzlies", "WSB": "Washington Bullets",
+}
+
+
+def team_identity(code, season: str):
+    """The team a season was played for, as the key TEAM_HEX or HIST_TEAM_HEX
+    colours it by: the city and name it played under THAT season.
+
+    Basketball-Reference's spellings of today's teams fold into the NBA's (PHO,
+    CHO, BRK). Two codes mean different teams in different seasons, and both
+    feeds write them the same way, so the season decides:
+      - CHA through 2013-14 is the Charlotte Bobcats (CHB here); from 2014-15
+        it is the Hornets, today's team. The 1988-2002 Hornets are CHH, and a
+        CHA for one of their seasons is read as CHH too.
+      - WAS through 1996-97 is the Washington Bullets (WSB): the NBA's feed
+        writes WAS for their last season, Basketball-Reference WSB. A WAS for
+        1973-74 is the Capital Bullets (CAP).
+    NOH is NOT folded into NOP, as BBREF_TO_NBA folds it for rosters: the New
+    Orleans Hornets and the Pelicans are one franchise but two teams here.
+    None for a blank or a traded player's combined tag (2TM, TOT): those name
+    no team, and utils.primary_team picks one from the stints.
+    """
+    c = str(code if code is not None else "").strip().upper()
+    if not c or c in ("NAN", "NONE") or is_combined_team_code(c):
+        return None
+    c = {"PHO": "PHX", "CHO": "CHA", "BRK": "BKN"}.get(c, c)
+    if c == "CHA" and season <= "2013-14":
+        return "CHH" if season <= "2001-02" else "CHB"
+    if c == "WAS" and season <= "1996-97":
+        return "CAP" if season <= "1973-74" else "WSB"
+    return c
+
+
+def primary_team(stints):
+    """The team a traded player's season belongs to: the one he played the most
+    games for, then the most minutes, then the later stint. `stints` are dicts
+    with team, g and mp, in the order he played them (data/traded_stints.csv
+    keeps Basketball-Reference's order). A team he played for twice counts
+    once, with both stints summed. None for no stints."""
+    tot = {}
+    for i, s in enumerate(stints):
+        g, mp, _ = tot.get(s["team"], (0, 0.0, -1))
+        tot[s["team"]] = (g + int(s.get("g") or 0), mp + float(s.get("mp") or 0), i)
+    return max(tot, key=lambda t: tot[t]) if tot else None
+
 
 def hex_rgba(h: str, alpha: float) -> str:
     """'#RRGGBB' -> 'rgba(r,g,b,a)'. Plotly and per-player CSS can't read theme

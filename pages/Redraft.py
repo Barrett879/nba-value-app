@@ -21,14 +21,16 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import datetime as _dt
 import json
 
 import streamlit as st
 import streamlit.components.v1 as components
 
-from utils import (TEAM_HEX, TEAM_HEX_2, SEASONS, NameIndex, build_ranked_blended,
-                   redraft_today, render_nav, render_page_chrome,
-                   script_json, _bootstrap_warm)
+from utils import (TEAM_HEX, TEAM_HEX_2, HIST_TEAM_HEX, HIST_TEAM_HEX_2,
+                   HIST_TEAM_NAMES, SEASONS, NameIndex, build_ranked_blended,
+                   normalize, redraft_today, render_nav, render_page_chrome,
+                   roster_status, script_json, _bootstrap_warm)
 
 st.set_page_config(page_title="Redraft", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -78,13 +80,23 @@ def _box_lines():
 
 
 @st.cache_data(show_spinner=False)
-def _payload() -> str:
+def _payload(today: str) -> str:
+    """`today` keys the cache by date (st.cache_data cannot see a date read
+    inside it), because who holds a roster spot changes from day to day."""
     pool = json.loads((_ROOT / "cache" / "redraft_pool_v1.json").read_text())
     # "Today": this season's numbers over the pool's, the blend every other
     # page's scores come from (team_pages.json is built from it)
     _bp, _bc = _box_lines()
     players = redraft_today(pool["players"], build_ranked_blended(SEASONS[0]),
                             _bp, _bc, SEASONS[0], SEASONS[1])
+    # A player with no NBA roster spot today (unsigned, on waivers, retired)
+    # has no team to wear: the pool's t25 is only the team he LAST played for.
+    # His row stays neutral and its tooltip says why (utils.roster_status,
+    # the rule the player page and search use).
+    _off = roster_status([q["n"] for q in players], today)
+    for q in players:
+        if normalize(q["n"]) in _off:
+            q["off"] = _off[normalize(q["n"])]
     # all-time is optional: if the cache has not been built the toggle simply
     # has nothing behind it and the page still works on this season alone
     _at = _ROOT / "cache" / "redraft_alltime_v1.json"
@@ -104,10 +116,13 @@ def _payload() -> str:
         "alltime": alltime,
         "value_season": pool.get("value_season", ""),
         "abbrs": abbrs,
-        "colors": {a: TEAM_HEX[a] for a in abbrs},
-        # the second colour, for the board's two-colour wash (teamWash)
-        "colors2": {a: TEAM_HEX_2[a] for a in abbrs},
-        "names": {a: names.get(a, a) for a in abbrs},
+        # Today's 30, then the teams an all-time season may have been played
+        # for that no longer exist by that name (SEA, NJN, the Bobcats as CHB:
+        # utils.team_identity): every season is washed in its own team's
+        # colours and named in its tooltip. colors2 is the wash's second colour.
+        "colors": {**{a: TEAM_HEX[a] for a in abbrs}, **HIST_TEAM_HEX},
+        "colors2": {**{a: TEAM_HEX_2[a] for a in abbrs}, **HIST_TEAM_HEX_2},
+        "names": {**{a: names.get(a, a) for a in abbrs}, **HIST_TEAM_NAMES},
     }, separators=(",", ":"))
 
 
@@ -126,7 +141,7 @@ _LIGHT = """--panel:#ffffff;--card:#f7f8fa;--line:#e3e6eb;--track:#eceef2;
 _html = ((_ROOT / "templates" / "redraft.html").read_text()
          .replace("__THEME__", _DARK)
          .replace("__THEME_LIGHT__", _LIGHT)
-         .replace("__DATA__", script_json(_payload())))
+         .replace("__DATA__", script_json(_payload(_dt.date.today().isoformat()))))
 components.html(_html, height=980, scrolling=False)
 
 from utils import render_footer  # noqa: E402

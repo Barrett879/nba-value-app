@@ -93,7 +93,7 @@ def test_the_page_lays_today_over_the_pool():
     src = PAGE.read_text(encoding="utf-8")
     assert "redraft_today(pool[\"players\"], build_ranked_blended(SEASONS[0])," in src
     assert '"players": players,' in src and '"players": pool["players"]' not in src
-    assert '"colors2": {a: TEAM_HEX_2[a] for a in abbrs},' in src
+    assert '"colors2": {**{a: TEAM_HEX_2[a] for a in abbrs}, **HIST_TEAM_HEX_2},' in src
     # its per_game literal is registered, so a version bump moves it too
     nightly = (ROOT / "scripts" / "nightly.py").read_text(encoding="utf-8")
     assert '("pages/Redraft.py",' in nightly
@@ -125,8 +125,11 @@ def test_the_wash_is_the_trade_machines_own():
     assert _block(rd, "function _lum(hex){") == _block(tm, "function _lum(hex){")
     for line in (":root{--sheen:12%;--sheen-mid:6%}", "body.light{--sheen:60%;--sheen-mid:32%}"):
         assert line in rd and line in tm
-    # the pool wears the ORIGINAL team, a drafted slot the NEW one
-    assert 'state.mode === "cur" ? fillOf(p.t25) : ""' in rd
+    # the pool wears the ORIGINAL team (today's, or in all-time the team of
+    # that season: tests/test_redraft_alltime_teams.py), a drafted slot the NEW one
+    # (a Today player with no roster spot wears none: test_redraft_alltime_teams)
+    assert "const teamOf = p => p.yr ? p.tm : (p.off ? null : p.t25);" in rd
+    assert "${fillOf(teamOf(p))}>" in rd
     assert '<div class="slot${k}"${fillOf(state.order[tm])}' in rd
 
 
@@ -182,9 +185,9 @@ def _data():
            for i in range(40)]
     cur[3]["bsyr"] = "2025-26"          # has not played this season
     cur[4]["proj"] = True               # salary is the model's estimate
-    alltime = [{"n": "MJ", "yr": "1990-91", "bs": 60.0, "sal": 59.0},
-               {"n": "MJ", "yr": "1995-96", "bs": 58.0, "sal": 59.0},
-               {"n": "Bird", "yr": "1985-86", "bs": 55.0, "sal": 50.0}]
+    alltime = [{"n": "MJ", "yr": "1990-91", "bs": 60.0, "sal": 59.0, "tm": "CHI"},
+               {"n": "MJ", "yr": "1995-96", "bs": 58.0, "sal": 59.0, "tm": "CHI"},
+               {"n": "Bird", "yr": "1985-86", "bs": 55.0, "sal": 50.0, "tm": "BOS"}]
     return {"cfg": {"min_team_salary": 1, "cap": 2, "tax_line": 3, "apron1": 4, "apron2": 5},
             "abbrs": abbrs, "colors": dict(TEAM_HEX), "colors2": dict(TEAM_HEX_2),
             "names": {a: a for a in abbrs}, "players": cur, "alltime": alltime}
@@ -308,12 +311,13 @@ o.poolOwn = pool.includes(`<tr data-pick="P6"${fillOf(DATA.players[6].t25)}>`);
 o.lyr = /<span class="lyr"[^>]*>2025-26<\/span>/.test(pool);
 o.lyrOnce = (pool.match(/class="lyr"/g) || []).length;
 state.mode = "all"; syncRosters();
-o.allTimeWash = poolPanel().includes("--pw:");
+o.allTimeWash = poolPanel().includes(`<tr data-pick="Bird|1985-86"${fillOf("BOS")}>`);
 JSON.stringify(o);
 """
     got = _run(body, tmp_path, "cards")
+    # all-time: the team he played that season for (Barrett, 2026-12-10)
     assert got == {"slotNew": True, "slotOld": False, "poolOwn": True, "lyr": True,
-                   "lyrOnce": 1, "allTimeWash": False}
+                   "lyrOnce": 1, "allTimeWash": True}
 
 
 def test_the_picker_lists_the_order_and_the_rest(tmp_path):

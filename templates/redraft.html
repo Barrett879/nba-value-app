@@ -222,15 +222,26 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
    player: it is a thing you are choosing between, so it has to be as readable
    as what it is being compared against. Only the tint and the small elbow mark
    it as belonging to the row above. */
-.ptable tr.alt{background:var(--tintz)}
+.ptable tr.alt{background-color:var(--tintz)}
 .ptable tr.alt .pn{padding-left:1.15rem;position:relative}
 .ptable tr.alt .pn::before{content:"";position:absolute;left:.35rem;top:50%;
   width:.45rem;height:1px;background:var(--fg5);opacity:.55}
-.ptable tr.alt.on{background:var(--tintg);box-shadow:inset 2px 0 0 var(--teal)}
+/* the chosen season's teal edge sits on its first cell, which a phone
+   freezes over the row (and would hide an edge drawn on the row) */
+.ptable tr.alt.on td:first-child{box-shadow:inset 2px 0 0 var(--teal)}
+@media(max-width:700px){
+  .ptable tr.alt.on td:first-child{box-shadow:inset 2px 0 0 var(--teal),inset -1px 0 0 var(--line)}
+}
+/* An expanded season wears its own team's colours (all-time: Jordan's 2001-02
+   is a Wizard's), so background-COLOR, never the shorthand, which would wipe
+   the wash; the chosen one is marked by the teal edge and "using", and only an
+   unwashed row (no team) still takes the teal tint. Both labels are --fg2 and
+   --fg1 because they sit on team colours: --fg5 and teal fall below 3:1. */
+.ptable tr.alt.on:not([style*="--pw"]){background-color:var(--tintg)}
 .ptable .best,.ptable .picked{font-size:.56rem;font-weight:800;margin-left:.3rem;
   letter-spacing:.03em;text-transform:uppercase}
-.ptable .best{color:var(--fg5)}
-.ptable .picked{color:var(--teal)}
+.ptable .best{color:var(--fg2)}
+.ptable .picked{color:var(--fg1)}
 .ptable .tw{color:var(--fg2);font-size:.62rem}
 /* "Today" numbers that are last season's: he has not played this one */
 .ptable .lyr{flex:0 0 auto;color:var(--fg2);font-size:.58rem;font-weight:800;
@@ -490,6 +501,21 @@ const fillOf = team => {
   const w = team ? teamWash(team) : "";
   return w ? ` style="--pw:${w};--pws:${teamSolid(team)}"` : "";
 };
+// The team a pool row is coloured by: today's for a Today row, and for an
+// all-time season the team he played it for (p.tm, utils.team_identity: a
+// 1995-96 Sonic is SEA, a traded season the team he played most games for).
+const teamOf = p => p.yr ? p.tm : (p.off ? null : p.t25);
+// the colours in words, for tooltips: "Michael Jordan, 1987-88 Chicago Bulls".
+// A Today player with no roster spot (p.off, utils.roster_status) wears no
+// team and says so: "Lonzo Ball, free agent", not the team that let him go.
+const teamName = p => { const tm = teamOf(p); return tm ? (NAMES[tm] || tm) : ""; };
+const whoTitle = p => {
+  if (!p.yr && p.off) return `${p.n}, ${p.off}`;
+  const nm = teamName(p);
+  return nm ? `${p.n}, ${p.yr ? p.yr + " " : ""}${nm}` : p.n;
+};
+// Search ignores accents on both sides: "jokic" finds Jokić, "sengun" Şengün
+const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const ORD = n => n + (["th","st","nd","rd"][(n % 100 - n % 10 !== 10) * (n % 10)] || "th");
 const byId = {};
@@ -735,7 +761,7 @@ const sortKey = () => !state.money && state.sort === "sal" ? "bs" : state.sort;
 // years in all-time mode and null in this-league mode, where a player has one.
 function poolRows(){
   const spent = takenNames();
-  const q = state.q.trim().toLowerCase();
+  const q = fold(state.q.trim());
   const k = sortKey();
   const cmp = (av, bv) => {
     if (av == null && bv == null) return 0;
@@ -743,7 +769,7 @@ function poolRows(){
     if (bv == null) return -1;
     return state.desc ? bv - av : av - bv;
   };
-  const matches = p => (!q || p.n.toLowerCase().includes(q))
+  const matches = p => (!q || fold(p.n).includes(q))
     && (!state.pos || (p.pos || "").split("/").includes(state.pos));
   const keep = p => !spent.has(lockOf(p)) && matches(p);
 
@@ -807,9 +833,11 @@ function poolPanel(){
 
   for (const {p, seasons, best} of rows.slice(0, CAP)){
     const open = !!state.open[p.n], more = seasons && seasons.length > 1;
-    // Today: his ORIGINAL team's colours, until a team drafts him (see .slot)
-    h += `<tr data-pick="${esc(idOf(p))}"${full ? ' class="cant"' : ""}${state.mode === "cur" ? fillOf(p.t25) : ""}>
-      <td title="${esc(p.n)}"><span class="pn"><span class="grip" title="Drag into a slot"></span>${face(p)}<b>${esc(p.n)}</b>${p.tw ? '<span class="tw">two-way</span>' : ""}${
+    // His team's colours until a team drafts him (see .slot): today's team in
+    // Today, in all-time the team he played that season for (Barrett,
+    // 2026-12-10: "color the all time players by their team that season")
+    h += `<tr data-pick="${esc(idOf(p))}"${full ? ' class="cant"' : ""}${fillOf(teamOf(p))}>
+      <td title="${esc(whoTitle(p))}"><span class="pn"><span class="grip" title="Drag into a slot"></span>${face(p)}<b>${esc(p.n)}</b>${p.tw ? '<span class="tw">two-way</span>' : ""}${
         p.bsyr ? `<span class="lyr" title="He has not played this season, so these are his ${esc(p.bsyr)} numbers">${esc(p.bsyr)}</span>` : ""}${
         more ? `<button class="yrs${open ? " on" : ""}" data-yrs="${esc(p.n)}"
           title="${open ? "Hide" : "Compare"} his ${seasons.length} seasons">${seasons.length} yrs</button>` : ""}</span></td>
@@ -818,8 +846,8 @@ function poolPanel(){
     if (open && more){
       for (const s of seasons){
         const isShown = s === p, isBest = s === best;
-        h += `<tr class="alt${isShown ? " on" : ""}" data-pick="${esc(idOf(s))}"
-          title="Click to use ${esc(s.yr)} for ${esc(s.n)}, or drag it straight into a slot">
+        h += `<tr class="alt${isShown ? " on" : ""}" data-pick="${esc(idOf(s))}"${fillOf(teamOf(s))}
+          title="Click to use ${esc(s.yr)}${teamName(s) ? " (" + esc(teamName(s)) + ")" : ""} for ${esc(s.n)}, or drag it straight into a slot">
           <td><span class="pn"><span class="grip" title="Drag into a slot"></span>${face(s)}<b>${esc(s.n)}</b>${
             isBest ? '<span class="best">best</span>' : ""}${
             isShown && !isBest ? '<span class="picked">using</span>' : ""}</span></td>

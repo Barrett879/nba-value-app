@@ -11,8 +11,16 @@ player in 1990-91, so he is paid what the best-paid player of 2025-26 is paid;
 so is LeBron in 2012-13; so is Jokic in 2025-26. Eras stop arguing about
 inflation and a 1991 pick costs what it was worth.
 
+Each season also carries `tm`, the team it was played for (utils.team_identity:
+the city and name of THAT season, so a 1995-96 Sonic is SEA, not OKC), which the
+board colours it by. A traded player's season belongs to the team he played the
+most games for (utils.primary_team), read from data/traded_stints.csv
+(scripts/build_traded_stints.py): the pooled board's own Team cannot say, as it
+reads 2TM before 1996-97 and the team he finished with after.
+
 Usage:  python -u scripts/build_redraft_alltime.py
 """
+import csv
 import json
 import sys
 from pathlib import Path
@@ -22,16 +30,68 @@ import pandas as pd
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-from utils import (all_seasons_path, NameIndex, _headshot_id_map)   # noqa: E402
+from utils import (all_seasons_path, NameIndex, _headshot_id_map,   # noqa: E402
+                   normalize, primary_team, team_identity)
 
 LADDER_SEASON = "2025-26"
 PER_SEASON = 40           # deep enough for a 30-team draft, small enough to ship
 OUT = ROOT / "cache" / "redraft_alltime_v1.json"
+STINTS = ROOT / "data" / "traded_stints.csv"
+AMBIGUOUS = "ambiguous"
+
+
+def load_stints() -> dict:
+    """season -> NameIndex(name -> that player's stints, in the order he played
+    them) for every traded player in data/traded_stints.csv. Two traded players
+    sharing a name in one season map to AMBIGUOUS rather than to either."""
+    if not STINTS.exists():
+        return {}
+    by = {}
+    with STINTS.open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            by.setdefault(r["season"], {}).setdefault(r["bref_id"], []).append(r)
+    out = {}
+    for season, players in by.items():
+        named = {}
+        for st in players.values():
+            st.sort(key=lambda r: int(r["stint"]))
+            named.setdefault(normalize(st[0]["player"]), []).append(st)
+        ix = NameIndex()
+        for group in named.values():
+            ix.add(group[0][0]["player"], group[0] if len(group) == 1 else AMBIGUOUS)
+        out[season] = ix
+    return out
+
+
+def season_team(name: str, season: str, board_team, board_gp, stints: dict):
+    """(tm, how) for one player-season: the stints' main team when he was
+    traded, else the board's Team. how is "board", "stints", or why neither.
+
+    Stints found by NAME must add up to the board's games for that season,
+    which is what stops a namesake's trade from recolouring a man who stayed
+    put; when they do not, the board's Team stands and the reason is printed."""
+    st = stints.get(season)
+    mine = st.get(name) if st is not None else None
+    if mine == AMBIGUOUS:
+        return team_identity(board_team, season), "ambiguous name in the stints"
+    if mine:
+        if sum(int(r["g"]) for r in mine) != int(board_gp):
+            return team_identity(board_team, season), "stints disagree with the board's games"
+        return team_identity(primary_team(mine), season), "stints"
+    tm = team_identity(board_team, season)
+    if tm is None:
+        return None, ("no stints for this season" if st is None
+                      else "traded, but no stints under this name")
+    return tm, "board"
 
 
 def main():
     df = pd.read_parquet(all_seasons_path(500))
     df = df[df["score_rank"].notna() & df["barrett_score"].notna()]
+    # Complete seasons only, through the ladder season. The board also holds
+    # the season being played, whose ranks move every night, and this file is
+    # not rebuilt nightly: it would freeze one night's half-season.
+    df = df[df["Season"] <= LADDER_SEASON]
 
     # the ladder: 2025-26 salaries, richest first. Rank r is paid ladder[r-1].
     cur = df[df["Season"] == LADDER_SEASON]
@@ -95,7 +155,14 @@ def main():
         print(f"  no box scores cached for {len(missing)} season(s): "
               f"{', '.join(missing[:6])}", flush=True)
 
-    out = []
+    stints = load_stints()
+    missing_stints = sorted(set(df["Season"]) - set(stints))
+    if missing_stints:
+        print(f"  WARNING: no traded stints for {len(missing_stints)} season(s) "
+              f"({', '.join(missing_stints[:6])}): a traded player there keeps the "
+              f"board's team. Run scripts/build_traded_stints.py --seasons ...", flush=True)
+
+    out, how = [], {}
     for season, grp in df.groupby("Season"):
         grp = grp.nsmallest(PER_SEASON, "score_rank")
         bx = box_by_season.get(season)
@@ -105,6 +172,8 @@ def main():
                 continue                       # deeper than the league pays
             name = str(r.Player)
             b = (bx.get(name) if bx else None) or {}
+            tm, why = season_team(name, season, r.Team, r.GP, stints)
+            how.setdefault(why, []).append(f"{name} {season}")
             out.append({
                 "n": name,
                 "yr": season,
@@ -116,6 +185,7 @@ def main():
                 "dleb": (None if r.d_lebron != r.d_lebron else round(float(r.d_lebron), 1)),
                 "gp": int(r.GP), "mpg": round(float(r.MPG), 1),
                 "pid": heads.get(name),
+                "tm": tm,
             })
 
     out.sort(key=lambda p: -p["bs"])
@@ -128,6 +198,9 @@ def main():
           f"{kb:.0f}KB)", flush=True)
     for p in out[:3]:
         print(f"    {p['n']} {p['yr']}  rank {p['rank']} -> ${p['sal']}M", flush=True)
+    for why, who in sorted(how.items()):
+        print(f"  team from {why}: {len(who)}"
+              + ("" if why in ("board", "stints") else f"  ({', '.join(who[:8])})"), flush=True)
 
 
 if __name__ == "__main__":
