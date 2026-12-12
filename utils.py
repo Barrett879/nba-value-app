@@ -12035,6 +12035,12 @@ def trade_exception_live(expires, today: str) -> bool:
 # counterpart.
 JAN15_RULE_CSV = "jan15_trade_rule_2026_27.csv"
 
+# Players acquired by trade in the league year the Trade Machine runs on, with
+# each trade's official date: the engine's two-month aggregation freeze
+# (trade_rules._frozen_at / _match_plan). Another league-year file:
+# docs/season_rollover.md says what the next one starts with.
+TRADE_ACQUISITIONS_CSV = "trade_acquisitions_2026_27.csv"
+
 
 def jan15_raises(rule_rows, signing_rows) -> dict:
     """{team: NameIndex(player -> first-year raise in percent)} for every

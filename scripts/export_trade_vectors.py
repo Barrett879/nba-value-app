@@ -291,6 +291,298 @@ for label, legs, unknown_expected in [
     assert ("STEPIEN_UNKNOWN" in vec["note_codes"]) is unknown_expected, (label, vec)
     vectors.append(vec)
 
+# ── spec 1.11: the two-month aggregation freeze on a player acquired by trade ──
+# Frozen only for AGGREGATION (spec 3.1): a frozen player matched alone is fine.
+# Each case pins the Python verdict it exports, so the JS port must agree on it.
+# New Orleans at $195.0M sends Porter Jr. (acquired 2026-12-11) and Jones;
+# Lakers at $205.0M send Reaves and Vanderbilt (Barrett's trade, 2026-12-11).
+def _freeze_case(label, nop_out, lal_out, date, expect_wait):
+    a, b = team("NOP", 195.0, roster=14), team("LAL", 205.0, roster=14)   # room for a 2-for-1
+    swap(a, b, nop_out, lal_out)
+    vec = V(f"aggregation freeze: {label}", a, b, date=date)
+    assert ("AGGREGATION_WAIT" in vec["violation_codes"]) is expect_wait, (label, vec)
+    vectors.append(vec)
+
+MPJ = lambda: TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11")
+_freeze_case("each matched alone is not aggregation",
+             [MPJ(), TradePlayer("Herbert Jones", 14.9)],
+             [TradePlayer("Austin Reaves", 41.2), TradePlayer("Jarred Vanderbilt", 12.4)],
+             "2026-12-20", False)
+_freeze_case("combined for one player waits",
+             [MPJ(), TradePlayer("Herbert Jones", 14.9)],
+             [TradePlayer("Big Salary", 55.0)], "2026-12-20", True)
+_freeze_case("the day before the deadline clears the carve-out",
+             [MPJ(), TradePlayer("Herbert Jones", 14.9)],
+             [TradePlayer("Big Salary", 55.0)], "2027-02-10", False)
+_freeze_case("two days before the deadline still waits",
+             [MPJ(), TradePlayer("Herbert Jones", 14.9)],
+             [TradePlayer("Big Salary", 55.0)], "2027-02-09", True)
+_freeze_case("acquired after Dec 16 has no carve-out",
+             [TradePlayer("Late Arrival", 40.81, acquired_date="2026-12-20"),
+              TradePlayer("Herbert Jones", 14.9)],
+             [TradePlayer("Big Salary", 55.0)], "2027-02-10", True)
+_freeze_case("two months on, aggregation is open",
+             [TradePlayer("Nique Clifford", 3.2634, acquired_date="2026-11-08"),
+              TradePlayer("Filler", 9.0)],
+             [TradePlayer("Mid Salary", 14.0)], "2027-01-08", False)
+_freeze_case("a throw-in the others cover is not aggregated",
+             [TradePlayer("Small Frozen", 2.0, acquired_date="2026-12-11"),
+              TradePlayer("Big Free", 40.0)],
+             [TradePlayer("Incoming", 45.0)], "2026-12-20", False)
+_freeze_case("one frozen player alone is no aggregation",
+             [MPJ()], [TradePlayer("Austin Reaves", 41.2)], "2026-12-20", False)
+# one outgoing salary may take back two players: Porter's $51.26M covers both
+_freeze_case("one frozen salary taking back two is not aggregation",
+             [MPJ(), TradePlayer("Throw-in", 2.6)],
+             [TradePlayer("Austin Reaves", 41.2), TradePlayer("Six Million", 6.0)],
+             "2026-12-20", False)
+# ...but no more than it covers alone: $53.2M needs the throw-in's $2.6M with it
+_freeze_case("a frozen salary covers only what it matches alone",
+             [MPJ(), TradePlayer("Throw-in", 2.6)],
+             [TradePlayer("Austin Reaves", 41.2), TradePlayer("Twelve Million", 12.0)],
+             "2026-12-20", True)
+# the others alone, with their idle teammates combined: $4.0M takes one $8.2M,
+# the two $2.0Ms together the other; all three combined would fall short
+_freeze_case("the others alone and their idle teammates combined",
+             [TradePlayer("Frozen Throw-in", 1.0, acquired_date="2026-12-11"),
+              TradePlayer("Four", 4.0), TradePlayer("Two A", 2.0), TradePlayer("Two B", 2.0)],
+             [TradePlayer("Eight A", 8.2), TradePlayer("Eight B", 8.2)], "2026-12-20", False)
+# the others all combined: $30.0M and $4.0M together take $40.1M and $2.0M,
+# though the $4.0M alone on the $2.0M would strand $40.1M with the $30.0M
+_freeze_case("the others all combined, past a frozen throw-in",
+             [TradePlayer("Frozen Throw-in", 0.5, acquired_date="2026-12-11"),
+              TradePlayer("Thirty", 30.0), TradePlayer("Four", 4.0)],
+             [TradePlayer("Forty", 40.1), TradePlayer("Two", 2.0)], "2026-12-20", False)
+# alone and short, it is a matching problem, not a combining one
+_freeze_case("a lone frozen player who cannot match is no freeze",
+             [MPJ()], [TradePlayer("Sixty Million", 60.0)], "2026-12-20", False)
+# a two-way's salary never matches (1.8), so he is never the one combined
+_freeze_case("a two-way is never frozen",
+             [TradePlayer("Two-Way", 0.6, two_way=True, acquired_date="2026-12-11"),
+              TradePlayer("Ten A", 10.0), TradePlayer("Ten B", 10.0)],
+             [TradePlayer("Thirty-Five", 35.0)], "2026-12-20", False)
+
+# The second-apron ban asks the same kind of question (_aggregation_needed):
+# one $20.0M salary takes back $10.0M and $9.5M, the $1.0M rides along.
+a, b = team("DEN", 230.0), team("BKN", 170.0)
+swap(a, b, [TradePlayer("O1", 20.0), TradePlayer("O2", 1.0)],
+           [TradePlayer("I1", 10.0), TradePlayer("I2", 9.5)])
+vec = V("apron2 one salary taking back two is not aggregation", a, b)
+assert "APRON2_AGGREGATION" not in vec["violation_codes"], vec
+vectors.append(vec)
+
+# ── the 2026-12-11 review: real trades, real payrolls ─────────────────────
+# Each pins a verdict the frozen-first packing got wrong, or a hard cap it
+# lost. New Orleans' committed payroll is $195.119M; salaries as on the page.
+def _real(label, a, b, date="2026-12-20", wait=None, has=(), lacks=()):
+    vec = V(f"freeze review: {label}", a, b, date=date)
+    if wait is not None:
+        assert ("AGGREGATION_WAIT" in vec["violation_codes"]) is wait, (label, vec)
+    assert set(has) <= set(vec["note_codes"]) and not set(lacks) & set(vec["note_codes"]), (label, vec)
+    vectors.append(vec)
+
+GREEN = lambda: TradePlayer("Jalen Green", 36.25, acquired_date="2026-12-03")
+MANN = lambda: TradePlayer("Terance Mann", 15.5, acquired_date="2026-12-11")
+JONES = lambda: TradePlayer("Herbert Jones", 14.9)
+# Green alone takes Daniels and Dort ($42.7M of his $45.5M); Jones and Fears
+# together take Johnson. The packing gave Green Johnson first: "Works from Feb 3"
+a, b = team("NOP", 195.119, roster=14), team("ATL", 180.0, roster=14)
+swap(a, b, [GREEN(), JONES(), TradePlayer("Jeremiah Fears", 7.9)],
+     [TradePlayer("Jalen Johnson", 30.0), TradePlayer("Dyson Daniels", 25.0),
+      TradePlayer("Luguentz Dort", 17.7)])
+_real("Green alone takes two, the others take one", a, b, wait=False)
+# above the first apron, flat: Murray's $32.8M takes both $16.4Ms, Brooks the $21.0M
+a, b = team("PHX", 210.307, roster=14), team("ATL", 170.0, roster=14)
+swap(a, b, [TradePlayer("Dejounte Murray", 32.8, acquired_date="2026-12-03"),
+            TradePlayer("Dillon Brooks", 21.0)],
+     [TradePlayer("CJ McCollum", 21.0), TradePlayer("Luguentz Dort", 16.4),
+      TradePlayer("Nickeil Alexander-Walker", 16.4)])
+_real("Murray alone takes two at 100%", a, b, wait=False)
+# Mann alone takes Adams and Sheppard ($24.1M of $24.6M), Jones takes Eason
+a, b = team("NOP", 195.119, roster=14), team("HOU", 180.0, roster=15)
+swap(a, b, [MANN(), JONES()],
+     [TradePlayer("Tari Eason", 14.1), TradePlayer("Steven Adams", 13.0),
+      TradePlayer("Reed Sheppard", 11.1)])
+_real("Mann alone takes two, Jones one", a, b, wait=False)
+# only Green's freeze holds this up: Green and Jones cover $64.1M, Mann and
+# Jones $39.5M; the wait names Green alone (message pinned in the tests)
+a, b = team("NOP", 195.119, roster=14), team("BOS", 190.0, roster=14)
+swap(a, b, [GREEN(), MANN(), JONES()], [TradePlayer("Jayson Tatum", 58.5)])
+_real("only the freeze that holds it up", a, b, wait=True)
+# ...and the later freeze can be the one: Green alone covers the $45.0M, the
+# $35.0M needs Mann and Jones combined, so the wait names Mann (Feb 10)
+a, b = team("NOP", 195.119, roster=14), team("LAL", 170.0, roster=14)
+swap(a, b, [GREEN(), MANN(), JONES()], [TradePlayer("Forty-Five", 45.0), TradePlayer("Thirty-Five", 35.0)])
+_real("a later freeze holds it up", a, b, wait=True)
+# Barrett's trade at the real payrolls: Porter alone on Reaves takes back more
+# than 100% of his salary, the only way while he is frozen: first apron
+a, b = team("NOP", 195.119, roster=14), team("LAL", 200.911, roster=14)
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"), JONES()],
+     [TradePlayer("Austin Reaves", 41.24), TradePlayer("Jarred Vanderbilt", 12.4)])
+_real("Porter alone on Reaves is the expanded exception", a, b, date="2027-01-15",
+      wait=False, has=["HARDCAP_APRON1_FREEZE"], lacks=["HARDCAP_APRON2_AGG"])
+a, b = team("NOP", 195.119, roster=14), team("LAL", 200.911, roster=14)
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"), JONES()],
+     [TradePlayer("Austin Reaves", 41.24), TradePlayer("Jarred Vanderbilt", 12.4)])
+_real("from Feb 10 Porter and Jones combine within 100%", a, b, date="2027-02-10",
+      wait=False, has=["HARDCAP_APRON2_AGG"], lacks=["HARDCAP_APRON1_FREEZE"])
+# nothing frozen: $20.0M on $25.0M alone would be 125%, so the team combines
+# $30.0M for $29.0M instead, a second-apron hard cap (lost for a day on 2026-12-11)
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("A20", 20.0), TradePlayer("A10", 10.0)],
+     [TradePlayer("B25", 25.0), TradePlayer("B4", 4.0)])
+_real("combining within 100% beats a leg above it", a, b,
+      has=["HARDCAP_APRON2_AGG"], lacks=["HARDCAP_APRON1", "HARDCAP_APRON1_FREEZE"])
+# EXACT packing, where best fit is not: $8.0M takes $5.0M and $3.0M, $7.0M takes
+# $4.0M and $3.0M, each within 100%. Best fit, largest first, puts $5.0M on the
+# $7.0M and strands a $3.0M, and above the second apron that refused the trade.
+a, b = team("DEN", 230.0, roster=13), team("CHA", 130.0, roster=15)
+swap(a, b, [TradePlayer("Eight", 8.0), TradePlayer("Seven", 7.0)],
+     [TradePlayer("Five", 5.0), TradePlayer("Four", 4.0), TradePlayer("Three A", 3.0),
+      TradePlayer("Three B", 3.0)])
+vec = V("freeze review: an exact packing best fit misses is not aggregation", a, b, date="2026-12-20")
+assert "APRON2_AGGREGATION" not in vec["violation_codes"], vec
+vectors.append(vec)
+# above the second apron nothing may be combined, frozen or not: the ban, no wait
+a, b = team("PHX", 230.0, roster=14), team("CHA", 130.0, roster=14)
+swap(a, b, [TradePlayer("Frozen Ten", 10.0, acquired_date="2026-12-11"), TradePlayer("Eight", 8.0)],
+     [TradePlayer("Seventeen", 17.0)])
+vec = V("freeze review: above the second apron it is the ban, not a wait", a, b, date="2026-12-20")
+assert vec["violation_codes"].count("APRON2_AGGREGATION") == 1 and "AGGREGATION_WAIT" not in vec["violation_codes"], vec
+vectors.append(vec)
+
+# ── the second 2026-12-11 review ───────────────────────────────────────────
+# Each pins a sentence or verdict the first round of the freeze work got wrong.
+# tests/test_trade_vectors_js.py compares these SENTENCES between the engines.
+def _r3(label, *teams, date="2026-12-20", has=(), lacks=(), vio=(), text=(), notext=()):
+    vec = V(f"second review: {label}", *teams, date=date)
+    r = validate(Trade(teams=list(teams), trade_date=date), CFG)
+    words = " | ".join(x.message for x in r.violations + r.notes)
+    assert set(has) <= set(vec["note_codes"]) and not set(lacks) & set(vec["note_codes"]), (label, vec)
+    assert set(vio) <= set(vec["violation_codes"]), (label, vec)
+    assert all(s in words for s in text) and not any(s in words for s in notext), (label, words)
+    vectors.append(vec)
+
+# each named player with HIS day: Green's freeze ends Feb 3, Porter Jr.'s Feb 10;
+# both are needed apart, and New Orleans is already capped at the first apron
+a = team("NOP", 195.119, roster=14, hard_cap=CFG.apron1)
+b = team("SAS", 170.0, roster=13)
+swap(a, b, [GREEN(), TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+            TradePlayer("Terance Mann", 15.5), TradePlayer("Yves Missi", 3.5)],
+     [TradePlayer("Thirty", 30.1), TradePlayer("Forty-Nine", 48.9), TradePlayer("Eleven", 11.5)])
+_r3("each frozen player with his own day", a, b, date="2026-12-15", has=["HARDCAP_APRON1_FREEZE"],
+    text=["Jalen Green's salary cannot be combined with other salaries until 2027-02-03 and "
+          "Michael Porter Jr.'s until 2027-02-10",
+          "NOP is already hard-capped at the first apron ($209.0M) this season"])
+# where any one of several frees it, only those freed THAT day: F1's freeze
+# ended long before and freeing him changes nothing
+a, b = team("AAA", 190.0, roster=14), team("BBB", 150.0, roster=12)
+swap(a, b, [TradePlayer("F1", 1.0, acquired_date="2026-10-20"),
+            TradePlayer("F2", 10.0, acquired_date="2026-12-11"),
+            TradePlayer("F3", 10.0, acquired_date="2026-12-11"), TradePlayer("O", 10.0)],
+     [TradePlayer("Nineteen", 19.0)])
+_r3("only the players freed that day are named", a, b, date="2026-12-15",
+    has=["HARDCAP_APRON1_FREEZE"], text=["The salaries of F2 and F3 cannot be combined"], notext=["F1"])
+# within the $250K cushion the freeze's hard cap is contested, as HARDCAP_APRON1 says
+a, b = team("AAA", 190.0, roster=14), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Frozen Ten", 10.0, acquired_date="2026-12-11"), TradePlayer("Ten", 10.0)],
+     [TradePlayer("Ten Two", 10.2), TradePlayer("Nine Eight", 9.8)])
+_r3("a freeze's sliver inside the cushion is contested", a, b, has=["HARDCAP_APRON1_FREEZE"],
+    text=["(Within the $250K cushion this is contested"])
+# Barrett's trade with both teams' real hard caps: every note says it adds no new limit
+a = team("NOP", 195.119, roster=14, hard_cap=CFG.apron1)
+b = team("LAL", 200.911, roster=14, hard_cap=CFG.apron1)
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"), JONES()],
+     [TradePlayer("Austin Reaves", 41.24), TradePlayer("Jarred Vanderbilt", 12.4)])
+_r3("already hard-capped, the freeze and the take-back add nothing", a, b, date="2027-01-15",
+    has=["HARDCAP_APRON1_FREEZE", "HARDCAP_APRON1"],
+    text=["LAL is already hard-capped at the first apron ($209.0M) this season, so this adds no new limit."])
+a = team("NOP", 195.119, roster=14, hard_cap=CFG.apron1)
+b = team("LAL", 200.911, roster=14, hard_cap=CFG.apron1)
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"), JONES()],
+     [TradePlayer("Austin Reaves", 41.24), TradePlayer("Jarred Vanderbilt", 12.4)])
+_r3("already capped at the first apron, combining adds nothing", a, b, date="2027-02-10",
+    has=["HARDCAP_APRON2_AGG"],
+    text=["Aggregating salaries hard-caps NOP at the second apron ($221.7M) for the rest of the "
+          "season. NOP is already hard-capped at the first apron ($209.0M) this season"])
+# capped at the SECOND apron, a first-apron trigger is a new, lower limit: no clause
+a, b = team("AAA", 180.0, roster=14, hard_cap=CFG.apron2), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Twenty", 20.0)], [TradePlayer("Twenty-Eight", 28.0)])
+_r3("capped at the second apron, a first-apron cap is new", a, b, has=["HARDCAP_APRON1"],
+    notext=["already hard-capped"])
+# the other hard-cap notes on capped teams (offseason: a sign-and-trade is legal)
+a = team("AAA", 180.0, roster=14, hard_cap=CFG.apron1,
+         tpes=[TradeException(12.0, "Old Exception", prior_season=True)])
+b = team("BBB", 200.0, roster=14, hard_cap=CFG.apron2)
+swap(a, b, [TradePlayer("Ten", 10.0)],
+     [TradePlayer("Eleven", 11.0, via_tpe=True), snt_player("New Deal", 8.0, prior=7.5)])
+a.cash_in, b.cash_out = 1.0, 1.0
+_r3("every hard-cap note on a capped team", a, b, date=JULY,
+    has=["HARDCAP_APRON1_TPE", "HARDCAP_APRON1_SNT", "HARDCAP_APRON2_CASH", "HARDCAP_APRON2_SNT"],
+    text=["AAA is already hard-capped at the first apron ($209.0M)",
+          "BBB is already hard-capped at the second apron ($221.7M)"])
+# a team under the cap that takes back no more than its room allows absorbs
+# into room: no exception, nothing combined, nothing to wait for
+a = team("AAA", 160.0, roster=13, tpes=[TradeException(8.0, "Spare", prior_season=False)])
+b = team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Frozen Ten", 10.0, acquired_date="2026-12-11"), TradePlayer("Ten", 10.0)],
+     [TradePlayer("Nineteen Five", 19.5), TradePlayer("Into Exception", 6.0, via_tpe=True)])
+_r3("room absorbs it: no combining, no wait", a, b, lacks=["HARDCAP_APRON2_AGG"])
+assert "AGGREGATION_WAIT" not in vectors[-1]["violation_codes"], vectors[-1]
+# the arrivals that need no matching stay out of the freeze's question: one
+# into an exception, one at the minimum and a two-way (spec 1.7, 1.8, 2.x)
+a = team("NOP", 195.119, roster=12, two_way_size=2,
+         tpes=[TradeException(26.0, "Current", prior_season=False)])
+b = team("LAL", 200.911, roster=15, two_way_size=3)
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"), JONES()],
+     [TradePlayer("Austin Reaves", 41.24), TradePlayer("Into Exception", 25.0, via_tpe=True),
+      TradePlayer("Minimum", 2.3, signed_via="min"), TradePlayer("Two-Way", 0.6, two_way=True)])
+_r3("an arrival into an exception is not matched", a, b, has=["HARDCAP_APRON1_FREEZE"])
+assert vectors[-1]["legal"] and "AGGREGATION_WAIT" not in vectors[-1]["violation_codes"], vectors[-1]
+# one frozen salary alone takes back $50.9M of its $51.26M: counted in, the
+# minimum arrival or the two-way would overflow it and read as a wait
+a = team("AAA", 170.0, roster=12, two_way_size=2,
+         tpes=[TradeException(26.0, "Current", prior_season=False)])
+b = team("BBB", 180.0, roster=15, two_way_size=3)
+swap(a, b, [TradePlayer("Frozen Forty", 40.81, acquired_date="2026-12-11")],
+     [TradePlayer("Fifty-Nine", 50.9), TradePlayer("Into Exception", 25.0, via_tpe=True),
+      TradePlayer("Minimum", 2.3, signed_via="min"), TradePlayer("Two-Way", 0.6, two_way=True)])
+_r3("arrivals at the minimum or on two-way deals are not matched", a, b, has=["HARDCAP_APRON1"])
+assert vectors[-1]["legal"] and "AGGREGATION_WAIT" not in vectors[-1]["violation_codes"], vectors[-1]
+# an exception gone by the trade date: Boston's Simons exception lapses Feb 5,
+# and a trade asked about Feb 10 (the day a freeze ends) has none to use
+a = team("NOP", 195.119, roster=14)
+b = team("BOS", 190.0, roster=14,
+         tpes=[TradeException(27.68, "Anfernee Simons", prior_season=True, expires="2027-02-05")])
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+            TradePlayer("Herbert Jones", 14.9, via_tpe=True)],
+     [TradePlayer("Fifty", 50.0)])
+_r3("an exception gone by the day is no exception", a, b, date="2027-02-10", vio=["TPE_NONE"],
+    text=["BOS's $27.68M Anfernee Simons exception (expired 2027-02-05) can no longer be used."])
+# ...still usable ON its last day
+a = team("NOP", 195.119, roster=14)
+b = team("BOS", 190.0, roster=14,
+         tpes=[TradeException(27.68, "Anfernee Simons", prior_season=True, expires="2027-02-05")])
+swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+            TradePlayer("Herbert Jones", 14.9, via_tpe=True)],
+     [TradePlayer("Fifty", 50.0)])
+_r3("an exception is usable through its last day", a, b, date="2027-02-05", has=["TPE_ABSORB"])
+# a live exception too small, beside a lapsed one that would have taken him
+a = team("AAA", 190.0, roster=14)
+b = team("BBB", 190.0, roster=14,
+         tpes=[TradeException(3.0, "Small", prior_season=False),
+               TradeException(20.0, "Lapsed", prior_season=False, expires="2027-01-31"),
+               TradeException(4.0, "Too Small Anyway", prior_season=False, expires="2027-01-31")])
+swap(a, b, [TradePlayer("Twelve", 12.4, via_tpe=True)], [])
+_r3("a lapsed exception that would have fit is named", a, b, date="2027-02-02", vio=["TPE_FIT"],
+    text=["BBB's $20.00M Lapsed exception (expired 2027-01-31) can no longer be used."],
+    notext=["Too Small Anyway"])
+# a second-apron team taking salary back against a contract it signs and trades
+a, b = team("DEN", 230.0, roster=14), team("CHA", 130.0, roster=14)
+swap(a, b, [snt_player("Signed Here", 9.0, prior=8.5)], [TradePlayer("Eight", 8.0)])
+_r3("above the second apron an S&T salary is no matching credit", a, b, date=JULY,
+    vio=["APRON2_SNT_MATCH"], text=["cannot use Signed Here's outgoing salary"])
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "

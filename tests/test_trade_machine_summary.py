@@ -908,7 +908,7 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     S, html = out["S"], out["html"]
     text = _text(html)
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
-    assert S["plan"] == {"waive": [], "from": "2026-12-15"}
+    assert S["plan"] == {"waive": [], "from": "2026-12-15", "day": "2026-12-15"}
     # Barrett, 2026-12-10: "the 12/15 and waive should be bottom text and top
     # text should be conditional works", worded "After December 15th; ..."
     assert 'class="tsverdict soft"' in html
@@ -927,7 +927,7 @@ def test_a_trade_that_only_has_to_wait_reads_amber_with_its_day(tmp_path):
     # the Jan 15 rule (a Bird re-signing with a raise over 20%): next year's day
     out = _summary(tmp_path, _wait_league("2026-12-09", via="bird_resign", raise_pct=25.0),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
-    assert out["S"]["plan"] == {"waive": [], "from": "2027-01-15"}
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-01-15", "day": "2027-01-15"}
     assert '<div class="tsvs">After January 15th, 2027.</div>' in out["html"]
 
 
@@ -975,6 +975,15 @@ def test_a_wait_that_ends_after_a_window_closes_stays_red(tmp_path):
     assert 'class="tsverdict no"' in out["html"]
     # the wait itself is still a wait
     assert out["html"].count('class="vio soft"') == 1
+    # and the red verdict says why waiting does not fix it, dated (review,
+    # 2026-12-11: it listed only the amber wait under "doesn't work")
+    assert [(v["code"], v["message"]) for v in S["later"]] == [
+        ("SNT_SEASON", "On Dec 20: Sign-and-trades are only allowed before the regular season starts.")]
+    text = _text(out["html"])
+    assert "Why waiting does not fix it" in text
+    assert text.index("Why it doesn't work") < text.index("Why waiting does not fix it")
+    # a wait is no red chip on its team's card, and a later issue is not today's
+    assert "tsbad" not in out["html"]
 
 
 def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
@@ -991,9 +1000,147 @@ def test_a_rule_that_changes_with_the_season_is_not_a_wait(tmp_path):
     out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
     assert [v["code"] for v in out["S"]["violations"]] == ["ROSTER_MAX"]
     assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 1}],
-                                "from": None}
+                                "from": None, "day": None}
     text = _text(out["html"])
     assert '<div class="tsvs">AAA waives a player.</div>' in out["html"] and "July" not in text
+
+
+def test_a_wait_past_the_trade_deadline_works_after_the_season(tmp_path):
+    """Review, 2026-12-11: Cam Thomas (signed 2026-11-30) in any trade read
+    "Works from Feb 28, 2027", and the deadline is Feb 11: no trade can be made
+    that day. A wait that ends after the deadline is a trade for after the
+    season (the window reopens when the Finals end, in the same cap year), so
+    the engine is asked about the cap year's last day; `from` keeps the day
+    the waits end."""
+    out = _summary(tmp_path, _wait_league("2026-12-11", signed="2026-11-30"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["plan"] == {"waive": [], "from": "2027-02-28", "day": "2027-06-30", "late": True}
+    assert '<div class="tsvs">After the season.</div>' in html
+    # no day on which no trade can be made; the rule's own sentence keeps its date
+    assert "February 28" not in _text(html) and "Feb 28" not in _text(html)
+    assert "cannot be traded until 2027-02-28" in _text(html)
+    body = ("JSON.stringify([planTitle({waive:[],from:'2027-02-28',late:true},'2026-12-11'),"
+            "planTitle({waive:[{abbr:'AAA',two_way:false,n:1}],from:'2027-02-28',late:true},'2026-12-11'),"
+            "planWhen({waive:[{abbr:'AAA',two_way:false,n:1}],from:'2027-02-28',late:true},'2026-12-11')]);")
+    assert _run(_league(), body, tmp_path, "late_words") == [
+        "Works after the season", "Works after the season with a roster move",
+        "After the season; AAA waives a player"]
+    # the control: a wait that ends by the deadline keeps its day
+    out = _summary(tmp_path, _wait_league("2026-12-11", signed="2026-11-10"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10"}
+    assert '<div class="tsvs">After February 10th, 2027.</div>' in out["html"]
+    # the edge: a wait that ends ON deadline day is not late, and that day is
+    # the only one, so neither line says "from" or "After" (review, 2026-12-11)
+    out = _summary(tmp_path, _wait_league("2026-12-11", signed="2026-11-11"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-11", "day": "2027-02-11"}
+    assert '<div class="tsvs">On February 11th, 2027, deadline day.</div>' in out["html"]
+    body = ("JSON.stringify([planTitle({waive:[],from:'2027-02-11'},'2026-12-11'),"
+            "planTitle({waive:[{abbr:'AAA',two_way:false,n:1}],from:'2027-02-11'},'2026-12-11')]);")
+    assert _run(_league(), body, tmp_path, "deadline_day") == [
+        "Works on deadline day", "Works on deadline day with a roster move"]
+    # NOT HANDLED, pinned so a change is a decision: a trade dated after the
+    # deadline still names a day inside the closed window (docs/season_rollover.md)
+    out = _summary(tmp_path, _wait_league("2027-02-12", signed="2026-11-20"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-20", "day": "2027-02-20"}
+
+
+def test_good_to_know_describes_the_trade_on_the_day_it_works(tmp_path):
+    """A frozen player (acquired 2026-12-11) and a teammate for one $55.0M
+    player has to wait for his freeze, Feb 10. That day the two salaries are
+    combined within 100%, a second-apron hard cap: Good to know says so, though
+    today, while he cannot be combined, the engine reports no such note."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = "2026-12-11"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, _player("Jones", 14.9)], committed=195.119)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 55.0)], committed=205.0)
+    moves = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB"},
+             "P|BBB|Big Salary": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    S, res = out["S"], out["res"]
+    assert [v["code"] for v in S["violations"]] == ["AGGREGATION_WAIT"]
+    assert S["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10"}
+    today = {(n["code"], n["team"]) for n in res["notes"]}
+    shown = {(n["code"], n["team"]) for n in S["notes"]}
+    assert ("HARDCAP_APRON2_AGG", "AAA") not in today
+    assert ("HARDCAP_APRON2_AGG", "AAA") in shown
+    assert "Aggregating salaries hard-caps AAA at the second apron" in _text(out["html"])
+
+
+def test_a_late_trade_is_described_as_made_after_the_season(tmp_path):
+    """Review, 2026-12-11: a late plan's Good to know was computed on the day
+    its waits end, inside the closed window. A player acquired 2027-01-20 is
+    frozen until 2027-03-20, past the Feb 28 a signing waits for; after the
+    Finals he is free, the side combines within 100% and the cap is the second
+    apron, not the first."""
+    data = _wait_league("2027-01-25", signed="2026-11-30")
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = "2027-01-20"
+    fresh = data["teams"]["AAA"]["players"][0]
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, _player("Jones", 14.9), fresh],
+                                 committed=195.119)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Reaves Like", 41.24),
+                                                      _player("Vanderbilt Like", 12.4)],
+                                 committed=170.0, std=14)
+    moves = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB"},
+             "P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Reaves Like": {"to": "AAA"},
+             "P|BBB|Vanderbilt Like": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    S = out["S"]
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["plan"] == {"waive": [], "from": "2027-02-28", "day": "2027-06-30", "late": True}
+    shown = {(n["code"], n["team"]) for n in S["notes"]}
+    assert ("HARDCAP_APRON2_AGG", "AAA") in shown
+    assert ("HARDCAP_APRON1_FREEZE", "AAA") not in shown
+    # the control: on the day the waits end he is still frozen, the freeze note
+    body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(moves)
+            + ";const t=buildTrade();JSON.stringify(validateTrade({trade_date:'2027-02-28',"
+            "teams:t.teams}).notes.map(n=>n.code));")
+    assert "HARDCAP_APRON1_FREEZE" in _run(data, body, tmp_path, "late_control")
+
+
+def test_a_wait_that_outlasts_a_trade_exception_says_why_it_never_works(tmp_path):
+    """Review, 2026-12-11: Porter Jr. and Herbert Jones to Boston, Jones into the
+    $27.68M Anfernee Simons exception, read "Works from Feb 10, 2027", and Good
+    to know said Jones fits into that exception. It expires Feb 5. The engine
+    now knows each exception's last day: red, the wait still amber, and why."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = "2026-12-11"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, _player("Jones", 14.9)],
+                                 committed=195.119)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 55.0)],
+                                 committed=190.0)
+    data["teams"]["BBB"]["tpes"] = [{"amt": 27.68, "player": "Anfernee Simons", "prior": True,
+                                     "expires": "2027-02-05", "snt": False}]
+    moves = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB", "tpe": True},
+             "P|BBB|Big Salary": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    S, html, text = out["S"], out["html"], _text(out["html"])
+    assert [v["code"] for v in S["violations"]] == ["AGGREGATION_WAIT"]
+    assert S["plan"] is None and 'class="tsverdict no"' in html
+    assert [(v["code"], v["message"]) for v in S["later"]] == [(
+        "TPE_NONE", "On Feb 10, 2027: BBB has no outstanding trade exception to absorb Jones "
+        "into. BBB's $27.68M Anfernee Simons exception (expired 2027-02-05) can no longer be used.")]
+    assert "Why waiting does not fix it" in text and html.count('class="vio soft"') == 1
+    assert "Works from" not in text
+    # Good to know describes that day too: the exception it lacks is not
+    # said to take him, and combining the two salaries is the second-apron cap
+    shown = {(n["code"], n["team"]) for n in S["notes"]}
+    assert ("TPE_ABSORB", "BBB") not in shown and ("HARDCAP_APRON2_AGG", "AAA") in shown
+    assert ("TPE_ABSORB", "BBB") in {(n["code"], n["team"]) for n in out["res"]["notes"]}
+    # the control: the same exception lasting to Feb 10 works from that day
+    data["teams"]["BBB"]["tpes"][0]["expires"] = "2027-02-10"
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10"}
+    assert out["S"]["later"] == [] and "Why waiting" not in _text(out["html"])
 
 
 def _roster_league(std_bbb=15, tw_bbb=0, fresh=False):
@@ -1025,7 +1172,8 @@ def test_a_full_roster_is_a_roster_move_not_a_dead_trade(tmp_path):
     S, html = out["S"], out["html"]
     text = _text(html)
     assert [v["code"] for v in S["violations"]] == ["ROSTER_MAX"]
-    assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}], "from": None}
+    assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}], "from": None,
+                         "day": None}
     assert 'class="tsverdict soft"' in html and "Works with conditions" in text
     assert '<div class="tsvs">BBB waives a player.</div>' in html
     assert "What it needs first" in text and "Why it doesn't work" not in text
@@ -1046,7 +1194,7 @@ def test_a_full_set_of_two_ways_is_a_roster_move_too(tmp_path):
     out = _summary(tmp_path, _roster_league(tw_bbb=3), ["AAA", "BBB"], moves, html=True)
     assert [v["code"] for v in out["S"]["violations"]] == ["TWO_WAY_SLOTS"]
     assert out["S"]["plan"] == {"waive": [{"abbr": "BBB", "two_way": True, "n": 1}],
-                                "from": None}
+                                "from": None, "day": None}
     assert '<div class="tsvs">BBB waives a two-way player.</div>' in out["html"]
 
 
@@ -1056,7 +1204,7 @@ def test_a_wait_and_a_roster_move_together(tmp_path):
     text = _text(html)
     assert sorted(v["code"] for v in S["violations"]) == ["RECENTLY_SIGNED", "ROSTER_MAX"]
     assert S["plan"] == {"waive": [{"abbr": "BBB", "two_way": False, "n": 1}],
-                         "from": "2026-12-15"}
+                         "from": "2026-12-15", "day": "2026-12-15"}
     assert "Works with conditions" in text
     assert '<div class="tsvs">After December 15th; BBB waives a player.</div>' in html
     assert "What it needs first" in text and html.count('class="vio soft"') == 2

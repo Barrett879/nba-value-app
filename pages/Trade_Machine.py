@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import csv
+import datetime as _dt
 import json
 import re
 
@@ -21,7 +22,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
-                   NBA_DIVISIONS, JAN15_RULE_CSV, season_line,
+                   NBA_DIVISIONS, JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV, season_line,
                    _headshot_id_map, fetch_dlebron,
                    display_name, display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
@@ -255,6 +256,34 @@ def _payload(today: str) -> str:
                     "seasons": (r.get("seasons") or "").strip(),
                 })
 
+    # Players acquired BY TRADE this cap year, with the official date: the
+    # engine's two-month aggregation freeze (trade_rules._frozen_at and
+    # _match_plan) needs it, and every card carried null until 2026-12-11, so
+    # the rule never fired. Joined per team with NameIndex, like the years
+    # above; a `room` row (absorbed into cap space) is not frozen. Read last
+    # row first, because NameIndex keeps the first value it is given and the
+    # newest trade is the one that counts (a room row then holds None, so an
+    # older row cannot speak for him); a date that is not ISO is dropped
+    # rather than handed to the browser, whose engine compares dates as text
+    # (tests/test_aggregation_wait.py fails on either).
+    acquired: dict[str, NameIndex] = {}
+    acq_path = _ROOT / "data" / TRADE_ACQUISITIONS_CSV
+    if acq_path.exists():
+        with acq_path.open(encoding="utf-8") as f:
+            acq_rows = list(csv.DictReader(
+                x for x in f if x.strip() and not x.lstrip().startswith("#")))
+        for r in reversed(acq_rows):
+            when = (r.get("acquired") or "").strip()
+            if not (r.get("player") and r.get("team") and when):
+                continue
+            try:
+                if _dt.date.fromisoformat(when).isoformat() != when:
+                    continue
+            except ValueError:
+                continue
+            acquired.setdefault(r["team"].strip(), NameIndex()).add(
+                r["player"], None if (r.get("via") or "").strip() == "room" else when)
+
     teams = {}
     for abbr, t in teams_raw.items():
         players = []
@@ -314,6 +343,8 @@ def _payload(today: str) -> str:
                                else (sig or {}).get("via") or "standard"),
                 # only on the Jan 15 players, so 500-odd cards do not carry a null
                 **({"raise_pct": raise_pct} if raise_pct is not None else {}),
+                # only on a player acquired by trade this cap year, likewise
+                **({"acquired_date": _acq} if (_acq := (acquired.get(abbr) or NameIndex()).get(p["n"])) else {}),
             })
         players.sort(key=lambda x: -x["salary"])
         picks = []

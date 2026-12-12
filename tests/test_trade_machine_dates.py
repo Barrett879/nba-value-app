@@ -41,8 +41,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import utils  # noqa: E402
-from utils import (JAN15_RULE_CSV, NameIndex, jan15_raises,  # noqa: E402
-                   today_et, trade_exception_live)
+from utils import (JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV, NameIndex,  # noqa: E402
+                   display_name, jan15_raises, today_et, trade_exception_live)
 
 TEMPLATE = ROOT / "templates" / "trade_machine.html"
 UTC = dt.timezone.utc
@@ -162,6 +162,67 @@ def test_every_listed_player_has_a_dated_signing_and_a_raise_over_20_percent():
             f"{r['player']}: no signed_date, so the engine would never test him")
 
 
+def _month_moves_the_day(row: dict, today: str):
+    """For a real_signings row dated to the MONTH, the first day the engine
+    lets him be traded if he signed on its 1st and on its last day, when those
+    differ and the later is still ahead of `today`; else None. Asked of the
+    engine's own rule (trade_rules._tradeable_from) with the signing as the
+    page sends it (utils.trade_signing); a re-signing is asked both with and
+    without a raise over 20%, since the Jan 15 file says which."""
+    from trade_rules import CBAConfig, TradePlayer, _tradeable_from
+    cfg = CBAConfig.load("2026-27")
+    month = (row.get("signed_date") or "").strip()
+    if len(month) != 7:
+        return None
+    first, via = utils.trade_signing(row)
+    if first is None:
+        return None
+    y, m = int(month[:4]), int(month[5:])
+    last = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+    two_way = (row.get("type") or "").strip().lower() == "two-way"
+    for raise_pct in ((None, 21.0) if via == "bird_resign" else (None,)):
+        a, b = (_tradeable_from(TradePlayer(row["player"], 1.0, signed_date=d, signed_via=via,
+                                            raise_pct=raise_pct, two_way=two_way), cfg)[0]
+                for d in (first, last))
+        if a != b and b.isoformat() > today:
+            return a, b
+    return None
+
+
+def test_a_signing_month_never_moves_the_day_a_player_may_be_traded():
+    """Review, 2026-12-11: Kevin Porter Jr. (signed 2026-11-25) and Gabe Vincent
+    (2026-11-23) were stored as "2026-11". utils.trade_signing reads a month as
+    its 1st, so the page let both be traded from 2027-02-01, though their real
+    days fall after the 2027-02-11 deadline. A month is harmless only where
+    every day of it gives the engine the same answer, or where the answers are
+    all behind us. Today's date only lets this test pass MORE as time goes on:
+    a month that matters today fails it at once, never later on its own."""
+    today = today_et()
+    late = {r["player"]: _month_moves_the_day(r, today)
+            for r in _rows("data/real_signings_2026.csv")}
+    late = {k: v for k, v in late.items() if v}
+    assert not late, ("give these signings their exact day (signed_date YYYY-MM-DD); "
+                      f"read as the month's 1st, they move the day they may be traded: {late}")
+
+
+@pytest.mark.parametrize("row, moves", [
+    # the two rows the review found, as they were: the 1st gives Feb 1, the 30th Feb 28
+    ({"player": "Kevin Porter Jr.", "type": "new", "signed_date": "2026-11"},
+     (dt.date(2027, 2, 1), dt.date(2027, 2, 28))),
+    # a July free agent waits for Dec 15 whatever day he signed
+    ({"player": "July Signing", "type": "ufa", "signed_date": "2026-07"}, None),
+    # a July re-signing with a big raise waits for Jan 15 whatever the day
+    ({"player": "July Bird", "type": "resign", "signed_date": "2026-07"}, None),
+    # a two-way's 30 days move with the day, but every answer is long past
+    ({"player": "July Two-Way", "type": "two-way", "signed_date": "2026-07"}, None),
+    # an extension puts no wait on him; an exact day is never in doubt
+    ({"player": "Extended", "type": "extension", "signed_date": "2026-11"}, None),
+    ({"player": "Exact", "type": "new", "signed_date": "2026-11-25"}, None),
+])
+def test_the_month_check_on_planted_rows(row, moves):
+    assert _month_moves_the_day(row, "2026-12-11") == moves
+
+
 # ── the real payloads ────────────────────────────────────────────────────────
 
 def _lift_payload(page: str, stubs: dict, root: Path | None = None):
@@ -273,15 +334,23 @@ def _tripwired(build, dates) -> dict:
         net.append(url)
         raise requests.ConnectionError(f"blocked in a test: {url}")
 
+    import time
     before = _mtimes()
+    start = time.time_ns() - 2_000_000_000
     with pytest.MonkeyPatch.context() as m:
         m.setattr(requests.sessions.Session, "request", no_net)
         m.setattr(utils, "_refresh_in_background", lambda key, work: bg.append(key))
         m.setattr(utils, "_dc_fresh", lambda *a, **k: False)
         out = {d: json.loads(build(d)) for d in dates}
     after = _mtimes()
+    # A file the build wrote carries an mtime from during the build. Twice on
+    # 2026-12-11, under load, a file written minutes BEFORE the run (by the
+    # nightly, then by the vector exporter) was reported with its mtime
+    # unchanged to the nanosecond: the directory walk missed it on the way in,
+    # most likely while iCloud was syncing it. Such a listing gap is not a write.
     out["_tripwire"] = {"net": net, "bg": bg,
-                        "wrote": sorted(f for f in after if after[f] != before.get(f))}
+                        "wrote": sorted(f for f in after if after[f] != before.get(f)
+                                        and after[f] >= start)}
     return out
 
 
@@ -339,6 +408,77 @@ def test_no_one_else_gets_a_raise(tm):
     assert green and green["signed_via"] == "bird_resign" and "raise_pct" not in green
     post = next((p for p in teams["MEM"]["players"] if p["n"] == "Quinten Post"), None)
     assert post and post["signed_via"] == "standard" and "raise_pct" not in post
+
+
+ACQUISITIONS_CSV = TRADE_ACQUISITIONS_CSV
+
+
+def _acquisition_rows():
+    with (ROOT / "data" / ACQUISITIONS_CSV).open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(x for x in fh if x.strip() and not x.lstrip().startswith("#")))
+
+
+def test_a_trade_acquisition_reaches_its_card_with_the_date(tm):
+    """The engine's two-month aggregation freeze reads acquired_date; every card
+    sent null until 2026-12-11, so the rule never fired. Every non-room row of
+    the file reaches its card, and no other card carries a date. Keyed by the
+    roster's spelling (the card's `a` where it shows another), the spelling the
+    file keeps, so Herb Jones and Herbert Jones are one player here as they
+    are on the page (review, 2026-12-11: the two tests wanted opposite ones)."""
+    teams = tm["2026-12-20"]["teams"]
+    want = {(r["team"], r["player"]): r["acquired"] for r in _acquisition_rows()
+            if r["via"] != "room"}
+    got = {(abbr, p.get("a", p["n"])): p["acquired_date"] for abbr, t in teams.items()
+           for p in t["players"] if "acquired_date" in p}
+    assert got == want
+
+
+def _real_cards(teams: dict, abbr: str) -> list:
+    """A team's salaried standard contracts in the planted tree's team pages."""
+    return [p for p in teams[abbr]["players"]
+            if p.get("real", True) and p.get("salary") is not None and not p.get("two_way")]
+
+
+def test_the_page_reads_the_file_as_the_engine_needs_it(tmp_path):
+    """Planted rows, so this does not hang on who is on which team today. A
+    `room` row gives no date (absorbed into cap space, spec 1.11); of two rows
+    for one player and team the LAST counts, room or not (NameIndex keeps the
+    first value, and the page reads newest first); a date that is not ISO is
+    dropped, because the browser compares dates as text; a row may spell a
+    name either way. A missing file costs the rule, not the page."""
+    root = _planted_root(tmp_path)
+    teams = json.loads((root / "cache" / "team_pages.json").read_text())["teams"]
+    a, b, c, d = (p["n"] for p in _real_cards(teams, "NOP")[:4])
+    vteam, vroster = next((abbr, p["n"]) for abbr in sorted(teams) for p in _real_cards(teams, abbr)
+                          if abbr != "NOP" and display_name(p["n"]) != p["n"])
+    rows = [(a, "NOP", "2026-12-11", "room"),
+            (b, "NOP", "2026-12-03", "exception"), (b, "NOP", "2026-12-11", "room"),
+            (c, "NOP", "2026-12-03", "exception"), (c, "NOP", "2026-12-11", "exception"),
+            (d, "NOP", "2026/12/11", "exception"),
+            (display_name(vroster), vteam, "2026-12-08", "exception")]
+    head = "player,team,acquired,from,via,source\n"
+    body = "".join(f'"{n}",{t},{w},BKN,{v},planted\n' for n, t, w, v in rows)
+    path = root / "data" / ACQUISITIONS_CSV
+    path.unlink()
+    path.write_text("# planted\n" + head + body, encoding="utf-8")
+    out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, root), ["2026-12-20"])
+    assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+    got = {(abbr, p.get("a", p["n"])): p["acquired_date"]
+           for abbr, t in out["2026-12-20"]["teams"].items()
+           for p in t["players"] if "acquired_date" in p}
+    assert got == {("NOP", c): "2026-12-11", (vteam, vroster): "2026-12-08"}
+    path.unlink()
+    out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, root), ["2026-12-20"])
+    assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+    assert not [x["n"] for t in out["2026-12-20"]["teams"].values()
+                for x in t["players"] if "acquired_date" in x]
+
+
+def test_the_acquisitions_file_is_tracked_so_it_ships_with_the_code():
+    name = f"data/{ACQUISITIONS_CSV}"
+    tracked = subprocess.run(["git", "ls-files", "--", name], cwd=ROOT,
+                             capture_output=True, text=True).stdout.strip()
+    assert tracked == name, f"{name} is not tracked in git; commit it with the code"
 
 
 def test_the_jan15_file_is_tracked_so_it_ships_with_the_code():
@@ -503,6 +643,52 @@ def test_build_trade_sends_the_raise_and_the_engine_holds_him_to_jan_15(tmp_path
     assert got["dec14_no_raise"]["v"] == [UNTIL_DEC15]
     assert got["dec20_raise_20"]["v"] == []
     assert got["dec20_raise_20_1"]["v"] == [UNTIL_JAN15]
+
+
+MPJ_WAIT = ("Michael Porter Jr. was acquired on 2026-12-11 and cannot be combined "
+            "with other salaries until 2027-02-10.")
+
+
+def test_build_trade_sends_the_acquisition_date_and_the_engine_freezes_him(tmp_path):
+    """The page path, end to end in JavaScriptCore: a card's acquired_date goes
+    through the template's own buildTrade() into its validateTrade(). Porter
+    (acquired 2026-12-11) and Jones for a $55.0M player combines Porter, who
+    waits until Feb 10. The same cards without the date, which is what every
+    card sent before 2026-12-11, wait for nothing: the rule that never fired."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    engine = _lift(src, "function matchingLimit(out){",
+                   "return {legal:V.length===0,violations:V,notes:N,impact};\n}")
+    build = _lift(src, "function buildTrade(){",
+                  "return {trade_date:DATA.today,teams:picked().map(a=>tt[a])};\n}")
+    committed = _lift(src, "function committedOf(T){", "}")
+    state = _lift(src, "const state={teams:", "};")
+    picked = _lift(src, "const picked=()=>", ";")
+    out = {}
+    for label, extra in (("dated", {"acquired_date": "2026-12-11"}), ("undated", {})):
+        nop = _team("NOP", [dict({"n": "Michael Porter Jr.", "salary": 40.81, "two_way": False}, **extra),
+                            {"n": "Herbert Jones", "salary": 14.9, "two_way": False}])
+        lal = _team("LAL", [{"n": "Big Salary", "salary": 55.0, "two_way": False}])
+        nop["committed"], lal["committed"] = 195.119, 205.0
+        data = {"cfg": CFG_JSON, "today": "2026-12-20", "fas": {}, "teams": {"NOP": nop, "LAL": lal}}
+        js = ("const DATA = " + json.dumps(data) + ";\nconst CFG = DATA.cfg;\n"
+              + engine + "\n" + committed + "\n" + state + "\n" + picked + "\n" + build + "\n"
+              + 'state.teams=["NOP","LAL"];\n'
+              + 'state.moves={"P|NOP|Michael Porter Jr.":{to:"LAL"},"P|NOP|Herbert Jones":{to:"LAL"},'
+              + '"P|LAL|Big Salary":{to:"NOP"}};\n'
+              + "const t=buildTrade();\n"
+              + "JSON.stringify({sent:Object.fromEntries(t.teams.find(x=>x.abbr==='NOP')"
+              + ".out_players.map(p=>[p.name,p.acquired_date])),"
+              + "v:validateTrade(t).violations.filter(x=>x.code==='AGGREGATION_WAIT')"
+              + ".map(x=>x.message)});\n")
+        fp = tmp_path / f"acq_{label}.js"
+        fp.write_text(js, encoding="utf-8")
+        r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
+                           capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, f"JavaScriptCore failed:\n{r.stderr[-1500:]}"
+        out[label] = json.loads(r.stdout.strip())
+    assert out["dated"] == {"sent": {"Michael Porter Jr.": "2026-12-11", "Herbert Jones": None},
+                            "v": [MPJ_WAIT]}
+    assert out["undated"] == {"sent": {"Michael Porter Jr.": None, "Herbert Jones": None}, "v": []}
 
 
 @pytest.mark.parametrize("raise_pct, message", [

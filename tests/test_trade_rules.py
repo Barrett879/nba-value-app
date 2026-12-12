@@ -234,10 +234,20 @@ assert validate(two_team(a, b, date="2026-12-16"), CFG).legal
 print("ok  Dec 15 / Jan 15 timing")
 
 # ── aggregation wait (2 months, spec 1.11) ────────────────────────────────────
-a, b = team("IND", 170.0), team("CHA", 130.0)
-swap(a, b, [TradePlayer("A", 10.0, acquired_date="2026-07-01"),
-            TradePlayer("A2", 5.0)], [TradePlayer("B", 12.0)])
-assert "AGGREGATION_WAIT" in codes(validate(two_team(a, b, date="2026-08-15"), CFG))
+# Frozen for COMBINING only (spec 3.1, since 2026-12-11; a head count before).
+# A's $10.0M alone takes back up to $19.1M under IND's expanded matching, so
+# $12.0M waits for nothing; $22.0M needs both salaries, which combines A.
+# $12.0M on A alone is 120% of his salary, though: the expanded exception, a
+# first-apron hard cap, where combining A and A2 within 100% would have been a
+# second-apron one (review, 2026-12-11: no hard cap was reported at all).
+for incoming, waits in ((22.0, True), (12.0, False)):
+    a, b = team("IND", 170.0), team("CHA", 130.0)
+    swap(a, b, [TradePlayer("A", 10.0, acquired_date="2026-07-01"),
+                TradePlayer("A2", 5.0)], [TradePlayer("B", incoming)])
+    r = validate(two_team(a, b, date="2026-08-15"), CFG)
+    assert ("AGGREGATION_WAIT" in codes(r)) is waits, (incoming, codes(r))
+    assert not {"MATCH_BELOW_APRON", "MATCH_APRON"} & set(codes(r)), (incoming, codes(r))
+    assert ("HARDCAP_APRON1_FREEZE" in note_codes(r)) is (not waits), (incoming, note_codes(r))
 print("ok  aggregation wait")
 
 # ── consent note + roster bounds ──────────────────────────────────────────────

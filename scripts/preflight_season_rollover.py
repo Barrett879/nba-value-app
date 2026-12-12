@@ -151,11 +151,12 @@ else:
 # rather than next season's. The files do not move; only what they mean does.
 # jan15_trade_rule_2026_27.csv is one of them: the Trade Machine's Jan 15 list,
 # which a new league year replaces with a new file (docs/season_rollover.md
-# step 4), not a renamed one.
+# step 4), not a renamed one. So is trade_acquisitions_2026_27.csv, the
+# aggregation freeze's dates, whose successor starts with the rows still frozen.
 books = ["dead_money_2026_27.csv", "hard_caps_2026_27.csv",
          "trade_exceptions_2026_27.csv", "contract_years_2026_27.csv",
          "salary_supplement_2026_27.csv", "jan15_trade_rule_2026_27.csv",
-         "cba_config_2026_27.json"]
+         "trade_acquisitions_2026_27.csv", "cba_config_2026_27.json"]
 absent = [b for b in books if not (ROOT / "data" / b).exists()]
 if absent:
     record("FAIL", "2026-27 books", "missing: " + ", ".join(absent))

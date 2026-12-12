@@ -860,9 +860,12 @@ function outCredit(t,p){
 }
 const matchingOut = t => nonTwo(t.out_players).reduce((s,p)=>s+outCredit(t,p),0);
 const matchIn = t => t.in_players.filter(p=>!p.two_way && p.signed_via!=="min" && !p.via_tpe).reduce((s,p)=>s+p.salary,0);
-function assignTpes(t){
+// mirror of trade_rules._tpe_live: usable through its expiry day (ISO)
+const tpeLive=(x,td)=>!x.expires||x.expires>=td;
+function assignTpes(t,td){
   // mirror of trade_rules._assign_tpes: largest salary first, prefer a
-  // same-season exception, then the tightest remaining capacity
+  // same-season exception, then the tightest remaining capacity; only the
+  // exceptions still live on the trade date
   const flagged=t.in_players.filter(p=>p.via_tpe&&!p.two_way)
     .slice().sort((a,b)=>b.salary-a.salary||(a.name<b.name?-1:1));
   const tpes=t.tpes||[];
@@ -871,7 +874,7 @@ function assignTpes(t){
   for(const p of flagged){
     let best=-1;
     for(let i=0;i<tpes.length;i++){
-      if(cap[i]+1e-9<p.salary) continue;
+      if(cap[i]+1e-9<p.salary||!tpeLive(tpes[i],td)) continue;
       if(best<0||((tpes[i].prior_season?1:0)<(tpes[best].prior_season?1:0))
          ||((tpes[i].prior_season?1:0)===(tpes[best].prior_season?1:0)&&cap[i]<cap[best]))
         best=i;
@@ -881,31 +884,204 @@ function assignTpes(t){
   }
   return {assign,unfit};
 }
-// mirror of trade_rules._aggregation_needed. Spec 3.1: multiple players in a
-// deal each matched separately is NOT aggregation. This used to be a head
-// count (countedOut>=2 && matchIn>0), which refused a two-for-two above the
-// second apron even when each incoming player was covered one-to-one. Above
-// the apron the limit is flat 100%, so aggregation is needed exactly when no
-// one-to-one assignment covers everyone who needs matching. Smallest
-// sufficient partner, largest incoming first.
-function aggregationNeeded(t){
-  const need=t.in_players.filter(p=>!p.two_way&&p.signed_via!=="min"&&!p.via_tpe)
-    .map(p=>p.salary).sort((a,b)=>b-a);
-  if(!need.length) return false;
-  const out=countedOut(t).map(p=>outCredit(t,p)).sort((a,b)=>a-b);
-  if(out.length<2) return false;
-  for(const n of need){
-    const i=out.findIndex(c=>c+1e-9>=n);
-    if(i<0) return true;
-    out.splice(i,1);
+// trade_rules._lapsed: text only, the exceptions of at least `atLeast` the team
+// holds but that are gone by the trade date
+function lapsed(t,td,atLeast){
+  const gone=(t.tpes||[]).filter(x=>!tpeLive(x,td)&&x.amount>=atLeast-1e-9);
+  if(!gone.length) return "";
+  return ` ${t.abbr}'s `+andList(gone.map(x=>`$${x.amount.toFixed(2)}M `+(x.label?x.label+" ":"")+`exception (expired ${x.expires})`))+" can no longer be used.";
+}
+// mirror of trade_rules._aggregation_wait_until (spec 1.11): two months from
+// the acquisition; acquired on/before the carve-out date (Dec 16), also from
+// the day before the deadline (S9.8; Hoops Rumors' annual statement of it).
+function aggregationWaitUntil(acq){
+  let until=addMonths(acq,CFG.aggregation_wait_months);
+  if(acq<=CFG.aggregation_carveout_by){
+    const [y,m,d]=CFG.trade_deadline.split("-").map(Number);
+    const eve=new Date(Date.UTC(y,m-1,d)); eve.setUTCDate(eve.getUTCDate()-1);
+    const e=eve.toISOString().slice(0,10);
+    if(e<until) until=e;
   }
-  return false;
+  return until;
+}
+// mirror of trade_rules._frozen_at: name -> [player, the day his freeze ends]
+// for the outgoing players still inside the two-month freeze on `td` (1.11)
+function frozenAt(t,td){
+  const out=new Map();
+  for(const p of t.out_players)
+    if(p.acquired_date&&!p.two_way){
+      const until=aggregationWaitUntil(p.acquired_date);
+      if(td<until) out.set(p.name,[p,until]);
+    }
+  return out;
+}
+// ── how a side is matched: mirror of trade_rules (_fits, _groupings,
+// _grouped_fits, _match_ceiling, _match_plan, _release, _aggregation_needed).
+// Spec 3.1: players each matched separately are not aggregation, and one
+// salary may take back several. The search is EXACT (every subset of the
+// incoming salaries, every grouping of the outgoing ones) up to the sizes
+// below; past them best fit, which never claims a match that does not exist.
+// Line-for-line with the Python, so the two agree to the last float; FIT_MEMO
+// only remembers answers (the plan asks the same question day after day, and
+// the fix hints ask about the same tenths of a million render after render).
+const FIT_ITEMS=8, FIT_GROUPS=5, FIT_MEMO=new Map();
+const sumOf=a=>a.reduce((x,y)=>x+y,0);
+function bestFit(bins,items){
+  const room=bins.slice();
+  for(const n of items.slice().sort((a,b)=>b-a)){
+    let k=-1;
+    for(let j=0;j<room.length;j++)
+      if(room[j]+1e-9>=n&&(k<0||room[j]<room[k])) k=j;
+    if(k<0) return false;
+    room[k]-=n;
+  }
+  return true;
+}
+function fits(bins,items){
+  items=items.slice().sort((a,b)=>b-a);
+  const k=items.length;
+  if(!k) return true;
+  if(sumOf(items)>sumOf(bins)+1e-9) return false;
+  // exact shortcuts first, as trade_rules._fits: the largest salary must fit
+  // some allowance, and a packing best fit finds is a packing
+  if(!bins.length||items[0]>Math.max(...bins)+1e-9) return false;
+  if(bestFit(bins,items)) return true;
+  if(k>FIT_ITEMS) return false;
+  const key=bins.join(",")+"|"+items.join(",");
+  if(FIT_MEMO.has(key)) return FIT_MEMO.get(key);
+  const full=(1<<k)-1, tot=new Float64Array(full+1);
+  for(let m=1;m<=full;m++){const low=m&-m; tot[m]=tot[m^low]+items[31-Math.clz32(low)];}
+  let reach=new Uint8Array(full+1), ok=false;
+  reach[0]=1;
+  for(const cap of bins){
+    const nxt=reach.slice();
+    for(let m=0;m<=full;m++){
+      if(!reach[m]) continue;
+      const rest=full^m;
+      for(let s=rest;s;s=(s-1)&rest) if(tot[s]<=cap+1e-9) nxt[m|s]=1;
+    }
+    reach=nxt;
+    if(reach[full]){ok=true;break;}
+  }
+  if(FIT_MEMO.size>20000) FIT_MEMO.clear();
+  FIT_MEMO.set(key,ok);
+  return ok;
+}
+function groupings(xs){
+  const out=[], a=xs.map(()=>0);
+  const go=(i,top)=>{
+    if(i===xs.length){
+      const sums=new Array(top+1).fill(0);
+      for(let j=0;j<a.length;j++) sums[a[j]]+=xs[j];
+      out.push(sums); return;
+    }
+    for(let g=0;g<top+2;g++){a[i]=g; go(i+1,Math.max(top,g));}
+  };
+  go(0,-1);
+  return out;
+}
+function groupedFits(fixed,others,items,cover){
+  const ways=others.length<=FIT_GROUPS?groupings(others):[[sumOf(others)],others.slice()];
+  return ways.some(g=>fits(fixed.concat(g.map(cover)),items));
+}
+// what a team may take back by absorbing into cap room (1.9): no exception,
+// so nothing combined (trade_rules._room_allow)
+const roomAllow=t=>Math.max(0,CFG.cap-t.payroll)+CFG.room_buffer+salOut(t);
+// the most matchable salary a team may take back with everything it sends
+// combined (the matching check's own test), or null under the cap (1.9)
+function matchCeiling(t){
+  const after=payAfter(t);
+  if(after<=CFG.cap+CFG.room_buffer) return null;
+  const out=matchingOut(t);
+  if(after>CFG.apron1) return CFG.apron_match_pct*out;
+  return Math.max(matchingLimit(out),roomAllow(t));
+}
+// [need, outs, fro, oth]: trade_rules._side
+function side(t,frozen){
+  const need=t.in_players.filter(p=>!p.two_way&&p.signed_via!=="min"&&!p.via_tpe).map(p=>p.salary);
+  const outs=countedOut(t);
+  return [need,outs,outs.filter(p=>frozen.has(p.name)).map(p=>outCredit(t,p)),
+    outs.filter(p=>!frozen.has(p.name)).map(p=>outCredit(t,p))];
+}
+// S9.4's sliver for a side the freeze keeps apart (trade_rules._within_cushion)
+function withinCushion(t,frozen){
+  const [need,,fro,oth]=side(t,frozen);
+  const cush=s=>CFG.apron_match_pct*s+CFG.match_cushion;
+  return groupedFits(fro.map(cush),oth,need,cush);
+}
+// null | "combine" | "expand" | "wait": see trade_rules._match_plan
+function matchPlan(t,frozen){
+  frozen=frozen||new Set();
+  const [need,outs,fro,oth]=side(t,frozen);
+  const limit=matchCeiling(t);
+  if(!need.length||limit===null||!outs.length) return null;
+  const total=matchIn(t), out=matchingOut(t);
+  if(t.payroll<CFG.cap&&payAfter(t)<=CFG.apron1&&total<=roomAllow(t)+1e-9) return null;
+  const flat=s=>CFG.apron_match_pct*s;
+  if(fits(outs.map(p=>flat(outCredit(t,p))),need)) return null;
+  if(fits(fro.map(flat).concat(oth.length?[flat(sumOf(oth))]:[]),need)) return "combine";
+  if(payAfter(t)>CFG.apron1){
+    if(!fro.length||total>flat(out)+1e-9) return null;
+    return payAfter(t)>CFG.apron2?"combine":"wait";
+  }
+  // only for a side the (aggregate-only) matching check passes: see trade_rules
+  if(total>matchingLimit(out)+1e-9) return null;
+  if(!fro.length||groupedFits(fro.map(matchingLimit),oth,need,matchingLimit)) return "expand";
+  return "wait";
+}
+// [day, names]: the first day a freeze ends on which the side is no longer
+// `stuck`, and the frozen players that release needs (those freed THAT day
+// where any one of several would do)
+function release(t,frozen,stuck){
+  const days=[...new Set([...frozen.values()].map(x=>x[1]))].sort();
+  for(const day of days){
+    const free=[...frozen.keys()].filter(n=>frozen.get(n)[1]<=day);
+    const still=new Set([...frozen.keys()].filter(n=>!free.includes(n)));
+    if(matchPlan(t,still)!==stuck){
+      const need=free.filter(n=>matchPlan(t,new Set([...still,n]))===stuck);
+      return [day,need.length?need:free.filter(n=>frozen.get(n)[1]===day)];
+    }
+  }
+  return [null,[...frozen.keys()]];
+}
+// "A", "A and B", "A, B and C" (trade_rules._and)
+const andList=xs=>xs.length===1?xs[0]:xs.slice(0,-1).join(", ")+" and "+xs[xs.length-1];
+const SLIVER=" (Within the $250K cushion this is contested; treated conservatively as a hard cap.)";
+// trade_rules._already_capped: text only, for a hard-cap note
+function alreadyCapped(t,level){
+  if(t.hard_cap==null||t.hard_cap>level+1e-9) return "";
+  const at=Math.abs(t.hard_cap-CFG.apron1)<1e-6?`the first apron ($${t.hard_cap.toFixed(1)}M)`
+    :Math.abs(t.hard_cap-CFG.apron2)<1e-6?`the second apron ($${t.hard_cap.toFixed(1)}M)`
+    :`$${t.hard_cap.toFixed(1)}M`;
+  return ` ${t.abbr} is already hard-capped at ${at} this season, so this adds no new limit.`;
+}
+// trade_rules._freeze_cap_note: each named player with HIS day, days in order
+function freezeCapNote(t,frozen,names,sliver){
+  const byDay=new Map();
+  for(const n of names){const d=frozen.get(n)[1]; if(!byDay.has(d)) byDay.set(d,[]); byDay.get(d).push(n);}
+  const parts=[...byDay.keys()].sort().map((d,i)=>{
+    const ns=byDay.get(d);
+    return i===0?(ns.length===1?`${ns[0]}'s salary`:"The salaries of "+andList(ns))+` cannot be combined with other salaries until ${d}`
+      :(ns.length===1?`${ns[0]}'s`:"those of "+andList(ns))+` until ${d}`;
+  });
+  return andList(parts)
+    +`, so part of this trade takes back more than 100% of the salary ${t.abbr} sends for it, which hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`
+    +(sliver?SLIVER:"")+alreadyCapped(t,CFG.apron1);
+}
+// the second-apron ban (3.1): must this side combine salaries at all, at the
+// flat 100% above the apron? One outgoing salary is never an aggregation. It
+// was a head count until 2026-11-20 (countedOut>=2 && matchIn>0), which refused
+// a two-for-two even when each incoming player was covered one-to-one.
+function aggregationNeeded(t){
+  const [need,outs]=side(t,new Set());
+  if(!need.length||matchCeiling(t)===null||outs.length<2) return false;
+  return !fits(outs.map(p=>CFG.apron_match_pct*outCredit(t,p)),need);
 }
 // mirror of trade_rules._snt_tpes_used: the S&T-generated exceptions this
 // trade would actually draw on. CBA row J (spec 3.4).
-function sntTpesUsed(t){
+function sntTpesUsed(t,td){
   if(!t.in_players.some(p=>p.via_tpe&&!p.two_way)) return [];
-  const a=assignTpes(t).assign;
+  const a=assignTpes(t,td).assign;
   const idx=[...new Set(a.map(x=>x[1]))].sort((x,y)=>x-y);
   return idx.map(i=>(t.tpes||[])[i]).filter(x=>x&&x.snt);
 }
@@ -923,30 +1099,39 @@ function isOffseason(iso){
   const [,m,d]=iso.split("-").map(Number);
   return (m>7 || (m===7&&d>=1)) && (m<10 || (m===10&&d<21));
 }
-function validateTrade(trade){
+// `quick`: violations' CODES only, for the fix hints (clearsRule), which ask
+// nothing else. It skips every note and does not compose who waits until
+// when: with a frozen player on the team that took most of a heavy render
+// (review, 2026-12-11). The same codes either way; the page tests check it.
+function validateTrade(trade,quick){
   const V=[], N=[];
   const vio=(code,team,message,cite)=>V.push({code,team,message,cite});
-  const note=(code,team,message)=>N.push({code,team,message});
+  const note=(code,team,message)=>{if(!quick) N.push({code,team,message});};
   const teams=trade.teams;
   // matching (post-trade regime)
   for(const t of teams){
     const need=matchIn(t); if(need<=0) continue;
+    const limit=matchCeiling(t); if(limit===null) continue;
     const after=payAfter(t), out=matchingOut(t);
-    if(after<=CFG.cap+CFG.room_buffer) continue;
     if(after>CFG.apron1){
-      const limit=CFG.apron_match_pct*out;
       if(need>limit+1e-9){
         const which=after>CFG.apron2?"second apron":"first apron";
         vio("MATCH_APRON",t.abbr,`${t.abbr} would finish above the ${which} and can take back at most 100% of the salary it sends out ($${limit.toFixed(1)}M); it is taking back $${need.toFixed(1)}M.`,"CBA Art. VII 6(j)(1); 6(j)(3)");
       }
     }else{
-      const roomAllow=Math.max(0,CFG.cap-t.payroll)+CFG.room_buffer+salOut(t);
-      const limit=Math.max(matchingLimit(out),roomAllow);
       if(need>limit+1e-9){
         vio("MATCH_BELOW_APRON",t.abbr,`${t.abbr} sends out $${out.toFixed(1)}M, which allows taking back at most $${limit.toFixed(1)}M; it is taking back $${need.toFixed(1)}M.`,"CBA Art. VII 6(j)(1)(iv)");
       }else if(need>CFG.apron_match_pct*out+1e-9){
         const sliver=need<=CFG.apron_match_pct*out+CFG.match_cushion+1e-9;
-        note("HARDCAP_APRON1",t.abbr,`Taking back more salary than it sends hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`+(sliver?" (Within the $250K cushion this is contested; treated conservatively as a hard cap.)":""));
+        note("HARDCAP_APRON1",t.abbr,`Taking back more salary than it sends hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`+(sliver?SLIVER:"")+alreadyCapped(t,CFG.apron1));
+      }else if(!quick){
+        // within 100% overall, but a frozen player kept apart leaves only a
+        // match above 100% somewhere: the expanded exception (4a.5)
+        const frozen=frozenAt(t,trade.trade_date);
+        if(frozen.size&&matchPlan(t,new Set(frozen.keys()))==="expand"){
+          const names=release(t,frozen,"expand")[1];
+          note("HARDCAP_APRON1_FREEZE",t.abbr,freezeCapNote(t,frozen,names,withinCushion(t,new Set(frozen.keys()))));
+        }
       }
     }
   }
@@ -954,15 +1139,15 @@ function validateTrade(trade){
   for(const t of teams){
     const flagged=t.in_players.filter(p=>p.via_tpe&&!p.two_way);
     if(!flagged.length) continue;
-    const tpes=t.tpes||[];
-    if(!tpes.length){
-      vio("TPE_NONE",t.abbr,`${t.abbr} has no outstanding trade exception to absorb ${flagged[0].name} into.`,"CBA Art. VII 6(j)(2)");
+    const tpes=t.tpes||[], live=tpes.filter(x=>tpeLive(x,trade.trade_date));
+    if(!live.length){
+      vio("TPE_NONE",t.abbr,`${t.abbr} has no outstanding trade exception to absorb ${flagged[0].name} into.`+lapsed(t,trade.trade_date,0),"CBA Art. VII 6(j)(2)");
       continue;
     }
-    const {assign,unfit}=assignTpes(t);
+    const {assign,unfit}=assignTpes(t,trade.trade_date);
     for(const p of unfit){
-      const biggest=Math.max(...tpes.map(x=>x.amount));
-      vio("TPE_FIT",t.abbr,`${p.name} ($${p.salary.toFixed(1)}M) does not fit in ${t.abbr}'s remaining trade exceptions (largest: $${biggest.toFixed(2)}M plus the $${CFG.match_cushion.toFixed(2)}M allowance).`,"CBA Art. VII 6(j)(2)");
+      const biggest=Math.max(...live.map(x=>x.amount));
+      vio("TPE_FIT",t.abbr,`${p.name} ($${p.salary.toFixed(1)}M) does not fit in ${t.abbr}'s remaining trade exceptions (largest: $${biggest.toFixed(2)}M plus the $${CFG.match_cushion.toFixed(2)}M allowance).`+lapsed(t,trade.trade_date,p.salary-CFG.match_cushion),"CBA Art. VII 6(j)(2)");
     }
     const used={};
     for(const [p,i] of assign){(used[i]=used[i]||[]).push(p);}
@@ -976,16 +1161,16 @@ function validateTrade(trade){
       if(payAfter(t)>CFG.apron1+1e-9)
         vio("TPE_PRIOR_APRON1",t.abbr,`${t.abbr} cannot use a trade exception created last season while finishing above the first apron ($${CFG.apron1.toFixed(1)}M); this trade puts it at $${payAfter(t).toFixed(1)}M.`,"CBA Art. VII 2(e)(4) row F");
       else
-        note("HARDCAP_APRON1_TPE",t.abbr,`Using a trade exception created last season hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`);
+        note("HARDCAP_APRON1_TPE",t.abbr,`Using a trade exception created last season hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`+alreadyCapped(t,CFG.apron1));
     }
   }
   // apron 2
   for(const t of teams){
     const after=payAfter(t);
-    const agg=aggregationNeeded(t), sntTpes=sntTpesUsed(t);
+    const sntTpes=sntTpesUsed(t,trade.trade_date);
     const sntBack=matchIn(t)>0&&t.out_players.some(p=>p.snt_out&&!p.two_way);
     if(after>CFG.apron2){
-      if(agg)
+      if(aggregationNeeded(t))
         vio("APRON2_AGGREGATION",t.abbr,`${t.abbr} would finish above the second apron ($${CFG.apron2.toFixed(1)}M) and cannot combine two or more outgoing salaries to take salary back.`,"CBA Art. VII 6(j)(1)(ii); 2(e)(4) row H");
       if(t.cash_out>0)
         vio("APRON2_CASH",t.abbr,`${t.abbr} would finish above the second apron and cannot send cash in a trade.`,"CBA Art. VII 2(e)(4) row I");
@@ -993,19 +1178,20 @@ function validateTrade(trade){
         vio("APRON2_SNT_TPE",t.abbr,`${t.abbr} would finish above the second apron and cannot absorb salary into the $${tpe.amount.toFixed(2)}M ${tpe.label?tpe.label+" ":""}exception, which was generated by signing and trading a player away.`,"CBA Art. VII 2(e)(4) row J");
       if(matchIn(t)>0) for(const p of t.out_players){
         if(p.snt_out&&!p.two_way)
-          vio("APRON2_SNT_MATCH",t.abbr,`${t.abbr} would finish above the second apron and cannot use ${p.name} outgoing salary as matching credit, because he was signed and traded.`,"CBA Art. VII 2(e)(4) row J");
+          vio("APRON2_SNT_MATCH",t.abbr,`${t.abbr} would finish above the second apron and cannot use ${p.name}'s outgoing salary as matching credit, because he was signed and traded.`,"CBA Art. VII 2(e)(4) row J");
       }
     }else{
       // text only, same codes: a team already above the second apron on its
       // published apron basis cannot be hard-capped AT it.
       const overPub=t.apron_salary!=null&&t.apron_salary>CFG.apron2;
       const why=overPub?` NOTE: ${t.abbr}'s published apron-basis salary is $${t.apron_salary.toFixed(1)}M, already above the second apron. On that basis this is prohibited outright rather than hard-capping. HoopsValue prices trades on tax-basis salary, which excludes unlikely incentives.`:"";
-      if(agg)
-        note("HARDCAP_APRON2_AGG",t.abbr,`Aggregating salaries hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`+why);
+      // only when combining is how the side is matched (trade_rules says why)
+      if(!quick&&matchPlan(t,new Set(frozenAt(t,trade.trade_date).keys()))==="combine")
+        note("HARDCAP_APRON2_AGG",t.abbr,`Aggregating salaries hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`+alreadyCapped(t,CFG.apron2)+why);
       if(t.cash_out>0)
-        note("HARDCAP_APRON2_CASH",t.abbr,`Sending cash hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`+why);
+        note("HARDCAP_APRON2_CASH",t.abbr,`Sending cash hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`+alreadyCapped(t,CFG.apron2)+why);
       if(sntTpes.length||sntBack)
-        note("HARDCAP_APRON2_SNT",t.abbr,`Taking salary back against a signed-and-traded contract hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`);
+        note("HARDCAP_APRON2_SNT",t.abbr,`Taking salary back against a signed-and-traded contract hard-caps ${t.abbr} at the second apron ($${CFG.apron2.toFixed(1)}M) for the rest of the season.`+alreadyCapped(t,CFG.apron2));
     }
   }
   // existing hard caps
@@ -1069,7 +1255,7 @@ function validateTrade(trade){
     if(payAfter(t)>CFG.apron1)
       vio("SNT_APRON1",t.abbr,`${t.abbr} cannot finish a sign-and-trade above the first apron ($${CFG.apron1.toFixed(1)}M); this trade puts it at $${payAfter(t).toFixed(1)}M.`,"CBA Art. VII 2(e)(4) row C");
     else
-      note("HARDCAP_APRON1_SNT",t.abbr,`Acquiring a sign-and-trade player hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`);
+      note("HARDCAP_APRON1_SNT",t.abbr,`Acquiring a sign-and-trade player hard-caps ${t.abbr} at the first apron ($${CFG.apron1.toFixed(1)}M) for the rest of the season.`+alreadyCapped(t,CFG.apron1));
   }
   // eligibility
   const td=trade.trade_date, dec15=CFG.recently_signed_floor, jan15=CFG.jan15_floor;
@@ -1096,10 +1282,15 @@ function validateTrade(trade){
       }
       if(p.consent_required)
         note("CONSENT",t.abbr,`${p.name} must consent to this trade (no-trade rights).`);
-      if(p.acquired_date&&countedOut(t).length>=2){
-        const waitUntil=addMonths(p.acquired_date,CFG.aggregation_wait_months);
-        if(td<waitUntil)
-          vio("AGGREGATION_WAIT",t.abbr,`${p.name} was acquired on ${p.acquired_date} and cannot be combined with other salaries until ${waitUntil}.`,"CBA Art. VII 6(j)(4)(i)");
+    }
+    // 1.11: only when a frozen salary has to be combined, naming only the
+    // players whose freeze holds the side up (release)
+    const frozen=frozenAt(t,td);
+    if(frozen.size&&matchPlan(t,new Set(frozen.keys()))==="wait"){
+      if(quick) vio("AGGREGATION_WAIT",t.abbr,"","");   // the code is all it asks
+      else for(const n of release(t,frozen,"wait")[1]){
+        const [p,until]=frozen.get(n);
+        vio("AGGREGATION_WAIT",t.abbr,`${p.name} was acquired on ${p.acquired_date} and cannot be combined with other salaries until ${until}.`,"CBA Art. VII 6(j)(4)(i)");
       }
     }
   }
@@ -1375,8 +1566,10 @@ function buildTrade(){
       future_first_counts:DATA.teams[a].covered_count||{},
       hard_cap:DATA.teams[a].hard_cap!=null?DATA.teams[a].hard_cap:null,
       apron_salary:(DATA.teams[a].apron_salary!=null?DATA.teams[a].apron_salary:null),
+      // `expires` rides along: the page drops an exception that lapsed before
+      // today, but a trade that waits is asked about a later day (TradeException)
       tpes:(DATA.teams[a].tpes||[]).map(x=>({amount:x.amt,label:x.player,
-        prior_season:!!x.prior,snt:!!x.snt}))};
+        prior_season:!!x.prior,expires:x.expires||null,snt:!!x.snt}))};
   }
   for(const [key,mv] of Object.entries(state.moves)){
     const [kind,abbr,id]=key.split("|");
@@ -1390,7 +1583,11 @@ function buildTrade(){
       // early. undefined == null, so every other player still sends null.
       const tp={name:p.n,salary:p.salary,signed_date:p.signed_date||null,
         signed_via:p.signed_via||"standard",
-        raise_pct:(p.raise_pct==null?null:Number(p.raise_pct)),acquired_date:null,
+        raise_pct:(p.raise_pct==null?null:Number(p.raise_pct)),
+        // a trade acquisition's date (data/trade_acquisitions_2026_27.csv) arms
+        // the two-month aggregation freeze; it was hardcoded null, so the rule
+        // never fired for Murray, Green or Porter Jr.
+        acquired_date:p.acquired_date||null,
         consent_required:false,two_way:!!p.two_way,via_tpe:!!mv.tpe};
       tt[abbr].out_players.push(tp); tt[dest].in_players.push(tp);
     }else if(kind==="F"){
@@ -1553,12 +1750,13 @@ const ICON_WAIT=`<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy=
 // doesnt work at the moment"). They show amber, not red.
 const WAIT_CODES=["RECENTLY_SIGNED","AGGREGATION_WAIT"];
 const isWait=v=>WAIT_CODES.includes(v.code);
-// The day a trade whose every issue is a wait first passes every rule, asked
-// of the engine itself, never read out of a message: the first day the waits
-// are all over, and only if the whole trade passes THAT day. A later date can
-// also close a window (sign-and-trades end when the season starts, the
-// roster limit drops to 15), and then waiting does not fix it: null, red.
-function worksFrom(trade,res){
+// The first day a trade whose every issue is a wait has none left, and the
+// engine's verdict on that day ({day,res}), asked of the engine itself, never
+// read out of a message; null if it never gets there. The trade works from
+// that day only if it passes every rule THAT day: a later date can also close
+// a window (sign-and-trades end when the season starts, the roster limit drops
+// to 15, a trade exception lapses), and then waiting does not fix it.
+function waitsOver(trade,res){
   if(!res||res.legal||!res.violations.length||!res.violations.every(isWait)) return null;
   const d=new Date(String(trade.trade_date)+"T00:00:00Z");
   if(isNaN(d.getTime())) return null;
@@ -1566,7 +1764,7 @@ function worksFrom(trade,res){
     d.setUTCDate(d.getUTCDate()+1);
     const iso=d.toISOString().slice(0,10);
     const r=validateTrade({trade_date:iso,teams:trade.teams});
-    if(!r.violations.some(isWait)) return r.legal?iso:null;
+    if(!r.violations.some(isWait)) return {day:iso,res:r};
   }
   return null;
 }
@@ -1594,11 +1792,16 @@ function waivers(trade,res){
     }
   return out;
 }
-// How a trade whose every issue is soft goes through: who waives whom, and the
-// day (null if it can be made today). The waivers are made on a copy and the
-// engine asked again: legal now, or legal on the day its waits are over.
-// Anything else in the way, null: red.
-function softPlan(trade,res){
+// The cap year's last day: a trade that waits past the deadline is made after
+// the Finals, still in this cap year (July 1 to June 30)
+const capYearEnd=()=>String(CFG.trade_deadline).slice(0,4)+"-06-30";
+// How a trade whose every issue is soft goes through: who waives whom, the
+// first day its waits are over (`from`, null if it can be made today) and the
+// day the engine is asked about it (`day`). The waivers are made on a copy and
+// the engine asked again: legal now, or legal on the day its waits are over.
+// When waiting does not fix it, {blocked:{day,late,violations}}: what is left
+// that day, so the summary can say why. Anything else in the way, null.
+function planFor(trade,res){
   if(!res||res.legal||!res.violations.length||!res.violations.every(isSoft)) return null;
   const waive=waivers(trade,res);
   const done=v=>waive.some(x=>x.abbr===v.team&&x.two_way===(v.code==="TWO_WAY_SLOTS"));
@@ -1610,9 +1813,28 @@ function softPlan(trade,res){
     return c;
   })};
   const r=validateTrade(after);
-  if(r.legal) return {waive,from:null};
-  const from=worksFrom(after,r);
-  return from?{waive,from}:null;
+  if(r.legal) return {waive,from:null,day:null};
+  const w=waitsOver(after,r);
+  if(!w) return null;
+  // The trade deadline shuts the window. A wait that ends after it ends in a
+  // season with no trades left in it: the trade is made after the Finals, in
+  // the same cap year, when every in-season wait is long over. So the plan
+  // says "after the season" (Cam Thomas, signed 2026-11-30, read "Works from
+  // Feb 28, 2027"; the deadline is Feb 11) and the engine is asked about the
+  // cap year's last day, where a freeze that outlasts `from` is over and an
+  // exception that lapses before then is gone. A trade dated AFTER the
+  // deadline is not handled (docs/season_rollover.md): it still reads as
+  // working, or from a day inside the closed window.
+  const late=trade.trade_date<=CFG.trade_deadline&&w.day>CFG.trade_deadline;
+  const day=late?capYearEnd():w.day;
+  const on=late?validateTrade({trade_date:day,teams:after.teams}):w.res;
+  if(!on.legal) return {blocked:{day,late,violations:on.violations.filter(v=>!isWait(v))}};
+  return late?{waive,from:w.day,day,late:true}:{waive,from:w.day,day};
+}
+// the plan alone: null when the trade never works (planFor says why)
+function softPlan(trade,res){
+  const p=planFor(trade,res);
+  return p&&!p.blocked?p:null;
 }
 // "DAL waives a player", "LAL waives 2 two-way players"
 const waiveStep=x=>`${x.abbr} waives `+(x.n===1?(x.two_way?"a two-way player":"a player")
@@ -1621,7 +1843,9 @@ const waiveStep=x=>`${x.abbr} waives `+(x.n===1?(x.two_way?"a two-way player":"a
 // player", "Works with roster moves", "Works from Dec 15 with a roster move".
 function planTitle(p,ref){
   const steps=p.waive.map(waiveStep);
-  const day=p.from?`Works from ${dayLabel(p.from,ref,false)}`:"";
+  // deadline day is the last day of the window, not the first of one
+  const day=p.late?"Works after the season":p.from&&p.from===CFG.trade_deadline?"Works on deadline day"
+    :p.from?`Works from ${dayLabel(p.from,ref,false)}`:"";
   if(!steps.length) return day;
   if(!day) return steps.length===1?`Works once ${steps[0]}`:"Works with roster moves";
   return `${day} with ${steps.length===1?"a roster move":"roster moves"}`;
@@ -1631,10 +1855,13 @@ function planTitle(p,ref){
 // be conditional works", then "do After December 15th; CHA waives 2
 // players"): each condition in turn, a semicolon between them: "After December
 // 15th", "CHA waives 2 players", "After December 15th; CHA waives 2 players".
-// The day is the engine's first legal day (worksFrom), so the trade can be
-// made ON it; "After" is Barrett's word for it.
+// The day is the engine's first legal day (planFor), so the trade can be
+// made ON it; "After" is Barrett's word for it. On deadline day it is the only
+// day, and "After February 11th" would name the days no trade can be made.
 function planWhen(p,ref){
-  return (p.from?[`After ${dayLabel(p.from,ref,true,true)}`]:[])
+  return (p.late?["After the season"]
+    :p.from&&p.from===CFG.trade_deadline?[`On ${dayLabel(p.from,ref,true,true)}, deadline day`]
+    :p.from?[`After ${dayLabel(p.from,ref,true,true)}`]:[])
     .concat(p.waive.map(waiveStep)).join("; ");
 }
 // "+$3.1M" / "-$3.1M"; anything that rounds to zero prints unsigned
@@ -1666,12 +1893,15 @@ function pickFace(pk,asSwap){
 }
 // THE CLOSEST FIX for a rule that fails on salary. The engine is asked again
 // with this team taking back `less` less salary, or sending out `more` more,
-// and the smallest amount that clears the rule is found by bisection. Both
-// moves only ever help (less salary arriving, or more leaving, lowers the
-// payroll and can only move a team to a gentler matching regime), so the
-// search is sound, and because the hint is sized by validateTrade itself it
-// can never disagree with the verdict. The other teams are untouched: it says
-// what clears THIS rule for THIS team, as a hint, not a rebuilt trade.
+// and the smallest amount that clears the rule is found by bisection over
+// tenths of a million. Both moves nearly always help (less salary arriving, or
+// more leaving, lowers the payroll and moves a team to a gentler matching
+// regime). Not always: the freeze can make a team that drops below the second
+// apron wait for a frozen player where above it the trade was refused, so the
+// bisection can miss a smaller amount. Every amount it returns is checked by
+// validateTrade itself, so the hint never disagrees with the verdict; it may
+// not be the smallest. The other teams are untouched: it says what clears THIS
+// rule for THIS team, as a hint, not a rebuilt trade.
 const SALARY_FIX=["MATCH_APRON","MATCH_BELOW_APRON","HARD_CAP_EXCEEDED","SNT_APRON1","TPE_PRIOR_APRON1"];
 // The two matching codes are ONE rule in two regimes: shedding salary can drop
 // a team below the first apron, where the 100% test gives way to the formula,
@@ -1699,17 +1929,21 @@ function clearsRule(trade,abbr,gone,less,more,base){
     if(more>0){c.out_players.push({name:"",salary:more,signed_via:"standard"}); c.roster_size+=1;}
     return c;
   });
-  for(const k of teamCodes(validateTrade({trade_date:trade.trade_date,teams}),abbr))
+  for(const k of teamCodes(validateTrade({trade_date:trade.trade_date,teams},true),abbr))
     if(gone.includes(k)||!base.has(k)) return false;
   return true;
 }
+// The hint prints $0.1M, so the search runs over whole tenths: about a dozen
+// engine runs, where forty halvings of a float took forty, each a new amount
+// that FIT_MEMO had never seen. With a frozen player on the team each run is
+// an exact grouped search, and a heavy trade took a second a render (review,
+// 2026-12-11). The top is rounded UP: a figure rounded down could fall short.
 function smallestClear(test,hi){
-  if(!(hi>0)||!test(hi)) return null;
-  let lo=0;
-  for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(test(mid)) hi=mid; else lo=mid;}
-  // shown to $0.1M, so round UP: a figure rounded down could fall short
-  const x=Math.ceil(hi*10-1e-6)/10;
-  return test(x)?x:(test(x+0.1)?Math.round((x+0.1)*10)/10:null);
+  const top=Math.ceil(hi*10-1e-6);
+  if(!(top>0)||!test(top/10)) return null;
+  let lo=0, h=top;            // test(h/10) passes; lo/10 is not known to
+  while(h-lo>1){const mid=(lo+h)>>1; if(test(mid/10)) h=mid; else lo=mid;}
+  return h/10;
 }
 function fixFor(v,trade,res){
   if(!SALARY_FIX.includes(v.code)) return "";
@@ -1742,7 +1976,7 @@ function fixFor(v,trade,res){
 // matching needed $6.9M, and for $10.6M on a trade that matched already.
 function tpeOffFix(t,trade,base,more,hi){
   const tpes=t.tpes||[];
-  const prior=new Set(assignTpes(t).assign.filter(([,i])=>tpes[i]&&tpes[i].prior_season).map(([p])=>p));
+  const prior=new Set(assignTpes(t,trade.trade_date).assign.filter(([,i])=>tpes[i]&&tpes[i].prior_season).map(([p])=>p));
   if(!prior.size) return "";
   const off={trade_date:trade.trade_date,teams:trade.teams.map(x=>x.abbr!==t.abbr?x
     :Object.assign({},x,{in_players:x.in_players.map(p=>prior.has(p)?Object.assign({},p,{via_tpe:false}):p)}))};
@@ -1827,13 +2061,26 @@ function tradeSummary(trade,res){
         return mine.length>0&&mine.every(isSoft);})()};
   });
   const best=teams.slice().sort((a,b)=>b.value-a.value)[0];
+  const pf=planFor(trade,res), plan=pf&&!pf.blocked?pf:null;
+  // Good to know describes the trade as it would be made: on the day the
+  // engine is asked about it (planFor) when that is not today, or, for one
+  // that never works, the day its waits end. A freeze it waits out changes how
+  // it is matched, and so which hard cap it trips (trade_rules._match_plan);
+  // and today's "fits into BOS's Simons exception" sat beside "On Feb 10: ...
+  // expired" (browser check, 2026-12-11).
+  const day=plan?plan.day:pf&&pf.blocked?pf.blocked.day:null;
+  const notes=day?validateTrade({trade_date:day,teams:trade.teams}).notes:res.notes;
+  // Held up only by waits, yet it never works: what is left on the day they
+  // are over (an exception that lapsed by then, a window that closed), so a
+  // red verdict beside amber issues says why waiting does not fix it.
+  const later=pf&&pf.blocked?pf.blocked.violations.map(v=>Object.assign({},v,{fix:"",
+    message:(pf.blocked.late?"After the season: ":`On ${dayLabel(pf.blocked.day,trade.trade_date,false)}: `)+v.message})):[];
   // the engine's own test for its "prohibited outright" note text (validateTrade's
   // apron-2 notes), matched by code and team, never by the wording
-  const apronBlocked=[...new Set(res.notes.filter(x=>/^HARDCAP_APRON2_(AGG|CASH)$/.test(x.code))
+  const apronBlocked=[...new Set(notes.filter(x=>/^HARDCAP_APRON2_(AGG|CASH)$/.test(x.code))
     .map(x=>x.team))].filter(a=>{const t=trade.teams.find(y=>y.abbr===a);
       return t&&t.apron_salary!=null&&t.apron_salary>CFG.apron2;});
-  return {legal:res.legal,date:trade.trade_date,n,teams,notes:res.notes,apronBlocked,
-    plan:softPlan(trade,res),
+  return {legal:res.legal,date:trade.trade_date,n,teams,notes,apronBlocked,plan,later,
     violations:res.violations.map(v=>Object.assign({},v,{fix:fixFor(v,trade,res)})),
     winner:res.legal&&best&&best.value>1?{name:best.name,value:best.value}:null};
 }
@@ -2002,6 +2249,11 @@ function rulesHTML(S){
     for(const v of S.violations)
       h+=`<div class="vio${isSoft(v)?" soft":""}">${esc(v.message)}${v.fix?`<div class="fix">${esc(v.fix)}</div>`:""}`
         +`<div class="cite">${esc(v.cite)}</div></div>`;
+  }
+  if((S.later||[]).length){
+    h+=`<div class="tsh">Why waiting does not fix it</div>`;
+    for(const v of S.later)
+      h+=`<div class="vio">${esc(v.message)}<div class="cite">${esc(v.cite)}</div></div>`;
   }
   if(S.notes.length){
     h+=`<div class="tsh">Good to know</div>`;

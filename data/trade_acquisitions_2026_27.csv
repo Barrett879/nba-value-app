@@ -1,0 +1,32 @@
+# HoopsValue - players acquired BY TRADE during the 2026-27 cap year, with the date
+# each trade became OFFICIAL (the league's processing date, not the date it was agreed).
+#
+# The Trade Machine's two-month aggregation freeze reads `acquired` (CBA Art. VII
+# 6(j)(4)(i); docs/plan_trade_machine.md 1.11): for two months such a player may be
+# traded ALONE, but his salary may not be combined with other players' salaries to
+# match. Acquired on or before Dec 16, he may also be aggregated on deadline day or
+# the day before (cba_config_2026_27.json: aggregation_carveout_by, trade_deadline).
+# Only a player acquired with an exception or by salary matching is frozen: one a team
+# absorbed into cap room is not, so a `via` = room row gives no freeze.
+#
+# SCOPE: every trade made official on or after 2026-10-12, the earliest whose freeze
+# was still running when this file began (2026-12-11; a 2026-10-11 trade's freeze
+# ended that day). Earlier 2026-27 trades (the summer deals; Ingram 9/14, AJ Johnson
+# 9/8, Finney-Smith 9/22) are not listed: their freezes were over.
+#
+# MAINTAIN BY HAND as trades become official (the doctrine of real_signings): a trade
+# edit to master_roster.csv adds a row here for every player who changed teams in it.
+# `player` is master_roster's spelling (the page joins either spelling); ISO dates;
+# one row per player and team. A row whose team is no longer the player's
+# master_roster team is stale: when he is traded again, replace it with the new
+# trade's row; when he is waived or leaves, delete it. tests/test_aggregation_wait.py
+# fails at once on a stale or malformed row, and on a trade master_roster's notes
+# record with no row here.
+player,team,acquired,from,via,source
+Nique Clifford,OKC,2026-11-08,SAC,exception,"BBRef /contracts/OKC.html payroll notes (Traded from SAC to OKC November 2026); Hoops Rumors, Kings Trade Nique Clifford To Thunder"
+Dejounte Murray,PHX,2026-12-03,NOP,exception,"Hoops Rumors 2026-12-03: official, Pelicans press release"
+Jalen Green,NOP,2026-12-03,PHX,exception,"Hoops Rumors 2026-12-03: official, Pelicans press release"
+Michael Porter Jr.,NOP,2026-12-11,BKN,exception,"Hoops Rumors 2026-12-11: official, Nets press release"
+Terance Mann,NOP,2026-12-11,BKN,exception,"Hoops Rumors 2026-12-11: official, Nets press release"
+Trey Murphy III,BKN,2026-12-11,NOP,exception,"Hoops Rumors 2026-12-11: official; BKN finishes over the cap, so it matched salaries"
+Jordan Poole,BKN,2026-12-11,NOP,exception,"Hoops Rumors 2026-12-11: official; BKN finishes over the cap, so it matched salaries"
