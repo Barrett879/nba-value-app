@@ -51,8 +51,17 @@ body{background:transparent;color:var(--fg1);margin:0;
 .setup{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin-bottom:.7rem}
 .setup label{font-size:.68rem;font-weight:800;letter-spacing:.06em;
   text-transform:uppercase;color:var(--fg5)}
-select,input[type=text]{background:var(--card);color:var(--fg1);
-  border:1px solid var(--line);border-radius:9px;padding:.4rem .55rem;font-size:16px}
+/* The fields stand as tall as the buttons beside them, in the row's own type
+   size (Barrett, 2026-12-12, "fix the spacing": at 16px they stood 35px tall
+   beside 28px buttons, and the search box 33px beside 35px selects). A touch
+   screen zooms into a field under 16px, so there they keep 16px and grow to
+   the touch buttons' height instead. */
+select,input[type=text]{background:var(--card);color:var(--fg1);box-sizing:border-box;
+  border:1px solid var(--line);border-radius:9px;padding:0 .55rem;font-size:.8rem;height:28px}
+@media (pointer:coarse){select,input[type=text]{font-size:16px;height:36px}}
+/* the last note in a panel sits as far from the row above as from the panel's
+   edge below (it carried .5rem more under it than over it) */
+.panel > .hint:last-child{margin:.9rem 0 0}
 .btn{background:var(--card);color:var(--fg2);border:1px solid var(--line);
   border-radius:999px;padding:.36rem .8rem;font-size:.78rem;font-weight:700;
   cursor:pointer;transition:border-color .12s,color .12s}

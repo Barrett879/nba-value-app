@@ -5003,6 +5003,37 @@ def redraft_today(players: list, blend, box_prior, box_cur, season: str,
     return out
 
 
+def redraft_current_alltime(players: list, season: str, ladder: list,
+                            per_season: int = 40) -> list:
+    """The season being played, as All-time seasons (Barrett, 2026-12-12:
+    "include current seasons in all time"). cache/redraft_alltime_v1.json stops
+    at its ladder season because this season's ranks move every night and the
+    file is built by hand, so these are made at request time.
+
+    `players` are the Today rows (redraft_today, then positions and display
+    names), so a 2026-27 season shows exactly the numbers Today shows for him.
+    Only a player who has played this season counts (`bsyr` unset, a score).
+    They are ranked by Barrett Score and the best `per_season` kept, as the
+    file keeps its seasons, and each is paid what his rank earns on the same
+    salary `ladder` ($M, richest first) every other season is priced by. The
+    position is the first spot his Today position names ("PG/SG" is PG), as
+    the file takes Basketball-Reference's first listing. `tm` is the team he
+    plays for, or, unsigned now, the one he last played for."""
+    played = [p for p in players if p.get("bsyr") is None and p.get("bs") is not None]
+    played.sort(key=lambda p: -p["bs"])
+    out = []
+    for rank, p in enumerate(played[:per_season], 1):
+        if rank > len(ladder):
+            break
+        pos = (p.get("pos") or "").split("/")[0].strip() or None
+        out.append({"n": p["n"], "yr": season, "rank": rank, "sal": ladder[rank - 1],
+                    "bs": p["bs"], "pts": p.get("pts"), "reb": p.get("reb"),
+                    "ast": p.get("ast"), "ts": p.get("ts"), "dleb": p.get("dleb"),
+                    "gp": p.get("gp"), "mpg": p.get("mpg"), "pid": p.get("pid"),
+                    "tm": p.get("t25"), "pos": pos if pos in ("PG", "SG", "SF", "PF", "C") else None})
+    return out
+
+
 def master_roster_pos_rows(path=None) -> list:
     """[(display spelling, pos)] from data/master_roster.csv, in file order:
     the RAW position string, exactly what /Rosters hands display_position

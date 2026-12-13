@@ -679,3 +679,72 @@ def test_every_all_time_season_carries_a_position():
     # two players of one name in a season: no guess (the positions file holds one)
     assert [got[("Eddie Johnson", "1983-84")], got[("Eddie Johnson", "1984-85")],
             got[("Charles Smith", "1989-90")]] == [None, None, None]
+
+
+# ── The season being played, in All-time (Barrett, 2026-12-12) ──────────────
+# "include current seasons in all time"
+
+def test_the_season_being_played_joins_all_time():
+    ladder = [59.61, 55.2, 54.7, 50.0]
+    today = [
+        {"n": "Played A", "bs": 50.0, "bsyr": None, "pos": "PG/SG", "t25": "DEN", "pid": 1,
+         "pts": 30.1, "reb": 5.0, "ast": 9.0, "ts": 61.0, "dleb": 1.2, "gp": 24, "mpg": 34.0},
+        {"n": "Last Year Only", "bs": 60.0, "bsyr": "2025-26", "pos": "C", "t25": "LAL"},
+        {"n": "Never Scored", "bs": None, "bsyr": None, "pos": "SF", "t25": "BOS"},
+        {"n": "Played B", "bs": 52.0, "bsyr": None, "pos": "C", "t25": "SAS", "pid": 2},
+        {"n": "Played C", "bs": 40.0, "bsyr": None, "pos": "G", "t25": "NYK", "off": "free agent"},
+    ]
+    got = utils.redraft_current_alltime(today, "2026-27", ladder, per_season=2)
+    # only those who have played THIS season, best first, the best `per_season`
+    assert [(p["n"], p["rank"], p["sal"]) for p in got] == [("Played B", 1, 59.61),
+                                                         ("Played A", 2, 55.2)]
+    a = got[1]
+    assert a["yr"] == "2026-27" and a["tm"] == "DEN" and a["pid"] == 1
+    assert (a["bs"], a["pts"], a["reb"], a["ast"], a["ts"], a["dleb"], a["gp"], a["mpg"]) == \
+           (50.0, 30.1, 5.0, 9.0, 61.0, 1.2, 24, 34.0)
+    # the first spot his Today position names; a bare group is no spot
+    assert a["pos"] == "PG"
+    c = utils.redraft_current_alltime(today, "2026-27", ladder)[2]
+    assert c["n"] == "Played C" and c["pos"] is None and c["tm"] == "NYK"
+    # never past the ladder
+    assert len(utils.redraft_current_alltime(today, "2026-27", ladder[:1])) == 1
+
+
+def test_the_page_adds_the_season_being_played_from_todays_rows():
+    src = PAGE.read_text(encoding="utf-8")
+    assert "redraft_current_alltime(players, SEASONS[0], _atj[\"ladder\"])" in src
+    # only once the file stops before it, and back in score order for auto-fill
+    assert 'SEASONS[0] > _atj.get("ladder_season", "")' in src
+    assert "key=lambda p: -(p.get(\"bs\") or 0.0))" in src
+
+
+def test_the_all_time_file_ships_the_ladder_it_priced_by():
+    d = json.loads((ROOT / "cache" / "redraft_alltime_v1.json").read_text(encoding="utf-8"))
+    ladder = d["ladder"]
+    assert ladder == sorted(ladder, reverse=True) and len(ladder) >= 40
+    assert all(abs(ladder[p["rank"] - 1] - p["sal"]) < 0.006 for p in d["players"])
+
+
+def test_a_season_being_played_ends_the_decade_list(tmp_path):
+    data = _decade_data()
+    data["alltime"].append({"n": "Shai", "yr": "2026-27", "bs": 56.0, "sal": 55.2, "tm": "OKC",
+                            "pos": "PG"})
+    body = r"""
+state.mode = "all"; syncRosters(); state.dec = "2020";
+JSON.stringify({last: DECADES[DECADES.length - 1], shown: poolRows().map(r => r.p.n + " " + r.p.yr)});
+"""
+    got = _run(body, tmp_path, "curdec", data)
+    assert got["last"] == {"d": 2020, "label": "20-27", "title": "2019-20 to 2026-27"}
+    assert got["shown"] == ["Jokic 2025-26", "Shai 2026-27"]
+
+
+def test_the_fields_stand_as_tall_as_the_buttons():
+    """Barrett, 2026-12-12, "fix the spacing": the selects (position, decade,
+    roster spots) and the search box were 16px type, 35px and 33px tall,
+    beside 28px buttons."""
+    src = RD.read_text(encoding="utf-8")
+    assert ("select,input[type=text]{background:var(--card);color:var(--fg1);box-sizing:border-box;\n"
+            "  border:1px solid var(--line);border-radius:9px;padding:0 .55rem;font-size:.8rem;height:28px}") in src
+    # a touch screen zooms into a field under 16px
+    assert "@media (pointer:coarse){select,input[type=text]{font-size:16px;height:36px}}" in src
+    assert ".panel > .hint:last-child{margin:.9rem 0 0}" in src

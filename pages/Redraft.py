@@ -29,7 +29,8 @@ import streamlit.components.v1 as components
 from utils import (TEAM_HEX, TEAM_HEX_2, HIST_TEAM_HEX, HIST_TEAM_HEX_2,
                    HIST_TEAM_NAMES, SEASONS, NameIndex, build_ranked_blended,
                    display_name, master_roster_positions, normalize, position_override_index,
-                   redraft_fa_values, redraft_positions, redraft_today, render_nav,
+                   redraft_current_alltime, redraft_fa_values, redraft_positions,
+                   redraft_today, render_nav,
                    render_page_chrome, roster_status, script_json, today_et,
                    _bootstrap_warm)
 
@@ -123,7 +124,14 @@ def _payload(today: str) -> str:
     # all-time is optional: if the cache has not been built the toggle simply
     # has nothing behind it and the page still works on this season alone
     _at = _ROOT / "cache" / "redraft_alltime_v1.json"
-    alltime = json.loads(_at.read_text())["players"] if _at.exists() else []
+    _atj = json.loads(_at.read_text()) if _at.exists() else {}
+    alltime = _atj.get("players", [])
+    # ...and the season being played, from Today's own rows, priced on the same
+    # ladder (utils.redraft_current_alltime); re-sorted, since auto-fill walks
+    # the list in score order and takes the first man free
+    if _atj.get("ladder") and SEASONS[0] > _atj.get("ladder_season", ""):
+        alltime = sorted(alltime + redraft_current_alltime(players, SEASONS[0], _atj["ladder"]),
+                         key=lambda p: -(p.get("bs") or 0.0))
     cfg = {k: v for k, v in json.loads(
         (_ROOT / "data" / "cba_config_2026_27.json").read_text()).items()
         if not k.startswith("_")}

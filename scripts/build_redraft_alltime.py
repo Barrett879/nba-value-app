@@ -272,7 +272,12 @@ def main():
             })
 
     out.sort(key=lambda p: -p["bs"])
-    OUT.write_text(json.dumps({"ladder_season": LADDER_SEASON, "players": out},
+    # The ladder itself ships too ($M, richest first): the page prices the
+    # season being played by it at request time (utils.redraft_current_alltime),
+    # since that season's ranks move every night and this file is built by hand.
+    OUT.write_text(json.dumps({"ladder_season": LADDER_SEASON,
+                               "ladder": [round(x / 1e6, 2) for x in ladder],
+                               "players": out},
                               separators=(",", ":")))
     seasons = len({p["yr"] for p in out})
     kb = OUT.stat().st_size / 1024
