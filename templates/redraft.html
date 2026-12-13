@@ -166,6 +166,16 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
 .ptable th:nth-child(8),.ptable td:nth-child(8){width:48px}
 .ptable th:nth-child(9),.ptable td:nth-child(9){width:84px}
 .ptable td{overflow:hidden;text-overflow:ellipsis}
+/* All-time has a Pos column after Season (Barrett, 2026-12-12: "why no
+   positions?"), so its numbers sit one column later than Today's. */
+.ptable.at th:nth-child(3),.ptable.at td:nth-child(3){width:34px;text-align:left}
+.ptable.at th:nth-child(4),.ptable.at td:nth-child(4),
+.ptable.at th:nth-child(5),.ptable.at td:nth-child(5),
+.ptable.at th:nth-child(6),.ptable.at td:nth-child(6),
+.ptable.at th:nth-child(7),.ptable.at td:nth-child(7),
+.ptable.at th:nth-child(8),.ptable.at td:nth-child(8){width:40px}
+.ptable.at th:nth-child(9),.ptable.at td:nth-child(9){width:48px}
+.ptable.at th:nth-child(10),.ptable.at td:nth-child(10){width:84px}
 /* Nine columns cannot fit a phone, and fixed layout would rather collapse the
    name column to nothing than admit it: at 260px the numeric columns alone
    claim 396px and Player was handed 0. Give the table a floor and let it scroll
@@ -184,6 +194,9 @@ select,input[type=text]{background:var(--card);color:var(--fg1);
     background:var(--panel);box-shadow:inset -1px 0 0 var(--line)}
   .ptable th:first-child{z-index:3}
 }
+/* All-time's extra Pos column (2026-12-12) raises the phone floor by its 34px,
+   so the name keeps its 180px */
+@media(max-width:700px){.ptable.at{min-width:610px}}
 .ptable th{position:sticky;top:0;background:var(--panel);z-index:2;text-align:right;
   font-size:.6rem;letter-spacing:.06em;text-transform:uppercase;color:var(--fg5);
   padding:.45rem .34rem;border-bottom:1px solid var(--line);cursor:pointer;
@@ -523,6 +536,23 @@ const whoTitle = p => {
 // both of its spots rather than for neither.
 const POS_GROUP = {G: ["PG", "SG"], F: ["SF", "PF"]};
 const posSpots = p => (p.pos || "").split("/").flatMap(x => POS_GROUP[x.trim()] || [x.trim()]);
+// The all-time decade filter (Barrett, 2026-12-12: "add a decade filter, so
+// 74-79, 80-89, 90-99, etc."). A season counts by the year it ENDS, as "the
+// 1996 Bulls" are 1995-96: 74-79 is 1973-74 to 1978-79, 80-89 is 1979-80 to
+// 1988-89. The first and last labels come from the pool's own seasons.
+const endYear = yr => Number(String(yr).slice(0, 4)) + 1;
+const decadeOf = yr => Math.floor(endYear(yr) / 10) * 10;
+const yy = y => String(y % 100).padStart(2, "0");
+const DECADES = (() => {
+  const ends = ALL.map(p => endYear(p.yr)).filter(Number.isFinite);
+  if (!ends.length) return [];
+  const lo = Math.min(...ends), hi = Math.max(...ends), out = [];
+  for (let d = Math.floor(lo / 10) * 10; d <= hi; d += 10){
+    const a = Math.max(d, lo), b = Math.min(d + 9, hi);
+    out.push({d, label: yy(a) + "-" + yy(b), title: `${a - 1}-${yy(a)} to ${b - 1}-${yy(b)}`});
+  }
+  return out;
+})();
 // Search ignores accents on both sides: "jokic" finds Jokić, "sengun" Şengün
 // Letters NFD cannot take apart are spelled out first, the way the roster
 // file writes them in ASCII: Đ is "dj" (Djurisic), Ł "l", Ø "o".
@@ -550,6 +580,7 @@ const state = {
   active: 0,
   rostersBy: {cur: [], all: []},   // each mode keeps its own draft
   q: "", pos: "", sort: "bs", desc: true,
+  dec: "",                     // all-time: the decade shown ("" = every season)
   open: {},                    // all-time: player name -> his seasons expanded
   pick: {},                    // all-time: player name -> the season he shows as
 };
@@ -661,7 +692,7 @@ function slotCell(tm, s, id, mini){
   const k = mini ? " mini" : "";
   if (!p) return `<div class="slot empty${k}" data-team="${tm}" data-slot="${s}">${
     mini ? s+1 : "Slot " + (s+1)}</div>`;
-  const meta = p.yr ? esc(p.yr) : esc(p.pos || "—");
+  const meta = p.yr ? esc(p.yr) + (p.pos ? " · " + esc(p.pos) : "") : esc(p.pos || "—");
   return `<div class="slot${k}"${fillOf(state.order[tm])} data-team="${tm}" data-slot="${s}" data-id="${esc(id)}"
     title="${esc(p.n)}${p.yr ? " " + esc(p.yr) : ""}${state.money ? ", " + fmtM(p.sal) : ""}">
     <span class="no">${s+1}</span><span class="grip" title="Drag to move"></span>${face(p)}
@@ -780,9 +811,12 @@ function poolRows(){
     if (bv == null) return -1;
     return state.desc ? bv - av : av - bv;
   };
-  const matches = p => (!q || fold(p.n).includes(q))
-    && (!state.pos || posSpots(p).includes(state.pos));
-  const keep = p => !spent.has(lockOf(p)) && matches(p);
+  const named = p => !q || fold(p.n).includes(q);
+  const placed = p => !state.pos || posSpots(p).includes(state.pos);
+  const keep = p => !spent.has(lockOf(p)) && named(p) && placed(p);
+  // all-time: a SEASON fits the position and the decade (a man's position can
+  // change across his seasons, and the decade is a season's)
+  const fits = s => placed(s) && (!state.dec || decadeOf(s.yr) === Number(state.dec));
 
   if (state.mode !== "all"){
     const rows = POOL_OF("cur").filter(keep);
@@ -794,8 +828,9 @@ function poolRows(){
   // season is spent on its own and only the free ones are offered.
   const groups = [];
   for (const g of groupBySeason(ALL)){
-    if (!matches(g.best)) continue;
-    g.free = g.all.filter(s => !spent.has(lockOf(s)));   // best first, as g.all
+    if (!named(g.best)) continue;
+    // best first, as g.all: with a filter on, his best season that fits it
+    g.free = g.all.filter(s => !spent.has(lockOf(s)) && fits(s));
     if (!g.free.length) continue;
     // The row stands for the season the user has CHOSEN, falling back to his
     // best free one. It then sorts on that season's numbers, because the row
@@ -817,9 +852,12 @@ function poolPanel(){
     Available <span class="cnt">${rows.length}</span></div>`;
   h += `<div class="setup">
     <input type="text" id="q" placeholder="Search a player" value="${esc(state.q)}" style="flex:1;min-width:130px">
-    ${state.mode === "all" ? "" : `<select id="pos"><option value="">All positions</option>
+    <select id="pos" aria-label="Position"><option value="">All positions</option>
       ${["PG","SG","SF","PF","C"].map(p => `<option value="${p}"${state.pos===p?" selected":""}>${p}</option>`).join("")}
-    </select>`}</div>`;
+    </select>${state.mode === "all" ? `
+    <select id="dec" aria-label="Decade"><option value="">All decades</option>
+      ${DECADES.map(x => `<option value="${x.d}" title="${x.title}"${String(state.dec)===String(x.d)?" selected":""}>${x.label}</option>`).join("")}
+    </select>` : ""}</div>`;
   const who = esc(NAMES[state.order[state.active]] || "your team");
   h += `<div class="hint">${full
     ? `${who} is full. Drop someone, or drag a new player onto the slot you want him in.`
@@ -827,15 +865,17 @@ function poolPanel(){
         ? " (tap a team's name above to draft to that one instead)" : ""}, `
       + "or drag him by the handle into the slot you want."}${
     state.mode === "all"
-      ? ` Each player shows his best season${state.onePer ? "" : " still on the board"}. Open the years badge to compare the rest, then click a season to use it instead, or drag any season straight into a slot.`
+      ? ` Each player shows his best season${state.onePer ? "" : " still on the board"}${
+          state.pos || state.dec ? " that fits the filters" : ""}. Open the years badge to compare the rest, then click a season to use it instead, or drag any season straight into a slot.`
       : ""}</div>`;
   const sorts = sortsShown(), sk = sortKey();
-  h += `<div class="pool"><table class="ptable"><thead><tr>
-    <th>Player</th><th>${state.mode === "all" ? "Season" : "Pos"}</th>
+  const at = state.mode === "all";
+  h += `<div class="pool"><table class="ptable${at ? " at" : ""}"><thead><tr>
+    <th>Player</th>${at ? "<th>Season</th><th>Pos</th>" : "<th>Pos</th>"}
     ${sorts.map(([k,l]) => `<th class="${sk===k?"on":""}" data-sort="${k}">${l}</th>`).join("")}
     </tr></thead><tbody>`;
-  if (!rows.length) h += `<tr><td colspan="${2 + sorts.length}"><div class="empty">Nobody left matching that.</div></td></tr>`;
-  const cells = p => `<td>${esc(p.yr || p.pos || "—")}</td>
+  if (!rows.length) h += `<tr><td colspan="${(at ? 3 : 2) + sorts.length}"><div class="empty">Nobody left matching that.</div></td></tr>`;
+  const cells = p => `${p.yr ? `<td>${esc(p.yr)}</td>` : ""}<td>${esc(p.pos || "—")}</td>
       <td>${num(p.bs, 1)}</td>
       <td>${num(p.pts, 1)}</td><td>${num(p.reb, 1)}</td><td>${num(p.ast, 1)}</td>
       <td>${p.ts == null ? "—" : p.ts.toFixed(1)}</td><td>${num(p.dleb, 1)}</td>
@@ -1026,6 +1066,8 @@ function wire(){
   };
   const pos = root.querySelector("#pos");
   if (pos) pos.onchange = () => { state.pos = pos.value; render(); };
+  const dec = root.querySelector("#dec");
+  if (dec) dec.onchange = () => { state.dec = dec.value; render(); };
   root.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
     state.view = b.dataset.view; render();
   });
@@ -1037,7 +1079,7 @@ function wire(){
     const r = state.rostersBy[state.mode];
     while (r.length < state.teams) r.push(blank());
     if (r.length > state.teams) r.length = state.teams;
-    state.pos = "";                    // no positions in the historical frame
+    // both pools carry positions now, so the position filter carries over
     state.open = {}; state.pick = {};
     render();
   });

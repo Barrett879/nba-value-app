@@ -580,3 +580,102 @@ def test_the_pool_builder_prices_as_teams_does():
     assert "two_way = round(TWO_WAY_SALARY[SEASONS[0]] / 1e6, 2)" in src
     assert "0.679" not in src
     assert src.index("fa_board = NameIndex()") < src.index("for r in master:")
+
+
+# ── All-time positions and decades (Barrett, 2026-12-12) ─────────────────────
+# "why no positions? Also, add a decade filter, so 74-79, 80-89, 90-99, etc."
+
+def _decade_data():
+    d = _data()
+    d["alltime"] = [
+        {"n": "MJ", "yr": "1990-91", "bs": 60.0, "sal": 59.0, "tm": "CHI", "pos": "SG"},
+        {"n": "MJ", "yr": "1995-96", "bs": 58.0, "sal": 59.0, "tm": "CHI", "pos": "SG"},
+        {"n": "Kareem", "yr": "1975-76", "bs": 59.0, "sal": 59.0, "tm": "LAL", "pos": "C"},
+        {"n": "Kareem", "yr": "1985-86", "bs": 40.0, "sal": 30.0, "tm": "LAL", "pos": "C"},
+        {"n": "Bird", "yr": "1985-86", "bs": 55.0, "sal": 50.0, "tm": "BOS", "pos": "SF"},
+        {"n": "Magic", "yr": "1979-80", "bs": 45.0, "sal": 40.0, "tm": "LAL", "pos": "PG"},
+        # his comeback: Basketball-Reference lists him at PF that season
+        {"n": "Magic", "yr": "1995-96", "bs": 30.0, "sal": 20.0, "tm": "LAL", "pos": "PF"},
+        {"n": "Jokic", "yr": "2025-26", "bs": 57.0, "sal": 59.0, "tm": "DEN", "pos": "C"},
+        {"n": "Nobody Knows", "yr": "1984-85", "bs": 30.0, "sal": 10.0, "tm": "UTA", "pos": None},
+    ]
+    return d
+
+
+def test_all_time_filters_by_decade_and_position(tmp_path):
+    body = r"""
+state.mode = "all"; syncRosters();
+const shown = () => poolRows().map(r => r.p.n + " " + r.p.yr);
+const o = {decades: DECADES.map(x => [x.d, x.label, x.title]),
+           ends: ["1973-74","1979-80","1988-89","1989-90","1999-00"].map(decadeOf)};
+o.all = shown();
+state.dec = "1980"; o.eighties = shown();       // 1979-80 to 1988-89
+state.dec = "1990"; o.nineties = shown();
+state.dec = ""; state.pos = "PF"; o.forwards = shown();   // per SEASON, not his best's
+state.pos = "C"; o.centers = shown();
+state.dec = "1980"; o.eightiesCenters = shown();   // Kareem's best that fits
+o.hint = poolPanel().includes("best season that fits the filters");
+o.selects = [poolPanel().includes('id="pos"'), poolPanel().includes('id="dec"')];
+state.mode = "cur"; syncRosters();
+o.todaySelects = [poolPanel().includes('id="pos"'), poolPanel().includes('id="dec"')];
+JSON.stringify(o);
+"""
+    got = _run(body, tmp_path, "decades", _decade_data())
+    # by the year a season ENDS, labelled as Barrett wrote them, the first and
+    # last from the pool's own seasons (here 1975-76; the real pool's are below)
+    assert got["decades"] == [[1970, "76-79", "1975-76 to 1978-79"],
+                              [1980, "80-89", "1979-80 to 1988-89"],
+                              [1990, "90-99", "1989-90 to 1998-99"],
+                              [2000, "00-09", "1999-00 to 2008-09"],
+                              [2010, "10-19", "2009-10 to 2018-19"],
+                              [2020, "20-26", "2019-20 to 2025-26"]]
+    assert got["ends"] == [1970, 1980, 1980, 1990, 2000]
+    assert got["all"] == ["MJ 1990-91", "Kareem 1975-76", "Jokic 2025-26", "Bird 1985-86",
+                          "Magic 1979-80", "Nobody Knows 1984-85"]
+    assert got["eighties"] == ["Bird 1985-86", "Magic 1979-80", "Kareem 1985-86",
+                               "Nobody Knows 1984-85"]
+    assert got["nineties"] == ["MJ 1990-91", "Magic 1995-96"]
+    # a position counts season by season: Magic's 1995-96 is a PF's
+    assert got["forwards"] == ["Magic 1995-96"]
+    # a season with no position fits no position filter
+    assert got["centers"] == ["Kareem 1975-76", "Jokic 2025-26"]
+    assert got["eightiesCenters"] == ["Kareem 1985-86"]
+    assert got["hint"] is True
+    assert got["selects"] == [True, True] and got["todaySelects"] == [True, False]
+
+
+def test_all_time_shows_each_seasons_position(tmp_path):
+    body = r"""
+state.mode = "all"; syncRosters();
+state.rosters[0][0] = "Bird|1985-86";
+const pool = poolPanel(), team = teamPanel();
+JSON.stringify({head: (pool.match(/<thead>[\s\S]*?<\/thead>/) || [""])[0].replace(/\s+/g, " "),
+                at: pool.includes('class="ptable at"'),
+                mjRow: (pool.match(/data-pick="MJ\|1990-91"[\s\S]*?<\/tr>/) || [""])[0],
+                slot: team.includes("1985-86 · SF")});
+"""
+    got = _run(body, tmp_path, "atpos", _decade_data())
+    assert "<th>Player</th><th>Season</th><th>Pos</th>" in got["head"]
+    assert got["at"] is True
+    assert "<td>1990-91</td><td>SG</td>" in got["mjRow"]
+    assert got["slot"] is True
+
+
+def test_every_all_time_season_carries_a_position():
+    """scripts/build_redraft_alltime.py writes `pos` from Basketball-Reference's
+    per-game table, by season. A name two players share in one season gets none
+    rather than the other man's (1983-85 Eddie Johnson, 1989-90 Charles Smith)."""
+    pool = json.loads((ROOT / "cache" / "redraft_alltime_v1.json").read_text(encoding="utf-8"))["players"]
+    assert all("pos" in p for p in pool)
+    assert {p["pos"] for p in pool} <= {"PG", "SG", "SF", "PF", "C", None}
+    missing = [f"{p['n']} {p['yr']}" for p in pool if p["pos"] is None]
+    assert len(missing) <= 5, missing
+    # the real pool runs 1973-74 to 2025-26, so the page offers 74-79 ... 20-26
+    assert min(p["yr"] for p in pool) == "1973-74" and max(p["yr"] for p in pool) == "2025-26"
+    got = {(p["n"], p["yr"]): p["pos"] for p in pool}
+    assert got[("Michael Jordan", "1987-88")] == "SG"
+    assert got[("Magic Johnson", "1986-87")] == "PG"
+    assert got[("Kareem Abdul-Jabbar", "1975-76")] == "C"
+    # two players of one name in a season: no guess (the positions file holds one)
+    assert [got[("Eddie Johnson", "1983-84")], got[("Eddie Johnson", "1984-85")],
+            got[("Charles Smith", "1989-90")]] == [None, None, None]

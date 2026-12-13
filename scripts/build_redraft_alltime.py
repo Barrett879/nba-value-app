@@ -31,7 +31,8 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
 from utils import (all_seasons_path, NameIndex, _headshot_id_map, bref_box_scores_on_disk,   # noqa: E402
-                   normalize, primary_team, team_identity, _apply_name_canon, name_keys)
+                   normalize, primary_team, team_identity, _apply_name_canon, name_keys,
+                   _pkl_load)
 
 LADDER_SEASON = "2025-26"
 PER_SEASON = 40           # deep enough for a 30-team draft, small enough to ship
@@ -61,6 +62,26 @@ def load_stints() -> dict:
             ix.add(group[0][0]["player"], group[0] if len(group) == 1 else AMBIGUOUS)
         out[season] = ix
     return out
+
+
+def season_positions(season: str) -> "NameIndex":
+    """name -> "PG" | "SG" | "SF" | "PF" | "C" for one season: the first
+    position Basketball-Reference's per-game table lists for him, as
+    utils.fetch_player_positions_detailed caches it (positions_detailed_<the
+    season's end year>_v3, else _v2). Read from disk ONLY: this builder never
+    fetches, and a season with neither file gets no positions. Barrett,
+    2026-12-12, of the all-time pool: "why no positions?"."""
+    year = int(season[:4]) + 1
+    ix = NameIndex()
+    for v in (3, 2):
+        p = ROOT / "cache" / f"positions_detailed_{year}_v{v}.pkl"
+        if p.exists():
+            d = _pkl_load(p)
+            if d:
+                for nm, pos in d.items():
+                    ix.add(nm, pos)
+                return ix
+    return ix
 
 
 def season_team(name: str, season: str, board_team, board_gp, stints: dict):
@@ -210,8 +231,14 @@ def main():
               f"({', '.join(missing_stints[:6])}): a traded player there keeps the "
               f"board's team. Run scripts/build_traded_stints.py --seasons ...", flush=True)
 
-    out, how = [], {}
+    out, how, no_pos = [], {}, []
     for season, grp in df.groupby("Season"):
+        # The positions file keys a player by NAME, one entry per name, so two
+        # players of one name in a season would share whichever was listed
+        # first: such a name gets none rather than possibly the other man's.
+        shared = {k for k, n in grp["Player"].astype(str).map(normalize).value_counts().items()
+                  if n > 1}
+        positions = season_positions(season)
         grp = grp.nsmallest(PER_SEASON, "score_rank")
         bx = box_by_season.get(season)
         for r in grp.itertuples():
@@ -224,6 +251,9 @@ def main():
                  or (bx[0].get(name) if bx else None) or {})
             tm, why = season_team(name, season, r.Team, r.GP, stints)
             how.setdefault(why, []).append(f"{name} {season}")
+            pos = None if normalize(name) in shared else positions.get(name)
+            if pos is None:
+                no_pos.append(f"{name} {season}")
             out.append({
                 "n": name,
                 "yr": season,
@@ -238,6 +268,7 @@ def main():
                 # Hawks' Eddie Johnson showed the Kings' Eddie Johnson's photo
                 "pid": (int(pid) if pd.notna(pid) and int(pid) > 0 else head_of(name)),
                 "tm": tm,
+                "pos": pos,
             })
 
     out.sort(key=lambda p: -p["bs"])
@@ -250,6 +281,8 @@ def main():
           f"{kb:.0f}KB)", flush=True)
     for p in out[:3]:
         print(f"    {p['n']} {p['yr']}  rank {p['rank']} -> ${p['sal']}M", flush=True)
+    print(f"  position for {len(out) - len(no_pos)} of {len(out)} player-seasons"
+          + (f"; none for {', '.join(no_pos[:12])}" if no_pos else ""), flush=True)
     for why, who in sorted(how.items()):
         print(f"  team from {why}: {len(who)}"
               + ("" if why in ("board", "stints") else f"  ({', '.join(who[:8])})"), flush=True)

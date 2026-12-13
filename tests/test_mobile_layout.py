@@ -344,6 +344,9 @@ def test_the_teams_page_prints_one_footer():
 def test_redraft_names_are_readable_and_frozen_on_a_phone():
     m = re.search(r"@media\(max-width:700px\)\{\n  \.ptable\{min-width:576px\}\n  \.ptable th:first-child,\.ptable td:first-child\{position:sticky;left:0;", RD)
     assert m
+    # All-time's extra Pos column (2026-12-12) raises its floor by that column
+    assert "@media(max-width:700px){.ptable.at{min-width:610px}}" in RD
+    assert ".ptable.at th:nth-child(3),.ptable.at td:nth-child(3){width:34px;text-align:left}" in RD
 
 
 def test_redraft_faces_are_the_small_headshot():
