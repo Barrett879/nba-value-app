@@ -327,11 +327,20 @@ def _tripwired(build, dates) -> dict:
     a network-backed reader anywhere in the payload is reached every run rather
     than only when its file happens to be old. The records ride along under
     "_tripwire", with any file under cache/ or data/ the build wrote."""
+    import threading
+
     import requests
     net, bg = [], []
 
     def no_net(self, method, url, *a, **k):
-        net.append(url)
+        # A refresh an EARLIER test left running on its own thread is not this
+        # build's call: utils._refresh_in_background names its threads
+        # bg-refresh-<file>, and the build cannot start one here (stubbed
+        # below). With cache/contract_end_years_v2.pkl a day old, such a
+        # thread's BBRef request landed in this window about one suite run in
+        # eight (2026-12-16). It is still blocked, only not counted.
+        if not threading.current_thread().name.startswith("bg-refresh-"):
+            net.append(url)
         raise requests.ConnectionError(f"blocked in a test: {url}")
 
     import time
@@ -352,6 +361,31 @@ def _tripwired(build, dates) -> dict:
                         "wrote": sorted(f for f in after if after[f] != before.get(f)
                                         and after[f] >= start)}
     return out
+
+
+def test_the_tripwire_counts_the_builds_calls_and_not_a_left_over_refresh():
+    """The tripwire's own control: a request the build makes is blocked and
+    recorded; one from a bg-refresh thread an earlier test left running is
+    blocked but not counted (the one-run-in-eight failure of 2026-12-16)."""
+    import threading
+
+    import requests
+
+    def build(_day):
+        def left_over():
+            try:
+                requests.get("https://example.invalid/left-over")
+            except requests.ConnectionError:
+                pass
+        th = threading.Thread(target=left_over, name="bg-refresh-planted.pkl")
+        th.start()
+        th.join()
+        try:
+            requests.get("https://example.invalid/own")
+        except requests.ConnectionError:
+            pass
+        return "{}"
+    assert _tripwired(build, ["2026-12-20"])["_tripwire"]["net"] == ["https://example.invalid/own"]
 
 
 @pytest.fixture(scope="module")
@@ -708,3 +742,17 @@ def test_the_python_engine_draws_the_same_line(raise_pct, message):
     r = validate(Trade(teams=[a, b], trade_date="2026-12-20"), CBAConfig.load("2026-27"))
     got = [v.message for v in r.violations if v.code == "RECENTLY_SIGNED"]
     assert got == ([message] if message else [])
+
+
+def test_the_cash_already_moved_this_season_reaches_the_page(tm):
+    """data/trade_cash_2026_27.csv reaches every team on the page (2026-12-15:
+    until then buildTrade started every team at $0 sent and nothing knew what
+    a team had received). Cleveland has sent $7.35M, New Orleans received
+    $3.2M from Phoenix, and a team with nothing listed reads $0 both ways."""
+    teams = tm["2026-12-20"]["teams"]
+    assert len(teams) == 30
+    assert (teams["CLE"]["cash_sent"], teams["CLE"]["cash_received"]) == (7.35, 0.0)
+    assert (teams["NOP"]["cash_sent"], teams["NOP"]["cash_received"]) == (0.0, 3.2)
+    assert (teams["BKN"]["cash_sent"], teams["BKN"]["cash_received"]) == (0.0, 0.0)
+    assert round(sum(t["cash_sent"] for t in teams.values()), 6) == 18.91
+    assert round(sum(t["cash_received"] for t in teams.values()), 6) == 18.91

@@ -59,8 +59,8 @@ When it reports READY:
 4. Decide what the forward-looking contract set is. `dead_money_2026_27.csv`,
    `hard_caps_2026_27.csv`, `trade_exceptions_2026_27.csv`,
    `contract_years_2026_27.csv`, `salary_supplement_2026_27.csv`,
-   `jan15_trade_rule_2026_27.csv`, `trade_acquisitions_2026_27.csv` and
-   `cba_config_2026_27.json` do not move,
+   `jan15_trade_rule_2026_27.csv`, `trade_acquisitions_2026_27.csv`,
+   `trade_cash_2026_27.csv` and `cba_config_2026_27.json` do not move,
    but their MEANING changes from "next season's books" to "this season's
    books". The Trade Machine and Rosters want the current season, which is what
    they will now get.
@@ -77,13 +77,18 @@ When it reports READY:
 
    The same turn needs `trade_acquisitions_2027_28.csv`, with
    `utils.TRADE_ACQUISITIONS_CSV` pointed at it, and a 2027-28 config with that
-   season's `trade_deadline` and `aggregation_carveout_by`. The new file does
+   season's `trade_deadline`, `aggregation_carveout_by`, `trading_reopens`
+   (the day after that regular season ends) and `finals_last_day` (null until
+   the Finals schedule is announced). The new file does
    NOT start empty: the two-month freeze runs across July 1 (only the Dec 16
    carve-out stops at the cap year's deadline), so a trade made official after
    the Finals, a draft-week deal on 2027-06-24 say, is frozen into late
    August. Carry over every 2026-27 row whose two months end after June 30.
-   Python's CBAConfig refuses a config without the two keys; the page hands
-   the raw JSON to the browser, whose engine needs them as much. The tests are
+   Python's CBAConfig refuses a config without these keys; the page hands
+   the raw JSON to the browser, whose engine needs them as much. The July
+   moratorium (no trade can be made official from July 1 until noon ET on
+   July 6, Hoops Rumors' glossary) is in neither engine: a trade looked at
+   on July 1-5 reads as working that day. The tests are
    written for 2026-27 and must move with the file:
    tests/test_aggregation_wait.py loads `CBAConfig.load("2026-27")` and pins
    its two keys, checks every `acquired` lies in 2026-07-01..2027-06-30 (a
@@ -91,7 +96,19 @@ When it reports READY:
    master_roster tripwire to SCOPE_FROM..SCOPE_TO (2026-10-12..2027-06-30), so
    a 2027-28 trade note is never asked for a row until those move.
    tests/test_trade_machine_dates.py reads `real_signings_2026.csv` and the
-   2026-27 config for its signing-month check.
+   2026-27 config for its signing-month check. tests/test_trade_window.py
+   pins `trade_deadline` and `trading_reopens`, and the window's days ride in
+   `scripts/export_trade_vectors.py` (re-run it: `cache/trade_vectors.json`
+   is what the page's parity check reads), tests/test_trade_window.py and
+   tests/test_trade_machine_summary.py.
+
+   Cash in trades resets on July 1: the 2027-28 league year needs
+   `trade_cash_2027_28.csv` with all 30 teams at $0 sent and received, and
+   `pages/Trade_Machine.py` pointed at it (it names the 2026-27 file
+   literally), along with the `"cap"` group in `utils.VERIFIED_GROUPS`.
+   Left alone, a team that sent cash in 2026-27 keeps reading that amount
+   against the new season's limit. tests/test_trade_cash.py pins the 2026-27
+   totals ($18.91M each way) and must move with the file.
 5. Warm the new season before the first user does. `serve.py`'s boot warm and
    `_bootstrap_warm()` both reference `SEASONS[0]`, so they pick it up, but the
    first cold start after the flip has no disk cache to serve and the
@@ -187,7 +204,10 @@ verified data and some from reporting.
 | 2027-01-27 | Highsmith's and Bouyea's contract-specific guarantee date | reported 2026-10 |
 | 2027-02-03 | Dejounte Murray's and Jalen Green's salaries can be combined again (their 2026-12-03 trade) | engine rule, official date |
 | 2027-02-10 | the day before the deadline: Porter Jr., Mann, Murphy III and Poole (traded 2026-12-11, before Dec 16) can be combined again under the carve-out | engine rule, Hoops Rumors |
-| 2027-02-11 | trade deadline. `cba_config_2026_27.json` carries it as `trade_deadline`: the aggregation carve-out counts back from it, and a wait that ends after it reads "Works after the season". NOT handled: from 2027-02-12 until the Finals end no trade can be made at all, and the Trade Machine does not know it (it needs the day trading reopens) | reported: Hoops Rumors 2026-12-11, twice (the Nets-Pelicans trade and its trade-eligibility list) |
+| 2027-02-11 | trade deadline, 3:00 pm ET. `cba_config_2026_27.json` carries it as `trade_deadline`: the aggregation carve-out counts back from it, and from the next day no team can trade (TRADE_WINDOW, both engines since 2026-12-15; the page reads a trade held up only by waits as "Works after the season") | reported: Hoops Rumors 2026-12-11, twice (the Nets-Pelicans trade and its trade-eligibility list); the time, Hoops Rumors 2026-08-05 |
+| 2027-04-11 | the regular season's last day, the last day of the closed window | reported: Hoops Rumors 2026-08-13 and 2026-10-22 |
+| 2027-04-12 | `trading_reopens`: a team whose season is over can trade again, the rest as they are eliminated (Hoops Rumors' 2026 deadline primer; the Desmond Bane trade went official 2025-06-15, during those Finals). Until the Finals end every trade carries the note TRADE_AFTER_SEASON: nothing here knows who is still playing | rule: Hoops Rumors 2026-02-05, 2020-07-02, 2019-06-13 |
+| 2027 Finals | when the NBA announces the schedule (2026's came on 2026-01-20), set `finals_last_day` to the possible Game 7 so the note stops with the Finals; until then it runs to June 30. A config-only edit: no vector or test sits on a day it moves (they use May 15 for "inside the playoffs", and June 30 only on a copy with the key null; a June 30 vector once put the page's parity banner in front of every visitor on this edit, review 2026-12-16). Run tests/test_trade_window.py, tests/test_trade_vectors_js.py and tests/test_trade_machine_summary.py after it | to do |
 | 2027-03-01 | waived after this and a player is playoff-ineligible | reported, and it is why Cam Thomas could not play in 2026 |
 | 2027-06-30 | cap year ends, so a 2026-27 dead-money charge expires. This is exactly how Cameron Thomas's $845K ended up wrongly sitting in a 2026-27 file | CBA |
 | 2027-07-01 | free agency opens, and the 2027 class becomes live | CBA |

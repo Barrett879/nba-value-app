@@ -174,6 +174,19 @@ def _payload(today: str) -> str:
                     apron_sal[r["team"].strip()] = float(r["apron_M"])
                 except (KeyError, TypeError, ValueError):
                     continue
+    # Cash already sent and received in trades this league year, two separate
+    # $8.495M limits (CBA Art. VII 8(a)); kept by hand from Hoops Rumors'
+    # tracker. Missing file or team = none. Until 2026-12-15 the page started
+    # every team at $0 sent and the engine never checked the receiving side.
+    cash_ytd = {}
+    cash_path = _ROOT / "data" / "trade_cash_2026_27.csv"
+    if cash_path.exists():
+        with cash_path.open(encoding="utf-8") as f:
+            for r in csv.DictReader(x for x in f if not x.lstrip().startswith("#")):
+                try:
+                    cash_ytd[r["team"].strip()] = (float(r["sent_M"]), float(r["received_M"]))
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    continue
     # picks each team keeps only inside a protected range, listed under the
     # recipient in the ledger: shown to the keeper as locked "Owed to" cards
     owed = owed_cards(ledger)
@@ -443,6 +456,8 @@ def _payload(today: str) -> str:
                                           if hc else None),
                        "hard_cap_why": hc["why"] if hc else None,
                        "apron_salary": apron_sal.get(abbr),
+                       "cash_sent": cash_ytd.get(abbr, (0.0, 0.0))[0],
+                       "cash_received": cash_ytd.get(abbr, (0.0, 0.0))[1],
                        "tpes": tpes.get(abbr, []),
                        # locked "Owed to <holder>" cards: picks this team keeps
                        # only inside a protected range; never tradeable here

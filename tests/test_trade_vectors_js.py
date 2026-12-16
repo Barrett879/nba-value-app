@@ -121,9 +121,11 @@ def test_vectors_match_the_live_python_engine():
 # codes only, so a JS port that named every frozen player, gave them one day,
 # or left the "already hard-capped" clause off one note would pass it.
 OWNED = {"AGGREGATION_WAIT", "APRON2_AGGREGATION", "APRON2_SNT_MATCH",
+         "CASH_LIMIT", "CASH_RECEIVE_LIMIT",
          "HARDCAP_APRON1", "HARDCAP_APRON1_FREEZE", "HARDCAP_APRON1_SNT",
          "HARDCAP_APRON1_TPE", "HARDCAP_APRON2_AGG", "HARDCAP_APRON2_CASH",
-         "HARDCAP_APRON2_SNT", "TPE_FIT", "TPE_NONE"}
+         "HARDCAP_APRON2_SNT", "MATCH_SPLIT", "MIN_AGGREGATION", "TPE_FIT", "TPE_NONE",
+         "TRADE_AFTER_SEASON", "TRADE_WINDOW"}
 # and the clauses inside them, each carried by at least one vector
 CLAUSES = ["already hard-capped", "can no longer be used", "contested",
            "'s until 2027-02-10"]

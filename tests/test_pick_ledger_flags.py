@@ -1398,15 +1398,32 @@ def test_every_else_consequence_is_held_or_claimed():
               for t, cs in all_claims(teams).items() for c in cs}
     held = {(t, int(p["year"]), p["origin"], int(p.get("round", 1)))
             for t, led in teams.items() for p in led["controls"]}
-    bad = []
+    from utils import else_picks
+    bad, named = [], 0
     for r in _committed():
-        for m in re.finditer(r"\belse ([A-Z]{3}) (\d{4}) (1st|2nd)\b", r.get("card") or ""):
-            k = (r["controlled_by"], int(m.group(2)), m.group(1), 1 if m.group(3) == "1st" else 2)
+        for origin, year, rnd in else_picks(r.get("card")):
+            named += 1
+            k = (r["controlled_by"], year, origin, rnd)
             if k not in claims and k not in held:
                 bad.append(f"{r['year']} {r['origin']} -> {r['controlled_by']}: {r['card']!r} "
-                           f"promises {m.group(1)} {m.group(2)} {m.group(3)}, "
+                           f"promises {origin} {year} {'1st' if rnd == 1 else '2nd'}, "
                            f"which {r['controlled_by']} neither holds nor claims")
+    assert named >= 8, "positive control: the reader stopped finding else-picks"
     assert not bad, chr(10).join(bad)
+
+
+def test_an_else_list_names_every_pick():
+    """BKN keeps the NYK 2027 1st at 1-16 and then owes NOP two seconds
+    (Hoops Rumors, 2026-12-11): "else MEM 2029 2nd and BKN 2031 2nd". Both
+    are read, so neither shows as a claim card of its own."""
+    from utils import else_picks
+    assert else_picks("protected 1-16; else MEM 2029 2nd and BKN 2031 2nd") == \
+        [("MEM", 2029, 2), ("BKN", 2031, 2)]
+    assert else_picks("protected 1-4; else LAL 2027 2nd") == [("LAL", 2027, 2)]
+    assert else_picks("protected 1-5; rolls to 2028-29; else DEN 2029 2nd; in 2027, "
+                      "2nd-best of DEN/LAC/OKC") == [("DEN", 2029, 2)]
+    assert else_picks("best of CLE/UTA, or LAL if worse") == []
+    assert else_picks(None) == []
 
 
 def test_claim_card_title():
@@ -1534,6 +1551,13 @@ def test_backup_claims_fold_on_a_synthetic_ledger():
     assert "MEM" not in cc, "a backup promised by MEM's own card must not trade on its own"
     assert [(c["origin"], c["card"]) for c in cc["OKC"]] == \
         [("SAS", "protected 1-16; else CHA 2027 2nd and SAC 2027 2nd")]
+    # two backups named in the holder's own card: neither trades on its own
+    teams = {
+        "NOP": {"controls": [pick(2027, "NYK", "NOP", "protected 1-16; else MEM 2029 2nd and BKN 2031 2nd")]},
+        "BKN": {"controls": [pick(2029, "MEM", "BKN", "to NOP if NYK 2027 1st lands 1-16", 2),
+                             pick(2031, "BKN", "BKN", "to NOP if NYK 2027 1st lands 1-16", 2)]},
+    }
+    assert "NOP" not in claim_cards(teams)
 
 
 

@@ -1009,15 +1009,19 @@ def test_a_wait_past_the_trade_deadline_works_after_the_season(tmp_path):
     """Review, 2026-12-11: Cam Thomas (signed 2026-11-30) in any trade read
     "Works from Feb 28, 2027", and the deadline is Feb 11: no trade can be made
     that day. A wait that ends after the deadline is a trade for after the
-    season (the window reopens when the Finals end, in the same cap year), so
-    the engine is asked about the cap year's last day; `from` keeps the day
-    the waits end."""
+    season. No team can trade until the regular season is over (TRADE_WINDOW,
+    a wait), so the waits are over on Apr 12, the first day a team whose
+    season is over can trade, and the engine is asked about that day; Good to
+    know says a team still playing cannot (2026-12-15: it was asked about June
+    30, on the belief that nobody traded until the Finals ended)."""
     out = _summary(tmp_path, _wait_league("2026-12-11", signed="2026-11-30"),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
     S, html = out["S"], out["html"]
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
-    assert S["plan"] == {"waive": [], "from": "2027-02-28", "day": "2027-06-30", "late": True}
+    assert S["plan"] == {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True}
     assert '<div class="tsvs">After the season.</div>' in html
+    assert [n["code"] for n in S["notes"] if not n["team"]] == ["TRADE_AFTER_SEASON"]
+    assert "a team still in the play-in or the playoffs cannot until it is eliminated" in _text(html)
     # no day on which no trade can be made; the rule's own sentence keeps its date
     assert "February 28" not in _text(html) and "Feb 28" not in _text(html)
     assert "cannot be traded until 2027-02-28" in _text(html)
@@ -1042,11 +1046,14 @@ def test_a_wait_past_the_trade_deadline_works_after_the_season(tmp_path):
             "planTitle({waive:[{abbr:'AAA',two_way:false,n:1}],from:'2027-02-11'},'2026-12-11')]);")
     assert _run(_league(), body, tmp_path, "deadline_day") == [
         "Works on deadline day", "Works on deadline day with a roster move"]
-    # NOT HANDLED, pinned so a change is a decision: a trade dated after the
-    # deadline still names a day inside the closed window (docs/season_rollover.md)
+    # a trade dated after the deadline: until 2026-12-15 it read "Works from
+    # Feb 20", a day no team can trade (it was pinned here as NOT HANDLED)
     out = _summary(tmp_path, _wait_league("2027-02-12", signed="2026-11-20"),
                    ["AAA", "BBB"], ONE_FOR_ONE, html=True)
-    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-20", "day": "2027-02-20"}
+    assert [v["code"] for v in out["S"]["violations"]] == ["TRADE_WINDOW", "RECENTLY_SIGNED"]
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True}
+    assert '<div class="tsvs">After the season.</div>' in out["html"]
+    assert "February 20" not in _text(out["html"]) and "Feb 20" not in _text(out["html"])
 
 
 def test_good_to_know_describes_the_trade_on_the_day_it_works(tmp_path):
@@ -1076,9 +1083,9 @@ def test_good_to_know_describes_the_trade_on_the_day_it_works(tmp_path):
 def test_a_late_trade_is_described_as_made_after_the_season(tmp_path):
     """Review, 2026-12-11: a late plan's Good to know was computed on the day
     its waits end, inside the closed window. A player acquired 2027-01-20 is
-    frozen until 2027-03-20, past the Feb 28 a signing waits for; after the
-    Finals he is free, the side combines within 100% and the cap is the second
-    apron, not the first."""
+    frozen until 2027-03-20, past the Feb 28 a signing waits for; when trading
+    reopens on Apr 12 he is free, the side combines within 100% and the cap is
+    the second apron, not the first."""
     data = _wait_league("2027-01-25", signed="2026-11-30")
     frozen = _player("Frozen Forty", 40.81)
     frozen["acquired_date"] = "2027-01-20"
@@ -1094,7 +1101,7 @@ def test_a_late_trade_is_described_as_made_after_the_season(tmp_path):
     out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
     S = out["S"]
     assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
-    assert S["plan"] == {"waive": [], "from": "2027-02-28", "day": "2027-06-30", "late": True}
+    assert S["plan"] == {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True}
     shown = {(n["code"], n["team"]) for n in S["notes"]}
     assert ("HARDCAP_APRON2_AGG", "AAA") in shown
     assert ("HARDCAP_APRON1_FREEZE", "AAA") not in shown
@@ -1136,11 +1143,20 @@ def test_a_wait_that_outlasts_a_trade_exception_says_why_it_never_works(tmp_path
     shown = {(n["code"], n["team"]) for n in S["notes"]}
     assert ("TPE_ABSORB", "BBB") not in shown and ("HARDCAP_APRON2_AGG", "AAA") in shown
     assert ("TPE_ABSORB", "BBB") in {(n["code"], n["team"]) for n in out["res"]["notes"]}
-    # the control: the same exception lasting to Feb 10 works from that day
+    # the control: the same exception lasting to Feb 10 works that day, and
+    # only that day: it lapses on the 11th (review, 2026-12-16: a plan said
+    # "Works from" a day and never asked the engine about the days after it)
     data["teams"]["BBB"]["tpes"][0]["expires"] = "2027-02-10"
     out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
-    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10"}
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10",
+                                "until": "2027-02-10"}
     assert out["S"]["later"] == [] and "Why waiting" not in _text(out["html"])
+    assert '<div class="tsvs">Only on February 10th, 2027.</div>' in out["html"]
+    # lasting through deadline day, it works from Feb 10 with no end
+    data["teams"]["BBB"]["tpes"][0]["expires"] = "2027-02-11"
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-02-10", "day": "2027-02-10"}
+    assert '<div class="tsvs">After February 10th, 2027.</div>' in out["html"]
 
 
 def _roster_league(std_bbb=15, tw_bbb=0, fresh=False):
@@ -1591,3 +1607,765 @@ def test_every_colour_the_summary_adds_reads_at_aa(tmp_path):
             worst.append((round(_ratio(fg, bg), 2), theme, what))
     worst.sort()
     assert worst[0][0] >= 4.5, worst[:5]
+
+
+def test_a_fix_that_works_once_a_freeze_ends_is_offered_too(tmp_path):
+    """Barrett, 2026-12-15 ("do all this"): the fix hint sized only what works
+    TODAY, which must not need a frozen player combined, so it could ask far
+    more than what works the day his freeze ends. Frozen Forty ($40.81M,
+    acquired 2026-12-11) and Jones ($14.9M) for $75.0M: today the fix keeps him
+    apart ($23.8M less), or gets AAA under the cap ($29.1M more); from Feb 10
+    the two combine, and $5.2M less or $4.1M more does it.
+
+    It also pins a fix-hint trap: "less" is a NEGATIVE item, and the search's
+    largest-item shortcut once read the needed freeze as no match at all and
+    offered the $5.2M as working today."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = "2026-12-11"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, _player("Jones", 14.9)], committed=175.0)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 75.0)], committed=190.0)
+    moves = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB"},
+             "P|BBB|Big Salary": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    fixes = [v["fix"] for v in out["S"]["violations"] if v["code"] == "MATCH_BELOW_APRON"]
+    assert fixes == ["To clear this, AAA takes back $23.8M less salary or sends out $29.1M more. "
+                     "From Feb 10, 2027, when Frozen Forty's salary can be combined, AAA could "
+                     "take back $5.2M less or send out $4.1M more instead."]
+    # the control: nobody frozen, no second sentence
+    del data["teams"]["AAA"]["players"][0]["acquired_date"]
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    fixes = [v["fix"] for v in out["S"]["violations"] if v["code"] == "MATCH_BELOW_APRON"]
+    assert fixes == ["To clear this, AAA takes back $5.2M less salary or sends out $4.1M more."]
+
+
+def test_the_cash_a_team_already_moved_reaches_both_limits(tmp_path):
+    """data/trade_cash_2026_27.csv reaches buildTrade as cash_sent_ytd and
+    cash_received_ytd (2026-12-15: every team started at $0 sent, and nothing
+    knew what a team had received). AAA has sent $7.35M, so $1.5M more is past
+    $8.495M; BBB has received $7.0M, so $2.0M more is past its own limit."""
+    data = _league()
+    data["teams"]["AAA"]["cash_sent"] = 7.35
+    moves = {"P|AAA|Alpha One": {"to": "BBB"}, "P|BBB|Bravo Two": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, {"AAA": 1.5})
+    assert [(v["code"], v["message"]) for v in out["res"]["violations"]
+            if v["code"].startswith("CASH")] == [
+        ("CASH_LIMIT", "AAA would exceed the $8.495M annual limit on cash sent in trades "
+                       "($7.35M already sent + $1.50M here).")]
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, {"AAA": 1.0})
+    assert not [v for v in out["res"]["violations"] if v["code"].startswith("CASH")]
+    data["teams"]["AAA"]["cash_sent"] = 0.0
+    data["teams"]["BBB"]["cash_received"] = 7.0
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, {"AAA": 2.0})
+    assert [v["code"] for v in out["res"]["violations"] if v["code"].startswith("CASH")] == \
+        ["CASH_RECEIVE_LIMIT"]
+
+
+def test_the_cash_box_says_what_is_left_once_some_was_sent():
+    """Cleveland has $1.145M left to send; the cash box says so instead of
+    letting a visitor find out from the violation. Nothing is said for a team
+    that has sent none (the limit sits in the input's max). Three places, like
+    the limit: at two, 8.495 - 7.35 = 1.1449999999999996 printed "$1.14M"."""
+    r = _render_src()
+    assert "const cashLeft=Math.max(0,CFG.cash_annual_limit-(T.cash_sent||0));" in r
+    assert ('const leftTxt=(T.cash_sent||0)>0?`<span class="cashleft">$${cashLeft.toFixed(3)}M '
+            'left this season</span>`:"";') in r
+    assert "$M${leftTxt}</div>" in r
+
+
+# ── after the deadline (2026-12-15) ──────────────────────────────────────────
+# Barrett's reminder: "From Feb 12 until the Finals end no trade can be made".
+# Hoops Rumors' 2026 deadline primer says otherwise: a team trades again once
+# its own season is over (the Desmond Bane trade went official during the
+# 2025 Finals). So no team can from Feb 12 through Apr 11, the regular
+# season's last day, and from Apr 12 a team that is out can.
+
+def test_a_trade_after_the_deadline_works_after_the_season(tmp_path):
+    """Dated 2027-03-01, a trade that breaks nothing else waits for Apr 12:
+    amber, "Works after the season", the window's own sentence under "Why it
+    has to wait", and on Apr 12 Good to know says a team still playing cannot."""
+    data = _wait_league("2027-03-01")
+    out = _board(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE)
+    S, res, board = out["S"], out["res"], out["board"]
+    assert [(v["code"], v["team"]) for v in res["violations"]] == [("TRADE_WINDOW", "")]
+    assert S["plan"] == {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True}
+    text = _text(board)
+    assert ("No trade can be made after the trade deadline (2027-02-11) until the regular "
+            "season is over. From 2027-04-12 a team can trade again once its own season ends.") in text
+    assert "Why it has to wait" in text
+    assert "a team still in the play-in or the playoffs cannot until it is eliminated" in text
+    body = ("JSON.stringify(planTitle(" + json.dumps(S["plan"]) + ",'2027-03-01'));")
+    assert _run(data, body, tmp_path, "window_title") == "Works after the season"
+
+
+def test_the_window_closes_the_day_after_the_deadline_and_reopens_on_april_12(tmp_path):
+    data = _wait_league("2027-02-11")
+    def codes(day):
+        data["today"] = day
+        out = _summary(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE)
+        return ([v["code"] for v in out["res"]["violations"]],
+                [n["code"] for n in out["res"]["notes"] if not n["team"]])
+    assert codes("2027-02-11") == ([], [])                       # deadline day: open
+    assert codes("2027-02-12") == (["TRADE_WINDOW"], [])
+    assert codes("2027-04-11") == (["TRADE_WINDOW"], [])         # the regular season's last day
+    assert codes("2027-04-12") == ([], ["TRADE_AFTER_SEASON"])
+    assert codes("2027-05-15") == ([], ["TRADE_AFTER_SEASON"])   # inside any playoffs
+    assert codes("2027-07-01") == ([], [])                       # the next league year
+    # with no Finals date the note runs to the cap year's last day. On a copy:
+    # the runbook sets finals_last_day once the NBA announces it, and a pin on
+    # the live config broke that edit (review, 2026-12-16)
+    data["cfg"] = dict(data["cfg"], finals_last_day=None)
+    assert codes("2027-06-30") == ([], ["TRADE_AFTER_SEASON"])
+    assert codes("2027-07-01") == ([], [])
+
+
+def test_the_note_stops_when_the_finals_are_over(tmp_path):
+    """Once the last possible Finals day is set, the note ends with it."""
+    data = _wait_league("2027-06-20")
+    data["cfg"] = dict(data["cfg"], finals_last_day="2027-06-19")
+    out = _summary(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE)
+    assert not [n for n in out["res"]["notes"] if n["code"] == "TRADE_AFTER_SEASON"]
+    data["today"] = "2027-06-19"
+    out = _summary(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE)
+    assert [n["code"] for n in out["res"]["notes"] if not n["team"]] == ["TRADE_AFTER_SEASON"]
+
+
+def test_a_wait_that_outlasts_the_window_keeps_its_own_day(tmp_path):
+    """Signed 2027-02-01, a player cannot be traded until 2027-05-01. Dated
+    Feb 20, inside the window, the waits are over on May 1, not Apr 12: the
+    jump over the window lands on the reopening day and the count goes on
+    from there."""
+    out = _summary(tmp_path, _wait_league("2027-02-20", signed="2027-02-01"),
+                   ["AAA", "BBB"], ONE_FOR_ONE)
+    assert [v["code"] for v in out["S"]["violations"]] == ["TRADE_WINDOW", "RECENTLY_SIGNED"]
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-05-01", "day": "2027-05-01", "late": True}
+
+
+def test_a_trade_after_reopening_names_its_day(tmp_path):
+    """Looked at on Apr 20, a trade waiting for May 1 is not "after the
+    season": trading is open for a team that is out, so the plan names the
+    day."""
+    out = _summary(tmp_path, _wait_league("2027-04-20", signed="2027-02-01"),
+                   ["AAA", "BBB"], ONE_FOR_ONE)
+    assert [v["code"] for v in out["S"]["violations"]] == ["RECENTLY_SIGNED"]
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-05-01", "day": "2027-05-01"}
+
+
+def test_a_trade_that_breaks_a_rule_in_the_window_stays_red(tmp_path):
+    """Waiting fixes only waits: in the window, a matching failure beside it
+    is red, with both reasons."""
+    mixed = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Twenty Five": {"to": "AAA"}}
+    out = _summary(tmp_path, _wait_league("2027-03-01"), ["AAA", "BBB"], mixed)
+    codes = [v["code"] for v in out["S"]["violations"]]
+    assert "TRADE_WINDOW" in codes and any(c.startswith("MATCH") for c in codes)
+    assert out["S"]["plan"] is None
+
+
+# ── third review (2026-12-16) ────────────────────────────────────────────────
+
+def test_a_late_plan_names_its_day_when_it_is_not_the_reopening_day(tmp_path):
+    """Review, 2026-12-16: signed 2027-02-01, a player cannot be traded until
+    May 1, and the plan read "Works after the season", which a team out of the
+    playoffs takes as Apr 12. The day is named when it is not that one."""
+    def plan_words(today, signed):
+        data = _wait_league(today, signed=signed)
+        out = _summary(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+        p = out["S"]["plan"]
+        body = ("JSON.stringify([planTitle(" + json.dumps(p) + ",DATA.today),planWhen("
+                + json.dumps(p) + ",DATA.today)]);")
+        return p, _run(data, body, tmp_path, "late_day"), out["html"]
+    p, words, html = plan_words("2027-02-05", "2027-02-01")
+    assert p == {"waive": [], "from": "2027-05-01", "day": "2027-05-01", "late": True}
+    assert words == ["Works after the season, from May 1", "After the season, from May 1st"]
+    assert '<div class="tsvs">After the season, from May 1st.</div>' in html
+    p, words, _ = plan_words("2027-03-05", "2027-03-01")     # inside the window
+    assert p["from"] == "2027-06-01" and words[0] == "Works after the season, from Jun 1"
+    # looked at in December, the year is said
+    body = ("JSON.stringify(planTitle({waive:[],from:'2027-05-01',late:true},'2026-12-20'));")
+    assert _run(_league(), body, tmp_path, "late_year") == "Works after the season, from May 1, 2027"
+    # on the reopening day itself nothing is added (the control)
+    body = ("JSON.stringify(planTitle({waive:[],from:'2027-04-12',late:true},'2027-02-20'));")
+    assert _run(_league(), body, tmp_path, "late_reopen") == "Works after the season"
+
+
+def test_a_plan_ends_when_a_trade_exception_it_uses_lapses(tmp_path):
+    """Review, 2026-12-16: Murray to Boston, Brooks into the Simons exception,
+    read "Works from Feb 3, 2027"; the exception lapses Feb 5, so the trade
+    works Feb 3 to 5 only. A plan asks the engine about the day after each
+    exception's last day, up to the deadline."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    frozen = _player("Frozen Green", 36.25)
+    frozen["acquired_date"] = "2026-12-03"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, _player("Jones", 14.9)],
+                                 committed=195.119)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 50.0)], committed=190.0)
+    data["teams"]["BBB"]["tpes"] = [{"amt": 27.68, "player": "Anfernee Simons", "prior": True,
+                                     "expires": "2027-02-05", "snt": False}]
+    moves = {"P|AAA|Frozen Green": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB", "tpe": True},
+             "P|BBB|Big Salary": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    S = out["S"]
+    assert [v["code"] for v in S["violations"]] == ["AGGREGATION_WAIT"]
+    assert S["plan"] == {"waive": [], "from": "2027-02-03", "day": "2027-02-03",
+                         "until": "2027-02-05"}
+    assert '<div class="tsvs">From February 3rd to February 5th, 2027.</div>' in out["html"]
+    body = "JSON.stringify(planTitle(" + json.dumps(S["plan"]) + ",DATA.today));"
+    assert _run(data, body, tmp_path, "span") == "Works Feb 3 to Feb 5, 2027"
+    # the engine agrees: the 5th works, the 6th does not
+    body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(moves)
+            + ";const t=buildTrade();JSON.stringify(['2027-02-05','2027-02-06']"
+            ".map(d=>validateTrade({trade_date:d,teams:t.teams}).legal));")
+    assert _run(data, body, tmp_path, "span_days") == [True, False]
+    # the words for a late plan with an end, and for one day only
+    body = ("JSON.stringify([planTitle({waive:[],from:'2027-05-01',until:'2027-05-20',late:true},'2027-02-20'),"
+            "planWhen({waive:[],from:'2027-05-01',until:'2027-05-20',late:true},'2027-02-20'),"
+            "planTitle({waive:[],from:'2027-04-12',until:'2027-05-20',late:true},'2027-02-20'),"
+            "planWhen({waive:[],from:'2027-04-12',until:'2027-04-12',late:true},'2027-02-20'),"
+            "planTitle({waive:[{abbr:'AAA',two_way:false,n:1}],from:'2027-02-03',until:'2027-02-03'},'2026-12-20')]);")
+    assert _run(_league(), body, tmp_path, "span_words") == [
+        "Works after the season, May 1 to May 20", "After the season, from May 1st to May 20th",
+        "Works after the season, until May 20", "After the season, only on April 12th",
+        "Works only on Feb 3, 2027 with a roster move"]
+
+
+
+def test_a_sign_and_trade_plan_ends_when_the_season_starts(tmp_path):
+    """The other day a plan can end: the regular season's first, when
+    sign-and-trades stop. Summer Trade (acquired Jul 15) must be combined to
+    take the $20.0M sign-and-trade, so the trade waits for Sep 15, and from
+    Oct 21 it cannot be made at all."""
+    data = _league()
+    data["today"] = "2026-08-01"
+    summer = _player("Summer Trade", 8.0)
+    summer["acquired_date"] = "2026-07-15"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [summer, _player("Other Eight", 8.0)],
+                                 committed=180.0, std=15)
+    moves = {"P|AAA|Summer Trade": {"to": "CCC"}, "P|AAA|Other Eight": {"to": "CCC"},
+             "F|CCC|Free Agent Guy": {"to": "AAA", "salary": 20.0}}
+    out = _summary(tmp_path, data, ["AAA", "CCC"], moves, html=True)
+    assert [v["code"] for v in out["S"]["violations"]] == ["AGGREGATION_WAIT"]
+    assert out["S"]["plan"] == {"waive": [], "from": "2026-09-15", "day": "2026-09-15",
+                                "until": "2026-10-20"}
+    assert '<div class="tsvs">From September 15th to October 20th.</div>' in out["html"]
+
+def test_an_offseason_wait_with_a_full_summer_roster_is_a_roster_move(tmp_path):
+    """Review, 2026-12-16 (pre-existing): in August a team carries up to 21. A
+    trade that only waits for Dec 15 read red, "Why waiting does not fix it",
+    because on Dec 15 the limit is 15. Those are two waivers it must make by
+    opening night anyway: a roster move, amber."""
+    data = _wait_league("2026-08-20")
+    data["teams"]["AAA"]["size"] = data["teams"]["AAA"]["std_size"] = 17
+    out = _summary(tmp_path, data, ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 2}],
+                         "from": "2026-12-15", "day": "2026-12-15"}
+    assert S["later"] == [] and 'class="tsverdict soft"' in html
+    assert '<div class="tsvs">After December 15th; AAA waives 2 players.</div>' in html
+    body = "JSON.stringify(planTitle(" + json.dumps(S["plan"]) + ",DATA.today));"
+    assert _run(data, body, tmp_path, "summer") == "Works from Dec 15 with a roster move"
+    # the control: what is left that day is not a roster move, so it stays red
+    data = _wait_league("2026-10-01", signed="2026-09-20")
+    moves = {"F|CCC|Free Agent Guy": {"to": "AAA", "salary": 10.0},
+             "P|AAA|Fresh Signing": {"to": "CCC"}}
+    out = _summary(tmp_path, data, ["AAA", "CCC"], moves)
+    assert out["S"]["plan"] is None and out["S"]["later"]
+
+
+def _frozen_fix_league(today, acquired, frozen2=None):
+    data = _league()
+    data["today"] = today
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = acquired
+    jones = _player("Jones", 14.9)
+    if frozen2:
+        jones["acquired_date"] = frozen2
+    data["teams"]["AAA"] = _team("Alpha City Aces", [frozen, jones], committed=175.0)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 75.0)], committed=190.0)
+    return data
+
+
+FROZEN_FIX = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB"},
+              "P|BBB|Big Salary": {"to": "AAA"}}
+
+
+def _match_fix(tmp_path, data, moves=FROZEN_FIX):
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    return [v["fix"] for v in out["S"]["violations"] if v["code"].startswith("MATCH")]
+
+
+def test_a_fix_for_after_a_freeze_says_which_day_and_never_one_inside_the_window(tmp_path):
+    """Review, 2026-12-16: freedFix's guards were untested. A freeze that ends
+    inside the closed weeks after the deadline (acquired Dec 20: Feb 20) gets
+    no "From" sentence, since no trade can be made that day (the window is a
+    wait, final check); with two frozen players the sentence names the LATER
+    day and says "their salaries". After the regular season a team can trade
+    again, so a freeze that ends then gets its sentence, as its plan gets its
+    day (it was refused as past the deadline until the final check)."""
+    assert _match_fix(tmp_path, _frozen_fix_league("2026-12-21", "2026-12-20")) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $29.1M more."]
+    assert _match_fix(tmp_path, _frozen_fix_league("2027-04-20", "2027-04-15")) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $29.1M more. From Jun 15, "
+        "when Frozen Forty's salary can be combined, AAA could take back $5.2M less or send out "
+        "$4.1M more instead."]
+    applied = _frozen_fix_league("2027-04-20", "2027-04-15")
+    applied["teams"]["BBB"]["players"][0]["salary"] = 75.0 - 5.2
+    assert _summary(tmp_path, applied, ["AAA", "BBB"], FROZEN_FIX)["S"]["plan"] == {
+        "waive": [], "from": "2027-06-15", "day": "2027-06-15"}
+    assert _match_fix(tmp_path, _frozen_fix_league("2026-12-20", "2026-12-11", "2026-12-03")) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $29.1M more. From Feb 10, "
+        "2027, when their salaries can be combined, AAA could take back $5.2M less or send out "
+        "$4.1M more instead."]
+
+
+def test_a_fix_for_after_a_freeze_must_not_break_what_today_does_not(tmp_path):
+    """Review, 2026-12-16: the later-day fix was measured against that day's
+    own failures, where AAA's prior-season exception (its last day Feb 5) has
+    lapsed, so "$5.2M less from Feb 10" left TPE_NONE. Measured against what
+    the trade breaks today, there is no such fix."""
+    data = _frozen_fix_league("2026-12-20", "2026-12-11")
+    data["teams"]["AAA"]["tpes"] = [{"amt": 5.0, "player": "Old Guy", "prior": True,
+                                     "expires": "2027-02-05", "snt": False}]
+    data["teams"]["BBB"]["players"].append(_player("Small Guy", 4.0))
+    moves = dict(FROZEN_FIX, **{"P|BBB|Small Guy": {"to": "AAA", "tpe": True}})
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back $23.8M less matched salary (salary going into a trade "
+        "exception does not count) or sends out $33.1M more."]
+
+
+def test_in_the_closed_window_a_fix_is_sized_for_the_day_trading_reopens(tmp_path):
+    """Review, 2026-12-16: on Mar 1 no trade can be made, and Frozen Forty's
+    freeze (acquired Jan 20) is over on Mar 20, before trading reopens. The fix
+    was sized for Mar 1, $23.8M less, where $5.2M works on Apr 12."""
+    assert _match_fix(tmp_path, _frozen_fix_league("2027-03-01", "2027-01-20")) == [
+        "To clear this, AAA takes back $5.2M less salary or sends out $4.1M more."]
+
+
+def test_a_cut_that_only_works_from_one_player_names_him(tmp_path):
+    """Review, 2026-12-16 (Sacramento's shape): matched in separate groups, the
+    $12.6M "less" worked only as two players turned into one cheaper one; cut
+    from the biggest incoming player it took $13.8M. When it matters where the
+    cut lands, the fix is sized on a player and names him (the one whose own
+    cut is smallest; Murray Like is the only one who can take it here)."""
+    data = _league()
+    data["today"] = "2026-12-16"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Hunter Like", 24.9),
+                                                     _player("Plumlee Like", 2.1)],
+                                 committed=180.0, hard_cap=209.0, label="first apron")
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Murray Like", 32.8),
+                                                      _player("Gillespie Like", 10.7),
+                                                      _player("Maluach Like", 6.3)], std=15)
+    moves = {"P|AAA|Hunter Like": {"to": "BBB"}, "P|AAA|Plumlee Like": {"to": "BBB"},
+             "P|BBB|Murray Like": {"to": "AAA"}, "P|BBB|Gillespie Like": {"to": "AAA"},
+             "P|BBB|Maluach Like": {"to": "AAA"}}
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back a player $13.8M cheaper than Murray Like or sends out $6.3M more."]
+    # the engine agrees: $13.7M off him is short, $13.8M clears
+    for cut, ok in ((13.7, False), (13.8, True)):
+        d = json.loads(json.dumps(data))
+        d["teams"]["BBB"]["players"][0]["salary"] = round(32.8 - cut, 2)
+        out = _summary(tmp_path, d, ["AAA", "BBB"], moves)
+        assert out["res"]["legal"] is ok, cut
+    # the control: one incoming player, nowhere else for the cut to land
+    data["teams"]["BBB"]["players"] = [_player("Murray Like", 49.8)]
+    moves = {k: v for k, v in moves.items() if "Gillespie" not in k and "Maluach" not in k}
+    fixes = _match_fix(tmp_path, data, moves)
+    assert len(fixes) == 1 and "less salary" in fixes[0] and "cheaper than" not in fixes[0]
+
+
+def test_the_cash_left_text_reads_at_aa():
+    """Review, 2026-12-16: --fg5 read 2.63:1 (light) and 3.60:1 (dark)."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    assert re.search(r"\.cashleft\{color:var\(--fg4\)\}", src)
+
+
+# ── the fix check (2026-12-16) ───────────────────────────────────────────────
+# A second pass over the third review's fixes: two hints still wrong in an
+# edge, and visible words no test held (each found by breaking the code on
+# purpose and watching every test pass).
+
+def test_a_freed_day_fix_takes_the_season_roster_limit_as_a_roster_move(tmp_path):
+    """In September a team carries up to 21. Frozen Forty (acquired Sep 1) is
+    free on Nov 1, when the limit is 15, and AAA at 17 lost the "From Nov 1"
+    fix: ROSTER_MAX read as a new failure that day. The plan calls it a roster
+    move, and so does the hint now."""
+    data = _frozen_fix_league("2026-09-05", "2026-09-01")
+    data["teams"]["AAA"]["size"] = data["teams"]["AAA"]["std_size"] = 17
+    said = ("To clear this, AAA takes back $23.8M less salary or sends out $29.1M more. From Nov 1, "
+            "when Frozen Forty's salary can be combined, AAA could take back $5.2M less or send out "
+            "$4.1M more instead.")
+    assert _match_fix(tmp_path, data) == [said]
+    # the other team over 15 that day (18) is a roster move too, not a failure
+    data["teams"]["BBB"]["size"] = data["teams"]["BBB"]["std_size"] = 17
+    assert _match_fix(tmp_path, data) == [said]
+    data["teams"]["BBB"]["size"] = data["teams"]["BBB"]["std_size"] = 14
+    # the cut applied: the trade waits for Nov 1 and AAA waives one, as it must anyway
+    data["teams"]["BBB"]["players"][0]["salary"] = 69.8
+    out = _summary(tmp_path, data, ["AAA", "BBB"], FROZEN_FIX)
+    assert [v["code"] for v in out["res"]["violations"]] == ["AGGREGATION_WAIT"]
+    assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 1}],
+                                "from": "2026-11-01", "day": "2026-11-01"}
+
+
+def test_a_freed_day_fix_is_not_offered_when_the_other_team_fails_that_day(tmp_path):
+    """Small Guy goes into BBB's prior-season exception, whose last day is Feb
+    5. On Feb 10, when Frozen Forty can be combined, BBB has no exception to
+    take him, whatever AAA changes, and the hint's "From Feb 10" named a day
+    the trade cannot be made. On the real books: Porter Jr. and Derik Queen to
+    Boston, Queen into the Simons exception."""
+    data = _frozen_fix_league("2026-12-20", "2026-12-11")
+    data["teams"]["AAA"]["players"].append(_player("Small Guy", 4.0))
+    data["teams"]["BBB"]["size"] = data["teams"]["BBB"]["std_size"] = 12
+    data["teams"]["BBB"]["tpes"] = [{"amt": 5.0, "player": "Old Guy", "prior": True,
+                                     "expires": "2027-02-05", "snt": False}]
+    moves = dict(FROZEN_FIX, **{"P|AAA|Small Guy": {"to": "BBB", "tpe": True}})
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $25.1M more."]
+    # the control: the exception lasting through Feb 10, the sentence is offered
+    data["teams"]["BBB"]["tpes"][0]["expires"] = "2027-02-11"
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $25.1M more. From Feb 10, "
+        "2027, when Frozen Forty's salary can be combined, AAA could take back $0.2M less or "
+        "send out $0.1M more instead."]
+
+
+def test_a_rule_gone_by_the_freed_day_gets_no_sentence(tmp_path):
+    """Twelve Via fits no exception today (TPE_FIT); Nine Via fits last
+    season's $10.0M, whose last day is Jan 15 (TPE_PRIOR_APRON1). By Feb 10,
+    when Frozen Guy can be combined, that exception is gone and Nine Via fails
+    TPE_FIT too: the rule is gone, and nothing new shows, since the trade
+    already breaks TPE_FIT. Without its guard the hint offered "$0.1M less"
+    from Feb 10 (that guard had been judged unreachable)."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    fg = _player("Frozen Guy", 2.0)
+    fg["acquired_date"] = "2026-12-11"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [fg], committed=195.0, std=13)
+    data["teams"]["AAA"]["tpes"] = [
+        {"amt": 10.0, "player": "Lapsing", "prior": True, "expires": "2027-01-15", "snt": False},
+        {"amt": 2.0, "player": "Small", "prior": True, "expires": None, "snt": False}]
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Nine Via", 9.0),
+                                                      _player("Twelve Via", 12.0)])
+    moves = {"P|AAA|Frozen Guy": {"to": "BBB"}, "P|BBB|Nine Via": {"to": "AAA", "tpe": True},
+             "P|BBB|Twelve Via": {"to": "AAA", "tpe": True}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    assert [v["code"] for v in out["res"]["violations"]] == ["TPE_FIT", "TPE_PRIOR_APRON1"]
+    assert [v["fix"] for v in out["S"]["violations"] if v["code"] == "TPE_PRIOR_APRON1"] == [
+        "To clear this, AAA takes back $5.0M less salary or sends out $5.0M more."]
+
+
+def test_a_freed_day_fix_names_the_player_to_cut_too(tmp_path):
+    """The Sacramento shape with Hunter Like frozen: from Feb 10 the cut must
+    come off Murray Like, $13.8M; a bare "$12.6M less" fails that day."""
+    data = _league()
+    data["today"] = "2026-12-16"
+    hunter = _player("Hunter Like", 24.9)
+    hunter["acquired_date"] = "2026-12-11"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [hunter, _player("Plumlee Like", 2.1)],
+                                 committed=180.0, hard_cap=209.0, label="first apron")
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Murray Like", 32.8),
+                                                      _player("Gillespie Like", 10.7),
+                                                      _player("Maluach Like", 6.3)], std=15)
+    moves = {"P|AAA|Hunter Like": {"to": "BBB"}, "P|AAA|Plumlee Like": {"to": "BBB"},
+             "P|BBB|Murray Like": {"to": "AAA"}, "P|BBB|Gillespie Like": {"to": "AAA"},
+             "P|BBB|Maluach Like": {"to": "AAA"}}
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back a player $15.9M cheaper than Murray Like or sends out "
+        "$6.3M more. From Feb 10, 2027, when Hunter Like's salary can be combined, AAA could "
+        "take back a player $13.8M cheaper than Murray Like instead."]
+    # where no player is big enough to take the cut alone, it stays a bare amount
+    data = _league()
+    data["today"] = "2026-12-16"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("Twelve", 12.0), _player("One", 1.0)],
+                                 committed=180.0)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big", 26.0), _player("Small", 2.0)])
+    moves = {"P|AAA|Twelve": {"to": "BBB"}, "P|AAA|One": {"to": "BBB"},
+             "P|BBB|Big": {"to": "AAA"}, "P|BBB|Small": {"to": "AAA"}}
+    assert _match_fix(tmp_path, data, moves) == [
+        "To clear this, AAA takes back $5.0M less salary or sends out $5.0M more."]
+
+
+def test_a_cut_from_the_biggest_player_that_never_clears_tries_the_next(tmp_path):
+    """Big TPE Guy fits no exception (TPE_FIT); cut, he fits last season's
+    $15.0M and breaks TPE_PRIOR_APRON1, so a cut from him never clears the
+    hard cap. The hint dropped "take back less" altogether; $12.4M off Small
+    Guy does it."""
+    data = _league()
+    data["today"] = "2026-12-20"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [_player("One Out", 10.0)], committed=205.0,
+                                 hard_cap=221.686, label="second apron")
+    data["teams"]["AAA"]["tpes"] = [{"amt": 15.0, "player": "Old", "prior": True, "expires": None,
+                                     "snt": False}]
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big TPE Guy", 21.0),
+                                                      _player("Small Guy", 18.0)])
+    moves = {"P|AAA|One Out": {"to": "BBB"}, "P|BBB|Big TPE Guy": {"to": "AAA", "tpe": True},
+             "P|BBB|Small Guy": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    assert [v["fix"] for v in out["S"]["violations"] if v["code"] == "HARD_CAP_EXCEEDED"] == [
+        "To clear this, AAA takes back a player $12.4M cheaper than Small Guy or sends out $12.4M more."]
+
+
+def test_in_the_closed_window_matching_instead_is_sized_for_april_12(tmp_path):
+    """On Mar 1 Frozen Ten (acquired Jan 20) cannot be combined; on Apr 12,
+    when trading reopens, he can, and matching instead of last season's
+    exception already works then."""
+    data = _league()
+    data["today"] = "2027-03-01"
+    ft = _player("Frozen Ten", 10.0)
+    ft["acquired_date"] = "2027-01-20"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [ft, _player("Other Ten", 10.0)], committed=215.0)
+    data["teams"]["AAA"]["tpes"] = [{"amt": 20.0, "player": "Old Guy", "prior": True,
+                                     "expires": "2027-06-30", "snt": False}]
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Guy", 19.0)], committed=150.0)
+    moves = {"P|AAA|Frozen Ten": {"to": "BBB"}, "P|AAA|Other Ten": {"to": "BBB"},
+             "P|BBB|Guy": {"to": "AAA", "tpe": True}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    assert [v["fix"] for v in out["S"]["violations"] if v["code"] == "TPE_PRIOR_APRON1"] == [
+        "To clear this, AAA takes back $5.0M less salary or sends out $5.0M more. Or turn off via "
+        "TPE and match the salary instead: what AAA sends out already covers it."]
+
+
+def test_plans_end_where_they_should_and_not_for_a_roster_move(tmp_path):
+    """A late plan ends when its exception lapses before June 30; a plan that
+    starts after June 30 ends when its exception lapses too (it looked only
+    up to June 30 and read "Works from Jul 20"); and the season's roster limit
+    on Oct 21 is a roster move, not an end."""
+    def tpe_plan(today, signed, expires):
+        data = _wait_league(today, signed=signed)
+        data["teams"]["BBB"]["tpes"] = [{"amt": 12.0, "player": "Old", "prior": False,
+                                         "expires": expires, "snt": False}]
+        out = _summary(tmp_path, data, ["AAA", "BBB"],
+                       {"P|AAA|Fresh Signing": {"to": "BBB", "tpe": True}}, html=True)
+        return out["S"]["plan"], re.findall(r'<div class="tsvs">([^<]*)</div>', out["html"])
+    assert tpe_plan("2027-03-01", "2027-02-27", "2027-06-10") == (
+        {"waive": [], "from": "2027-05-27", "day": "2027-05-27", "late": True, "until": "2027-06-10"},
+        ["After the season, from May 27th to June 10th."])
+    assert tpe_plan("2027-05-10", "2027-04-20", "2027-07-25") == (
+        {"waive": [], "from": "2027-07-20", "day": "2027-07-20", "until": "2027-07-25"},
+        ["From July 20th to July 25th."])
+    data = _league()
+    data["today"] = "2026-08-01"
+    summer = _player("Summer Trade", 8.0)
+    summer["acquired_date"] = "2026-07-15"
+    data["teams"]["AAA"] = _team("Alpha City Aces", [summer, _player("Other Eight", 8.0)],
+                                 committed=180.0, std=15)
+    data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Twenty", 20.0)], committed=170.0, std=15)
+    moves = {"P|AAA|Summer Trade": {"to": "BBB"}, "P|AAA|Other Eight": {"to": "BBB"},
+             "P|BBB|Twenty": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+    assert out["S"]["plan"] == {"waive": [], "from": "2026-09-15", "day": "2026-09-15"}
+    # the engine on Oct 21: BBB at 16, a roster move and nothing else
+    body = ("state.teams=['AAA','BBB'];state.cash={};state.moves=" + json.dumps(moves)
+            + ";const t=buildTrade();JSON.stringify(validateTrade({trade_date:'2026-10-21',"
+            "teams:t.teams}).violations.map(v=>v.team+':'+v.code));")
+    assert _run(data, body, tmp_path, "oct21") == ["BBB:ROSTER_MAX"]
+
+
+def test_a_late_trade_that_never_works_says_on_which_day(tmp_path):
+    """A signing on Feb 1 cannot be traded until May 1, and BBB's exception
+    lapses Apr 20: why waiting does not fix it is dated May 1, not "after the
+    season", which a team out of the playoffs reads as Apr 12."""
+    data = _wait_league("2027-02-05", signed="2027-02-01")
+    data["teams"]["BBB"]["tpes"] = [{"amt": 12.0, "player": "Old", "prior": False,
+                                     "expires": "2027-04-20", "snt": False}]
+    out = _summary(tmp_path, data, ["AAA", "BBB"], {"P|AAA|Fresh Signing": {"to": "BBB", "tpe": True}})
+    assert out["S"]["plan"] is None
+    assert [v["message"] for v in out["S"]["later"]] == [
+        "After the season, on May 1: BBB has no outstanding trade exception to absorb Fresh "
+        "Signing into. BBB's $12.00M Old exception (expired 2027-04-20) can no longer be used."]
+
+
+def test_waivers_today_and_on_the_later_day_add_up(tmp_path):
+    """AAA at 21 takes two for one in August: one waiver today (22 is past
+    21) and six more by Dec 15 (15), seven in all; a copy that kept only the
+    later day's six left AAA at 16. A two-way waived today stays in the plan
+    beside the later day's waivers."""
+    data = _wait_league("2026-08-20")
+    data["teams"]["AAA"]["size"] = data["teams"]["AAA"]["std_size"] = 21
+    data["teams"]["BBB"]["players"] = [_player("Five A", 5.0), _player("Five B", 5.0),
+                                       _player("Two Way Back", 0.6, two_way=True)]
+    data["teams"]["BBB"]["two_way_size"] = 1
+    moves = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Five A": {"to": "AAA"},
+             "P|BBB|Five B": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": False, "n": 7}],
+                                "from": "2026-12-15", "day": "2026-12-15"}
+    assert '<div class="tsvs">After December 15th; AAA waives 7 players.</div>' in out["html"]
+    data["teams"]["AAA"]["size"] = data["teams"]["AAA"]["std_size"] = 17
+    data["teams"]["AAA"]["two_way_size"] = 3
+    moves = {"P|AAA|Fresh Signing": {"to": "BBB"}, "P|BBB|Five A": {"to": "AAA"},
+             "P|BBB|Two Way Back": {"to": "AAA"}}
+    out = _summary(tmp_path, data, ["AAA", "BBB"], moves, html=True)
+    assert out["S"]["plan"] == {"waive": [{"abbr": "AAA", "two_way": True, "n": 1},
+                                          {"abbr": "AAA", "two_way": False, "n": 2}],
+                                "from": "2026-12-15", "day": "2026-12-15"}
+    assert ('<div class="tsvs">After December 15th; AAA waives a two-way player; AAA waives 2 '
+            'players.</div>') in out["html"]
+
+
+# ── the final check (2026-12-16) ─────────────────────────────────────────────
+# A last adversarial pass over the fix check's fixes. Each test below failed
+# on the code before it, or holds a behaviour no test held.
+
+def _two_via_tpe(today="2026-12-20"):
+    """Frozen Forty and Jones for Big Salary ($78.0M), plus Small Guy ($4.0M)
+    and Other Guy ($1.0M) into BBB's exceptions: last season's $4.0M (last day
+    Feb 5) and this season's $0.5M, which holds neither."""
+    d = _frozen_fix_league(today, "2026-12-11")
+    d["teams"]["BBB"]["players"][0]["salary"] = 78.0
+    d["teams"]["AAA"]["players"] += [_player("Small Guy", 4.0), _player("Other Guy", 1.0)]
+    d["teams"]["BBB"]["size"] = d["teams"]["BBB"]["std_size"] = 11
+    d["teams"]["BBB"]["tpes"] = [
+        {"amt": 4.0, "player": "Old Guy", "prior": True, "expires": "2027-02-05", "snt": False},
+        {"amt": 0.5, "player": "Tiny", "prior": False, "expires": None, "snt": False}]
+    return d, dict(FROZEN_FIX, **{"P|AAA|Small Guy": {"to": "BBB", "tpe": True},
+                                  "P|AAA|Other Guy": {"to": "BBB", "tpe": True}})
+
+
+def test_a_second_failure_of_a_rule_the_other_team_breaks_is_new(tmp_path):
+    """BBB fails TPE_FIT today for Other Guy; on Feb 10, its $4.0M exception
+    gone, for Small Guy too. Compared by rule alone, nothing was new and the
+    hint offered "From Feb 10 ... $1.9M less", a day the trade fails whatever
+    AAA does."""
+    d, mv = _two_via_tpe()
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $26.8M less salary or sends out $27.1M more."]
+
+
+def test_a_failure_the_other_team_only_keeps_leaves_the_freed_day_fix(tmp_path):
+    """The control: BBB has no exception for Other Guy on either day, and
+    nothing else changes for it, so the sentence is offered."""
+    d = _frozen_fix_league("2026-12-20", "2026-12-11")
+    d["teams"]["AAA"]["players"].append(_player("Other Guy", 1.0))
+    d["teams"]["BBB"]["size"] = d["teams"]["BBB"]["std_size"] = 12
+    mv = dict(FROZEN_FIX, **{"P|AAA|Other Guy": {"to": "BBB", "tpe": True}})
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $28.1M more. From Feb 10, "
+        "2027, when Frozen Forty's salary can be combined, AAA could take back $3.9M less or send "
+        "out $3.1M more instead."]
+
+
+def test_a_second_failure_of_its_own_is_no_fix_either(tmp_path):
+    """The hinted team itself: AAA's TPE_FIT for Other Guy today, and for
+    Small Guy too on Feb 10 (older than the fix check: the same comparison)."""
+    d = _frozen_fix_league("2026-12-20", "2026-12-11")
+    d["teams"]["BBB"]["players"] += [_player("Small Guy", 4.0), _player("Other Guy", 1.0)]
+    d["teams"]["AAA"]["tpes"] = [
+        {"amt": 4.0, "player": "Old Guy", "prior": True, "expires": "2027-02-05", "snt": False},
+        {"amt": 0.5, "player": "Tiny", "prior": False, "expires": None, "snt": False}]
+    mv = dict(FROZEN_FIX, **{"P|BBB|Small Guy": {"to": "AAA", "tpe": True},
+                             "P|BBB|Other Guy": {"to": "AAA", "tpe": True}})
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $23.8M less matched salary (salary going into a trade "
+        "exception does not count) or sends out $34.1M more."]
+
+
+def test_the_hinted_teams_new_rule_that_day_may_be_cleared_by_the_fix(tmp_path):
+    """The control for the other teams' check, which must leave the hinted
+    team to clearsRule: on Feb 10 AAA's current-season exception has lapsed
+    and Small Guy lands in last season's (TPE_PRIOR_APRON1, new that day); the
+    $1.3M that puts AAA under the first apron clears both."""
+    d = _frozen_fix_league("2026-12-20", "2026-12-11")
+    d["teams"]["AAA"]["committed"] = d["teams"]["AAA"]["payroll"] = 200.0
+    d["teams"]["BBB"]["players"][0]["salary"] = 62.0
+    d["teams"]["BBB"]["players"].append(_player("Small Guy", 4.0))
+    d["teams"]["AAA"]["tpes"] = [
+        {"amt": 5.0, "player": "This Year", "prior": False, "expires": "2027-01-31", "snt": False},
+        {"amt": 5.0, "player": "Last Year", "prior": True, "expires": None, "snt": False}]
+    mv = dict(FROZEN_FIX, **{"P|BBB|Small Guy": {"to": "AAA", "tpe": True}})
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $10.8M less matched salary (salary going into a trade "
+        "exception does not count) or sends out $34.5M more. From Feb 10, 2027, when Frozen "
+        "Forty's salary can be combined, AAA could take back $1.3M less or send out $1.3M more "
+        "instead."]
+
+
+def test_a_freed_day_fix_is_not_offered_while_the_trade_still_waits_that_day(tmp_path):
+    """Late Signing (signed Nov 30) cannot be traded until Feb 28, after the
+    deadline, so on Feb 10 the trade still waits and "From Feb 10" named a day
+    it cannot be made; applied, the page itself said "After the season". Live
+    on the real books: Porter Jr. to Utah for Cam Thomas. The control: signed
+    Oct 20, tradeable Jan 20, the sentence is offered."""
+    d = _frozen_fix_league("2026-12-20", "2026-12-11")
+    late = _player("Late Signing", 2.2)
+    late["signed_date"] = "2026-11-30"
+    d["teams"]["BBB"]["players"].append(late)
+    mv = dict(FROZEN_FIX, **{"P|BBB|Late Signing": {"to": "AAA"}})
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $31.3M more."]
+    late["signed_date"] = "2026-10-20"
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, AAA takes back $23.8M less salary or sends out $31.3M more. From Feb 10, "
+        "2027, when Frozen Forty's salary can be combined, AAA could take back $7.4M less or send "
+        "out $5.9M more instead."]
+
+
+def test_a_named_cut_is_the_smallest_one_player_takes(tmp_path):
+    """Frozen Big must match alone. $7.9M off Thirty Six, the biggest, was
+    named (with "From Feb 10 ... $4.1M"), where $2.6M off Seventeen makes the
+    trade legal today."""
+    d = _league()
+    d["today"] = "2026-12-16"
+    big = _player("Frozen Big", 37.12)
+    big["acquired_date"] = "2026-12-15"
+    d["teams"]["AAA"] = _team("Alpha City Aces", [_player("Seventeen", 17.87), _player("Thirty Six", 36.6),
+                                                  _player("Five", 5.65)], committed=142.0, std=12)
+    d["teams"]["BBB"] = _team("Bravo Town Bears", [big, _player("Seven", 7.51)], committed=157.6, std=13)
+    mv = {"P|AAA|Seventeen": {"to": "BBB"}, "P|AAA|Thirty Six": {"to": "BBB"}, "P|AAA|Five": {"to": "BBB"},
+          "P|BBB|Frozen Big": {"to": "AAA"}, "P|BBB|Seven": {"to": "AAA"}}
+    assert _match_fix(tmp_path, d, mv) == [
+        "To clear this, BBB takes back a player $2.6M cheaper than Seventeen or sends out $1.3M more."]
+    for cut, ok in ((2.5, False), (2.6, True)):
+        e = json.loads(json.dumps(d))
+        e["teams"]["AAA"]["players"][0]["salary"] = round(17.87 - cut, 2)
+        assert _summary(tmp_path, e, ["AAA", "BBB"], mv)["res"]["legal"] is ok, cut
+
+
+def test_a_cut_that_moves_a_player_into_another_exception_is_offered(tmp_path):
+    """Guy ($12.0M) fits only last season's $20.0M exception, which AAA,
+    finishing above the first apron, may not use. $1.8M off him fits this
+    season's $10.0M one. No bare amount gets AAA under the apron at $210.5M,
+    and at $209.5M it took $11.5M: both hints offered only that, or nothing."""
+    def fix(payroll):
+        d = _league()
+        d["today"] = "2026-12-20"
+        d["teams"]["AAA"] = _team("Alpha City Aces", [_player("One", 1.0)], committed=payroll)
+        d["teams"]["AAA"]["tpes"] = [
+            {"amt": 20.0, "player": "Last Year", "prior": True, "expires": None, "snt": False},
+            {"amt": 10.0, "player": "This Year", "prior": False, "expires": None, "snt": False}]
+        d["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Guy", 12.0)])
+        mv = {"P|AAA|One": {"to": "BBB"}, "P|BBB|Guy": {"to": "AAA", "tpe": True}}
+        out = _summary(tmp_path, d, ["AAA", "BBB"], mv)
+        return [v["fix"] for v in out["S"]["violations"] if v["code"] == "TPE_PRIOR_APRON1"], d, mv
+    got, d, mv = fix(210.5)
+    assert got == ["To clear this, AAA takes back a player $1.8M cheaper than Guy or sends out $12.5M "
+                   "more. Or turn off via TPE and match the salary instead, sending out $11.0M more."]
+    assert fix(209.5)[0] == ["To clear this, AAA takes back a player $1.8M cheaper than Guy or sends "
+                             "out $11.5M more. Or turn off via TPE and match the salary instead, "
+                             "sending out $11.0M more."]
+    # the engine agrees: $1.7M off him is short, $1.8M clears
+    for cut, ok in ((1.7, False), (1.8, True)):
+        e = json.loads(json.dumps(d))
+        e["teams"]["BBB"]["players"][0]["salary"] = round(12.0 - cut, 2)
+        assert _summary(tmp_path, e, ["AAA", "BBB"], mv)["res"]["legal"] is ok, cut
+
+
+def test_a_plan_after_the_deadline_looks_a_year_ahead(tmp_path):
+    """A plan after the deadline looked for its end only up to June 30, so a
+    plan from June 30 had none where one from July 1 did. Now a year ahead
+    from its first day, judged on these books all the same."""
+    def tpe_plan(today, signed, expires):
+        data = _wait_league(today, signed=signed)
+        data["teams"]["BBB"]["tpes"] = [{"amt": 12.0, "player": "Old", "prior": False,
+                                         "expires": expires, "snt": False}]
+        out = _summary(tmp_path, data, ["AAA", "BBB"],
+                       {"P|AAA|Fresh Signing": {"to": "BBB", "tpe": True}}, html=True)
+        return out["S"]["plan"], re.findall(r'<div class="tsvs">([^<]*)</div>', out["html"])
+    assert tpe_plan("2027-03-01", "2026-07-10", "2027-07-06") == (
+        {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True, "until": "2027-07-06"},
+        ["After the season, until July 6th."])
+    assert tpe_plan("2027-04-15", "2027-03-30", "2027-07-05") == (
+        {"waive": [], "from": "2027-06-30", "day": "2027-06-30", "until": "2027-07-05"},
+        ["From June 30th to July 5th."])

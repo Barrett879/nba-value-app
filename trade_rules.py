@@ -13,12 +13,35 @@ data/cba_config_<season>.json, and a missing key raises at load time.
 """
 from __future__ import annotations
 
+import itertools
 import json
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _lsum(xs) -> float:
+    """A plain left-to-right sum, the browser engine's reduce((a, b) => a + b).
+    Python's sum() of floats is compensated since 3.12, so the two engines'
+    totals differed in the last bit: an exact $68.45M here was $68.4499...
+    there, and printed $68.5M against $68.4M (fuzz, 2026-12-15)."""
+    total = 0.0
+    for x in xs:
+        total += x
+    return total
+
+
+def _fx(x: float, d: int) -> str:
+    """`x` with `d` decimals exactly as the browser engine's Number.toFixed(d)
+    prints it: the double's exact value, a tie going to the LARGER figure.
+    Python's own format sends a tie to the even digit, so the two engines
+    printed an exact $0.25M as $0.2M and $0.3M (the 2026-12-11 fuzz), and the
+    sentence test caught $50.25M the same way (2026-12-15). toFixed rounds the
+    size and then adds the sign, so a tie goes away from zero either way."""
+    return str(Decimal(x).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP))
 
 
 # ── Configuration ─────────────────────────────────────────────────────────────
@@ -53,6 +76,8 @@ class CBAConfig:
     aggregation_wait_months: int     # 1.11
     aggregation_carveout_by: str     # 1.11 carve-out: acquired on/before (ISO, S9.8)
     trade_deadline: str              # 1.11 carve-out: the deadline it counts back from (ISO)
+    trading_reopens: str             # first day after the deadline a team can trade again (ISO)
+    finals_last_day: str | None      # the last possible Finals game (ISO); None = not announced
     draftee_wait_days: int           # 5.10
     pick_trade_horizon_drafts: int   # 5.4
     next_draft_year: int
@@ -191,6 +216,7 @@ class TradeTeam:
     cash_out: float = 0.0
     cash_in: float = 0.0
     cash_sent_ytd: float = 0.0       # against the annual limit (8.1)
+    cash_received_ytd: float = 0.0   # against the separate receiving limit (8.1)
     owned_future_firsts: list[int] = field(default_factory=list)  # draft years
     # {year: how many covering firsts the team holds}. With only the set of
     # years above, sending ANY first emptied its year, so a team that sends one
@@ -217,7 +243,7 @@ class TradeTeam:
         """Payroll actually leaving the books. Two-ways count $0 both
         directions (1.8); an snt_out player was NEVER on the books (he signs
         and is traded in one motion), so he vacates nothing."""
-        return sum(p.salary for p in self.out_players
+        return _lsum(p.salary for p in self.out_players
                    if not p.two_way and not p.snt_out)
 
     def out_credit(self, p: TradePlayer, cfg: "CBAConfig") -> float:
@@ -232,17 +258,17 @@ class TradeTeam:
 
     def matching_out(self, cfg: "CBAConfig") -> float:
         """Outgoing salary credit available for matching."""
-        return sum(self.out_credit(p, cfg) for p in self.out_players
+        return _lsum(self.out_credit(p, cfg) for p in self.out_players
                    if not p.two_way)
 
     @property
     def salary_in(self) -> float:
-        return sum(p.salary for p in self.in_players if not p.two_way)
+        return _lsum(p.salary for p in self.in_players if not p.two_way)
 
     def matchable_in(self) -> float:
         """Incoming that needs matching: min-exception arrivals need none (1.7);
         players absorbed into a trade exception need none either (2.x)."""
-        return sum(p.salary for p in self.in_players
+        return _lsum(p.salary for p in self.in_players
                    if not p.two_way and p.signed_via != "min" and not p.via_tpe)
 
     def payroll_after(self) -> float:
@@ -327,8 +353,8 @@ def check_balanced_legs(trade: Trade, cfg: CBAConfig):
         v.append(Violation("UNBALANCED_PLAYERS", "-",
                            "Every player sent out must be received by another team in this trade.",
                            "structural"))
-    total_cash_out = sum(t.cash_out for t in trade.teams)
-    total_cash_in = sum(t.cash_in for t in trade.teams)
+    total_cash_out = _lsum(t.cash_out for t in trade.teams)
+    total_cash_in = _lsum(t.cash_in for t in trade.teams)
     if round(total_cash_out - total_cash_in, 6) != 0:
         v.append(Violation("UNBALANCED_CASH", "-",
                            "Cash sent and cash received across the trade must balance.",
@@ -355,10 +381,10 @@ def _match_ceiling(t: TradeTeam, cfg: CBAConfig) -> float | None:
     1.1-1.3), or None when it finishes under the cap and matches nothing (1.9).
     The matching check's own test, shared with _match_plan."""
     after = t.payroll_after()
-    if after <= cfg.cap + cfg.room_buffer:
+    if after <= cfg.cap + cfg.room_buffer + 1e-9:
         return None
     out = t.matching_out(cfg)
-    if after > cfg.apron1:
+    if after > cfg.apron1 + 1e-9:
         # at/above apron 1 post-trade: flat pct, NO cushion (1.2/1.3)
         return cfg.apron_match_pct * out
     # below apron 1: expanded formula, but a genuinely under-cap team can
@@ -374,9 +400,9 @@ def _already_capped(t: TradeTeam, cfg: CBAConfig, level: float) -> str:
     2026-12-11). Same codes, same verdict: the parity vectors are untouched."""
     if t.hard_cap is None or t.hard_cap > level + 1e-9:
         return ""
-    at = (f"the first apron (${t.hard_cap:.1f}M)" if abs(t.hard_cap - cfg.apron1) < 1e-6
-          else f"the second apron (${t.hard_cap:.1f}M)" if abs(t.hard_cap - cfg.apron2) < 1e-6
-          else f"${t.hard_cap:.1f}M")
+    at = (f"the first apron (${_fx(t.hard_cap, 1)}M)" if abs(t.hard_cap - cfg.apron1) < 1e-6
+          else f"the second apron (${_fx(t.hard_cap, 1)}M)" if abs(t.hard_cap - cfg.apron2) < 1e-6
+          else f"${_fx(t.hard_cap, 1)}M")
     return (f" {t.abbr} is already hard-capped at {at} this season, so this "
             f"adds no new limit.")
 
@@ -398,30 +424,51 @@ def check_salary_matching(trade: Trade, cfg: CBAConfig):
             continue  # fits under the cap + room buffer: no matching needed (1.9)
         after = t.payroll_after()
         out = t.matching_out(cfg)
-        if after > cfg.apron1:
+        if after > cfg.apron1 + 1e-9:
             if need > limit + 1e-9:
-                which = "second apron" if after > cfg.apron2 else "first apron"
+                which = "second apron" if after > cfg.apron2 + 1e-9 else "first apron"
                 v.append(Violation(
                     "MATCH_APRON", t.abbr,
                     f"{t.abbr} would finish above the {which} and can take back at most "
-                    f"100% of the salary it sends out (${limit:.1f}M); it is taking back "
-                    f"${need:.1f}M.",
+                    f"100% of the salary it sends out (${_fx(limit, 1)}M); it is taking back "
+                    f"${_fx(need, 1)}M.",
                     "CBA Art. VII 6(j)(1); 6(j)(3)"))
         else:
-            if need > limit + 1e-9:
+            # Spec 3.1: players matched separately are not an aggregation, so
+            # below the first apron a side may also match with its outgoing
+            # salaries in separate groups, each within ITS OWN allowance. The
+            # formula's cushion and flat add come once per group, so a split can
+            # take back more than everything combined: Brooklyn's Murphy III and
+            # Clowney ($32.4M, up to $41.5M) for Maxey and Saraf ($3.0M, up to
+            # $6.25M) for Simons, refused as $35.4M allowing $44.5M against
+            # $46.8M until 2026-12-15. The freeze is not a matching question here
+            # (a split that needs a frozen player combined is a WAIT, 1.11).
+            split = need > limit + 1e-9 and _split_matches(t, cfg)
+            if need > limit + 1e-9 and not split:
                 v.append(Violation(
                     "MATCH_BELOW_APRON", t.abbr,
-                    f"{t.abbr} sends out ${out:.1f}M, which allows taking back at most "
-                    f"${limit:.1f}M; it is taking back ${need:.1f}M.",
+                    f"{t.abbr} sends out ${_fx(out, 1)}M, which allows taking back at most "
+                    f"${_fx(limit, 1)}M; it is taking back ${_fx(need, 1)}M.",
                     "CBA Art. VII 6(j)(1)(iv)"))
             elif need > cfg.apron_match_pct * out + 1e-9:
+                if split:
+                    n.append(CapNote(
+                        "MATCH_SPLIT", t.abbr,
+                        f"Combined, the ${_fx(out, 1)}M {t.abbr} sends out allows taking back "
+                        f"${_fx(limit, 1)}M, short of ${_fx(need, 1)}M, but matched in separate "
+                        f"groups, each within its own allowance, it covers it."))
                 # S9.4 conservative default: any take-back above 100% flat
-                # hard-caps at the first apron; warn inside the $250K sliver.
-                sliver = need <= cfg.apron_match_pct * out + cfg.match_cushion + 1e-9
+                # hard-caps at the first apron; warn inside the $250K sliver,
+                # read per matched group with the frozen players kept apart, as
+                # the freeze note reads it (_within_cushion; everything combined
+                # is one grouping it tries). On combined totals it called NOP's
+                # frozen Porter Jr. ($40.81M alone for $41.24M) contested, and
+                # two $10.0M for two $10.2M certain (review, 2026-12-16).
+                sliver = _within_cushion(t, cfg, set(_frozen_at(t, cfg, td)))
                 n.append(CapNote(
                     "HARDCAP_APRON1", t.abbr,
                     f"Taking back more salary than it sends hard-caps {t.abbr} at the "
-                    f"first apron (${cfg.apron1:.1f}M) for the rest of the season."
+                    f"first apron (${_fx(cfg.apron1, 1)}M) for the rest of the season."
                     + (_SLIVER if sliver else "") + _already_capped(t, cfg, cfg.apron1)))
             else:
                 # Within 100% overall, yet a player under the two-month freeze
@@ -463,7 +510,7 @@ def _freeze_cap_note(t: TradeTeam, cfg: CBAConfig, frozen: dict, names: list,
         _and(parts)
         + f", so part of this trade takes back more than 100% of the salary "
           f"{t.abbr} sends for it, which hard-caps {t.abbr} at the first apron "
-          f"(${cfg.apron1:.1f}M) for the rest of the season."
+          f"(${_fx(cfg.apron1, 1)}M) for the rest of the season."
         + (_SLIVER if sliver else "") + _already_capped(t, cfg, cfg.apron1))
 
 
@@ -517,8 +564,11 @@ def _frozen_at(t: TradeTeam, cfg: CBAConfig, td: date) -> dict:
 # sizes here it falls back to best fit, which never claims a match that does
 # not exist and can miss a cleverer one (strict there, never permissive).
 
-_FIT_ITEMS = 8       # incoming salaries the exact search takes (3^8 steps each)
+_FIT_ITEMS = 9       # incoming salaries the exact search takes (3^9 steps each;
+                     # 8 until 2026-12-15, when 9 cost the heaviest render ~20ms)
 _FIT_GROUPS = 5      # outgoing salaries grouped every way (52 groupings)
+_RELEASE_SETS = 8    # players freed on one day whose release sets _release
+                     # searches (2^8 plans); past it, all of them are named
 
 
 def _best_fit(bins: list, items: list) -> bool:
@@ -543,12 +593,16 @@ def _fits(bins: list, items: list) -> bool:
     k = len(items)
     if k == 0:
         return True
-    if sum(items) > sum(bins) + 1e-9:
+    if _lsum(items) > _lsum(bins) + 1e-9:
         return False
     # two exact shortcuts before the search: the largest salary must fit some
     # allowance, and a packing best fit finds is a packing (review, 2026-12-11:
-    # the search ran for every fix-hint step and a heavy trade took a second)
-    if not bins or items[0] > max(bins) + 1e-9:
+    # the search ran for every fix-hint step and a heavy trade took a second).
+    # The first holds only when no item is NEGATIVE: the page's fix hints try
+    # "take back $X less" as a negative item, which can share an allowance
+    # with the largest and offset it (it read a needed freeze as no match and
+    # offered a fix that only works once the freeze ends, 2026-12-15).
+    if not bins or (items[-1] >= 0 and items[0] > max(bins) + 1e-9):
         return False
     if _best_fit(bins, items):
         return True
@@ -596,13 +650,44 @@ def _groupings(xs: list) -> list:
     return out
 
 
+def _greedy_groups(others: list, items: list, cover) -> list:
+    """One more grouping past the exact sizes, built for THESE items: the
+    largest item first takes the largest free salaries until its group covers
+    it, and so on; what is left joins the last group. A seven-salary side that
+    matched today only as {39.6, 4.9, 1.7, 2.9} for $57.6M and {6.5, 7.1} for
+    $21.7M (review, 2026-12-11) read as a wait with only "all together" and
+    "each alone" to try. Like them it is checked by _fits, never assumed."""
+    free = sorted(others, reverse=True)
+    groups = []
+    for it in sorted(items, reverse=True):
+        if not free:
+            break
+        g = [free.pop(0)]
+        while free and cover(_lsum(g)) < it - 1e-9:
+            g.append(free.pop(0))
+        groups.append(g)
+    if free:
+        if groups:
+            groups[-1].extend(free)
+        else:
+            groups.append(free)
+    return [_lsum(g) for g in groups]
+
+
 def _grouped_fits(fixed: list, others: list, items: list, cover) -> bool:
     """The `fixed` allowances (frozen salaries, each alone) and SOME grouping
     of `others` (combined among themselves any way) fit every item. Exact up to
-    _FIT_GROUPS others; past it, all of them together or each alone."""
-    ways = (_groupings(others) if len(others) <= _FIT_GROUPS
-            else [[sum(others)], list(others)])
-    return any(_fits(fixed + [cover(s) for s in g], items) for g in ways)
+    _FIT_GROUPS others; past it, all of them together, each alone, and one
+    grouping built for the items (_greedy_groups, packed by best fit): strict,
+    never permissive."""
+    if len(others) <= _FIT_GROUPS:
+        return any(_fits(fixed + [cover(s) for s in g], items) for g in _groupings(others))
+    if any(_fits(fixed + [cover(s) for s in g], items)
+           for g in ([_lsum(others)], list(others))):
+        return True
+    # the grouping built for the items is packed by best fit, which is what it
+    # was built for: the exact search on it cost a heavy render 250ms more
+    return _best_fit(fixed + [cover(s) for s in _greedy_groups(others, items, cover)], items)
 
 
 def _side(t: TradeTeam, cfg: CBAConfig, frozen) -> tuple:
@@ -628,6 +713,15 @@ def _within_cushion(t: TradeTeam, cfg: CBAConfig, frozen) -> bool:
     return _grouped_fits([cush(x) for x in fro], oth, need, cush)
 
 
+def _split_matches(t: TradeTeam, cfg: CBAConfig) -> bool:
+    """Below the first apron, can this side be matched with its outgoing
+    salaries grouped some way (everything combined is one way, tried first),
+    each group taking back no more than its own matching_limit? Spec 3.1.
+    The freeze is ignored: needing a frozen player combined is a wait."""
+    need, _outs, fro, oth = _side(t, cfg, ())
+    return _grouped_fits([], fro + oth, need, cfg.matching_limit)
+
+
 def _match_plan(t: TradeTeam, cfg: CBAConfig, frozen=frozenset()) -> str | None:
     """How this team's side can be matched when the players named in `frozen`
     may not have their salaries combined with anyone's (1.11):
@@ -648,9 +742,10 @@ def _match_plan(t: TradeTeam, cfg: CBAConfig, frozen=frozenset()) -> str | None:
     other salaries does at 100% whatever any grouping of them does, so that
     question needs no search; above 100% each matched group earns its own
     cushion, and the groupings are searched, but only for a side the
-    matching check passes with everything combined: that check is aggregate
-    only, and a plan for a side it refuses would say nothing true (with
-    nothing frozen, "expand" is exactly its test).
+    matching check passes (_split_matches: everything combined first, then
+    separate groups, each within its own allowance, spec 3.1). A side it
+    refuses gets no plan: one would say nothing true (with nothing frozen,
+    "expand" is exactly its test).
 
     A team under the cap that takes back no more than its room allows
     (_room_allow, which _match_ceiling grants it) absorbs into room: no
@@ -660,25 +755,24 @@ def _match_plan(t: TradeTeam, cfg: CBAConfig, frozen=frozenset()) -> str | None:
     if not need or limit is None or not outs:
         return None
     total, out = t.matchable_in(), t.matching_out(cfg)
-    if (t.payroll < cfg.cap and t.payroll_after() <= cfg.apron1
+    if (t.payroll < cfg.cap and t.payroll_after() <= cfg.apron1 + 1e-9
             and total <= _room_allow(t, cfg) + 1e-9):
         return None
     flat = lambda s: cfg.apron_match_pct * s
     if _fits([flat(t.out_credit(p, cfg)) for p in outs], need):
         return None
-    if _fits([flat(x) for x in fro] + ([flat(sum(oth))] if oth else []), need):
+    if _fits([flat(x) for x in fro] + ([flat(_lsum(oth))] if oth else []), need):
         return "combine"
-    if t.payroll_after() > cfg.apron1:
+    if t.payroll_after() > cfg.apron1 + 1e-9:
         if not fro or total > flat(out) + 1e-9:
             return None
         # above the second apron no salary may be combined at all (3.1), so
         # waiting out a freeze changes nothing: it is the ban's case
-        return "combine" if t.payroll_after() > cfg.apron2 else "wait"
-    # Everything combined is the matching check's own test (aggregate only):
-    # a side that fails it is refused whatever its groupings could do, so
-    # neither "expand" nor "wait" is said of it, frozen players or not, and the
-    # search below runs only for a side the check passes
-    if total > cfg.matching_limit(out) + 1e-9:
+        return "combine" if t.payroll_after() > cfg.apron2 + 1e-9 else "wait"
+    # The matching check's own test (_split_matches, everything combined
+    # first): a side it refuses is refused whatever the freeze, so neither
+    # "expand" nor "wait" is said of it
+    if not _grouped_fits([], fro + oth, need, cfg.matching_limit):
         return None
     if not fro or _grouped_fits([cfg.matching_limit(x) for x in fro], oth, need,
                                 cfg.matching_limit):
@@ -692,13 +786,38 @@ def _release(t: TradeTeam, cfg: CBAConfig, frozen: dict, stuck: str) -> tuple:
     that needs. Where any one of several would do, those freed THAT day: one
     freed earlier did not do it alone, and naming him beside them gave him
     their later day (review, 2026-12-11). Freeing a player only ever adds ways
-    to match, so the first such day is THE day."""
+    to match, so the first such day is THE day.
+
+    The side was still stuck the day before, so someone freed on `day` is
+    always needed. When no one freed that day is needed ALONE, those of them
+    whose release alone does it (beside everyone freed earlier) are named
+    beside those who are, and any one of them would do: New Orleans' Jalen
+    Green (Feb 3) with Porter Jr. or Mann (Feb 10) was named as Green alone,
+    "until 2027-02-03", a week before it worked (review, 2026-12-16). One
+    freed that day whose release does nothing alone is not named: a $2.0M
+    player taking his own $2.4M back was listed as holding up a trade that
+    either of two others could release (fix check, 2026-12-16). When none
+    does it alone, those in some set of them that does it with no one to
+    spare are named: any two of three $3.0M players with a $1.0M one take
+    $9.0M, and a fourth frozen the same day, taking $8.0M back alone, was
+    named beside them (final check, 2026-12-16). Past _RELEASE_SETS players
+    freed that day, all of them are named."""
     for day in sorted({u for _p, u in frozen.values()}):
         free = [n for n, (_p, u) in frozen.items() if u <= day]
         still = {n for n in frozen if n not in free}
         if _match_plan(t, cfg, still) != stuck:
             need = [n for n in free if _match_plan(t, cfg, still | {n}) == stuck]
-            return day, need or [n for n in free if frozen[n][1] == day]
+            if not any(frozen[n][1] == day for n in need):
+                dayd = [n for n in free if frozen[n][1] == day and n not in need]
+                ends = lambda s: _match_plan(t, cfg, still | (set(dayd) - set(s))) != stuck
+                lone = [n for n in dayd if ends({n})]
+                if not lone and len(dayd) <= _RELEASE_SETS:
+                    sets = [set(s) for k in range(2, len(dayd) + 1)
+                            for s in itertools.combinations(dayd, k) if ends(s)]
+                    mins = [s for s in sets if not any(m < s for m in sets)]
+                    lone = [n for n in dayd if any(n in s for s in mins)]
+                need += lone or dayd
+            return day, need
     return None, list(frozen)
 
 
@@ -770,7 +889,7 @@ def _lapsed(t: TradeTeam, td: str, at_least: float) -> str:
     gone = [x for x in t.tpes if not _tpe_live(x, td) and x.amount >= at_least - 1e-9]
     if not gone:
         return ""
-    return (f" {t.abbr}'s " + _and([f"${x.amount:.2f}M " + (f"{x.label} " if x.label else "")
+    return (f" {t.abbr}'s " + _and([f"${_fx(x.amount, 2)}M " + (f"{x.label} " if x.label else "")
                                     + f"exception (expired {x.expires})" for x in gone])
             + " can no longer be used.")
 
@@ -800,9 +919,9 @@ def check_tpe_usage(trade: Trade, cfg: CBAConfig):
             biggest = max(tpe.amount for tpe in live)
             v.append(Violation(
                 "TPE_FIT", t.abbr,
-                f"{p.name} (${p.salary:.1f}M) does not fit in {t.abbr}'s remaining "
-                f"trade exceptions (largest: ${biggest:.2f}M plus the "
-                f"${cfg.match_cushion:.2f}M allowance)."
+                f"{p.name} (${_fx(p.salary, 1)}M) does not fit in {t.abbr}'s remaining "
+                f"trade exceptions (largest: ${_fx(biggest, 2)}M plus the "
+                f"${_fx(cfg.match_cushion, 2)}M allowance)."
                 + _lapsed(t, td, p.salary - cfg.match_cushion),
                 "CBA Art. VII 6(j)(2)"))
         used: dict[int, list[TradePlayer]] = {}
@@ -811,10 +930,10 @@ def check_tpe_usage(trade: Trade, cfg: CBAConfig):
         for i in sorted(used):
             tpe, ps = t.tpes[i], used[i]
             names = " and ".join(p.name for p in ps)
-            total = sum(p.salary for p in ps)
+            total = _lsum(p.salary for p in ps)
             n.append(CapNote(
                 "TPE_ABSORB", t.abbr,
-                f"{names} (${total:.1f}M) fits into {t.abbr}'s ${tpe.amount:.2f}M "
+                f"{names} (${_fx(total, 1)}M) fits into {t.abbr}'s ${_fx(tpe.amount, 2)}M "
                 + (f"{tpe.label} " if tpe.label else "")
                 + "trade exception, so no salary matching is needed there."))
         if any(t.tpes[i].prior_season for i in used):
@@ -822,14 +941,14 @@ def check_tpe_usage(trade: Trade, cfg: CBAConfig):
                 v.append(Violation(
                     "TPE_PRIOR_APRON1", t.abbr,
                     f"{t.abbr} cannot use a trade exception created last season "
-                    f"while finishing above the first apron (${cfg.apron1:.1f}M); "
-                    f"this trade puts it at ${t.payroll_after():.1f}M.",
+                    f"while finishing above the first apron (${_fx(cfg.apron1, 1)}M); "
+                    f"this trade puts it at ${_fx(t.payroll_after(), 1)}M.",
                     "CBA Art. VII 2(e)(4) row F"))
             else:
                 n.append(CapNote(
                     "HARDCAP_APRON1_TPE", t.abbr,
                     f"Using a trade exception created last season hard-caps "
-                    f"{t.abbr} at the first apron (${cfg.apron1:.1f}M) for the "
+                    f"{t.abbr} at the first apron (${_fx(cfg.apron1, 1)}M) for the "
                     f"rest of the season." + _already_capped(t, cfg, cfg.apron1)))
     return v, n
 
@@ -842,11 +961,11 @@ def check_apron2_restrictions(trade: Trade, cfg: CBAConfig):
     for t in trade.teams:
         after = t.payroll_after()
         snt_tpes = _snt_tpes_used(t, cfg, trade.trade_date)
-        if after > cfg.apron2:
+        if after > cfg.apron2 + 1e-9:
             if _aggregation_needed(t, cfg):
                 v.append(Violation(
                     "APRON2_AGGREGATION", t.abbr,
-                    f"{t.abbr} would finish above the second apron (${cfg.apron2:.1f}M) "
+                    f"{t.abbr} would finish above the second apron (${_fx(cfg.apron2, 1)}M) "
                     f"and cannot combine two or more outgoing salaries to take salary back.",
                     "CBA Art. VII 6(j)(1)(ii); 2(e)(4) row H"))
             if t.cash_out > 0:
@@ -871,7 +990,7 @@ def check_apron2_restrictions(trade: Trade, cfg: CBAConfig):
                 v.append(Violation(
                     "APRON2_SNT_TPE", t.abbr,
                     f"{t.abbr} would finish above the second apron and cannot absorb "
-                    f"salary into the ${tpe.amount:.2f}M "
+                    f"salary into the ${_fx(tpe.amount, 2)}M "
                     f"{tpe.label + ' ' if tpe.label else ''}exception, which was "
                     f"generated by signing and trading a player away.",
                     "CBA Art. VII 2(e)(4) row J"))
@@ -891,7 +1010,7 @@ def check_apron2_restrictions(trade: Trade, cfg: CBAConfig):
             # Text only: same codes, same verdict, parity untouched.
             over = (t.apron_salary is not None and t.apron_salary > cfg.apron2)
             why = (f" NOTE: {t.abbr}'s published apron-basis salary is "
-                   f"${t.apron_salary:.1f}M, already above the second apron. "
+                   f"${_fx(t.apron_salary, 1)}M, already above the second apron. "
                    f"On that basis this is prohibited outright rather than "
                    f"hard-capping. HoopsValue prices trades on tax-basis "
                    f"salary, which excludes unlikely incentives."
@@ -904,13 +1023,13 @@ def check_apron2_restrictions(trade: Trade, cfg: CBAConfig):
                 n.append(CapNote(
                     "HARDCAP_APRON2_AGG", t.abbr,
                     f"Aggregating salaries hard-caps {t.abbr} at the second apron "
-                    f"(${cfg.apron2:.1f}M) for the rest of the season."
+                    f"(${_fx(cfg.apron2, 1)}M) for the rest of the season."
                     + _already_capped(t, cfg, cfg.apron2) + why))
             if t.cash_out > 0:
                 n.append(CapNote(
                     "HARDCAP_APRON2_CASH", t.abbr,
                     f"Sending cash hard-caps {t.abbr} at the second apron "
-                    f"(${cfg.apron2:.1f}M) for the rest of the season."
+                    f"(${_fx(cfg.apron2, 1)}M) for the rest of the season."
                     + _already_capped(t, cfg, cfg.apron2) + why))
             # spec 4b.4: the same two row-J actions hard-cap below the line
             if snt_tpes or (t.matchable_in() > 0
@@ -918,7 +1037,7 @@ def check_apron2_restrictions(trade: Trade, cfg: CBAConfig):
                 n.append(CapNote(
                     "HARDCAP_APRON2_SNT", t.abbr,
                     f"Taking salary back against a signed-and-traded contract hard-caps "
-                    f"{t.abbr} at the second apron (${cfg.apron2:.1f}M) for the rest of "
+                    f"{t.abbr} at the second apron (${_fx(cfg.apron2, 1)}M) for the rest of "
                     f"the season." + _already_capped(t, cfg, cfg.apron2)))
     return v, n
 
@@ -930,8 +1049,8 @@ def check_hard_caps(trade: Trade, cfg: CBAConfig):
         if t.hard_cap is not None and t.payroll_after() > t.hard_cap + 1e-9:
             v.append(Violation(
                 "HARD_CAP_EXCEEDED", t.abbr,
-                f"{t.abbr} is hard-capped at ${t.hard_cap:.1f}M this season and this "
-                f"trade would put it at ${t.payroll_after():.1f}M. A hard cap cannot "
+                f"{t.abbr} is hard-capped at ${_fx(t.hard_cap, 1)}M this season and this "
+                f"trade would put it at ${_fx(t.payroll_after(), 1)}M. A hard cap cannot "
                 f"be exceeded for any reason.",
                 "CBA Art. VII 2(e)(2)"))
     return v, n
@@ -1010,10 +1129,10 @@ def check_sign_and_trade(trade: Trade, cfg: CBAConfig):
                 credit = t.out_credit(p, cfg)
                 n.append(CapNote(
                     "SNT_BUILDER", t.abbr,
-                    f"{p.name} signs a new deal (${p.salary:.1f}M starting salary) "
+                    f"{p.name} signs a new deal (${_fx(p.salary, 1)}M starting salary) "
                     f"with {t.abbr} and is traded immediately"
                     + (f"; base year compensation counts that as only "
-                       f"${credit:.1f}M of outgoing salary for {t.abbr}'s "
+                       f"${_fx(credit, 1)}M of outgoing salary for {t.abbr}'s "
                        f"matching." if credit < p.salary - 1e-9 else ".")))
         snt_in = [p for p in t.in_players if p.signed_via == "sign_and_trade"]
         if not snt_in:
@@ -1023,17 +1142,17 @@ def check_sign_and_trade(trade: Trade, cfg: CBAConfig):
                 "SNT_SEASON", t.abbr,
                 "Sign-and-trades are only allowed before the regular season starts.",
                 "CBA Art. VII 8(e)(1)(v)"))
-        if t.payroll_after() > cfg.apron1:
+        if t.payroll_after() > cfg.apron1 + 1e-9:
             v.append(Violation(
                 "SNT_APRON1", t.abbr,
                 f"{t.abbr} cannot finish a sign-and-trade above the first apron "
-                f"(${cfg.apron1:.1f}M); this trade puts it at ${t.payroll_after():.1f}M.",
+                f"(${_fx(cfg.apron1, 1)}M); this trade puts it at ${_fx(t.payroll_after(), 1)}M.",
                 "CBA Art. VII 2(e)(4) row C"))
         else:
             n.append(CapNote(
                 "HARDCAP_APRON1_SNT", t.abbr,
                 f"Acquiring a sign-and-trade player hard-caps {t.abbr} at the first "
-                f"apron (${cfg.apron1:.1f}M) for the rest of the season."
+                f"apron (${_fx(cfg.apron1, 1)}M) for the rest of the season."
                 + _already_capped(t, cfg, cfg.apron1)))
     return v, n
 
@@ -1077,8 +1196,8 @@ def check_player_eligibility(trade: Trade, cfg: CBAConfig):
                     f"{p.name} must consent to this trade (no-trade rights)."))
         # 1.11: frozen players block the trade only when one of their salaries
         # has to be COMBINED with others' (spec 3.1); alone, each is tradeable.
-        # Named: only those whose freeze holds this side up, so the list never
-        # names a later day than the one the trade works from (_release)
+        # Named: those whose freeze holds this side up (_release says who), so
+        # the list never names a later day than the one the trade works from
         frozen = _frozen_at(t, cfg, td)
         if frozen and _match_plan(t, cfg, set(frozen)) == "wait":
             for name in _release(t, cfg, frozen, "wait")[1]:
@@ -1092,17 +1211,28 @@ def check_player_eligibility(trade: Trade, cfg: CBAConfig):
 
 
 def check_cash_and_roster(trade: Trade, cfg: CBAConfig):
-    """Spec 8.1/8.4/8.5: annual cash limit; post-trade roster bounds."""
+    """Spec 8.1/8.4/8.5: annual cash limits; post-trade roster bounds."""
     v, n = [], []
     td = _iso(trade.trade_date)
     max_roster = cfg.roster_max_offseason if _is_offseason(td) else cfg.roster_max_inseason
     for t in trade.teams:
+        # Sending and receiving are SEPARATE limits of the same size, each
+        # counted over the league year (8.1). Until 2026-12-15 every team
+        # started at $0 sent and nothing checked the receiving side: Cleveland,
+        # with $7.35M already sent, could add $8.0M more.
         if t.cash_out > 0 and t.cash_sent_ytd + t.cash_out > cfg.cash_annual_limit + 1e-9:
             v.append(Violation(
                 "CASH_LIMIT", t.abbr,
-                f"{t.abbr} would exceed the ${cfg.cash_annual_limit:.3f}M annual "
-                f"cash-in-trades limit "
-                f"(${t.cash_sent_ytd:.1f}M already sent + ${t.cash_out:.1f}M here).",
+                f"{t.abbr} would exceed the ${_fx(cfg.cash_annual_limit, 3)}M annual "
+                f"limit on cash sent in trades "
+                f"(${_fx(t.cash_sent_ytd, 2)}M already sent + ${_fx(t.cash_out, 2)}M here).",
+                "CBA Art. VII 8(a)"))
+        if t.cash_in > 0 and t.cash_received_ytd + t.cash_in > cfg.cash_annual_limit + 1e-9:
+            v.append(Violation(
+                "CASH_RECEIVE_LIMIT", t.abbr,
+                f"{t.abbr} would exceed the ${_fx(cfg.cash_annual_limit, 3)}M annual "
+                f"limit on cash received in trades "
+                f"(${_fx(t.cash_received_ytd, 2)}M already received + ${_fx(t.cash_in, 2)}M here).",
                 "CBA Art. VII 8(a)"))
         std_delta = (len([p for p in t.in_players if not p.two_way])
                      - len([p for p in t.out_players
@@ -1141,7 +1271,82 @@ def check_cash_and_roster(trade: Trade, cfg: CBAConfig):
     return v, n
 
 
+def _in_trade_window(td: date, cfg: CBAConfig) -> bool:
+    """From the day after the trade deadline through the regular season's last
+    day, no team can trade at all."""
+    return _iso(cfg.trade_deadline) < td < _iso(cfg.trading_reopens)
+
+
+def _season_over_by(cfg: CBAConfig) -> date:
+    """The last day a team can still be playing: the last possible Finals game
+    once the NBA announces it, else the cap year's last day."""
+    if cfg.finals_last_day:
+        return _iso(cfg.finals_last_day)
+    return date(_iso(cfg.trade_deadline).year, 6, 30)
+
+
+def check_trade_window(trade: Trade, cfg: CBAConfig):
+    """After the deadline a team can trade again only once its own season is
+    over (Hoops Rumors' 2026 deadline primer; the Desmond Bane trade went
+    official during the 2025 Finals). So no team can trade from the day after
+    the deadline through the regular season's last day (TRADE_WINDOW, which the
+    page treats as a wait: "Works after the season"), and from `trading_reopens`
+    until the Finals end only a team that is out can (TRADE_AFTER_SEASON, a
+    note: nothing here knows who is still playing). Until 2026-12-15 neither
+    engine knew any of it: a trade dated after the deadline read "Trade works",
+    or "Works from" a day no trade could be made."""
+    v, n = [], []
+    td = _iso(trade.trade_date)
+    if _in_trade_window(td, cfg):
+        v.append(Violation(
+            "TRADE_WINDOW", "",
+            f"No trade can be made after the trade deadline ({cfg.trade_deadline}) until "
+            f"the regular season is over. From {cfg.trading_reopens} a team can trade again "
+            f"once its own season ends.",
+            "NBA trade deadline (3:00 pm ET on deadline day)"))
+    elif _iso(cfg.trading_reopens) <= td <= _season_over_by(cfg):
+        n.append(CapNote(
+            "TRADE_AFTER_SEASON", "",
+            "Until the Finals end, a team can trade only once its own season is over: a "
+            "team still in the play-in or the playoffs cannot until it is eliminated."))
+    return v, n
+
+
+def check_minimum_aggregation(trade: Trade, cfg: CBAConfig):
+    """Spec 1.7 (CBA Art. VII 6(j)(4)(ii)), the anti-stuffing rule: outside
+    December 15 to the trade deadline, a team combining three or more outgoing
+    contracts to take back FEWER players may include at most ONE minimum
+    contract among them (signed_via "min"). Between those dates it is
+    suspended. Read conservatively: any such side that needs matching at all.
+    In neither engine until 2026-12-15 (Barrett: "do all this"). An outgoing
+    sign-and-trade contract counts among the three: spec 6.7 aggregates it
+    "subject to ... minimum-contract anti-stuffing", and the second-apron ban
+    counts it too (it was left out until 2026-12-16; it is never a minimum)."""
+    v, n = [], []
+    td = _iso(trade.trade_date)
+    if _iso(cfg.recently_signed_floor) <= td <= _iso(cfg.trade_deadline):
+        return v, n
+    for t in trade.teams:
+        outs = t.counted_out()
+        back = [p for p in t.in_players if not p.two_way]
+        if len(outs) < 3 or len(back) >= len(outs):
+            continue
+        if t.matchable_in() <= 0 or _match_ceiling(t, cfg) is None:
+            continue
+        mins = [p for p in outs if p.signed_via == "min"]
+        if len(mins) > 1:
+            v.append(Violation(
+                "MIN_AGGREGATION", t.abbr,
+                f"{t.abbr} sends {len(outs)} contracts for {len(back)}, and {len(mins)} of "
+                f"them are minimum contracts. Outside December 15 to the trade deadline, a "
+                f"team combining three or more salaries to take back fewer players may "
+                f"include only one minimum contract.",
+                "CBA Art. VII 6(j)(4)(ii)"))
+    return v, n
+
+
 CHECKS = [
+    check_trade_window,
     check_balanced_legs,
     check_salary_matching,
     check_tpe_usage,
@@ -1151,6 +1356,7 @@ CHECKS = [
     check_sign_and_trade,
     check_player_eligibility,
     check_cash_and_roster,
+    check_minimum_aggregation,
 ]
 
 

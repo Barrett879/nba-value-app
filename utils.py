@@ -774,7 +774,7 @@ VERIFIED_GROUPS: dict[str, tuple] = {
                   "salary_supplement_2026_27.csv"),
     "roster": ("master_roster.csv",),
     "cap": ("hard_caps_2026_27.csv", "trade_exceptions_2026_27.csv",
-            "dead_money_2026_27.csv", "pick_ledger.csv"),
+            "dead_money_2026_27.csv", "pick_ledger.csv", "trade_cash_2026_27.csv"),
 }
 
 
@@ -12146,7 +12146,19 @@ def owed_cards(ledger_teams: dict) -> dict:
 
 
 _CLAIM_CLAUSE = re.compile(r"^to ([A-Z]{3}) ((?:if|at) .+)$")
-_ELSE_PICK = re.compile(r"\belse ([A-Z]{3}) (\d{4}) (1st|2nd)\b")
+# "else LAL 2027 2nd", or a list, "else MEM 2029 2nd and BKN 2031 2nd": a
+# protected pick can be backed by more than one pick (BKN keeps the NYK 2027
+# 1st at 1-16 and sends NOP both, Hoops Rumors 2026-12-11). The old reader
+# took only the first, which would leave the second as a claim card of its
+# own beside the card that already promises it.
+_ELSE_LIST = re.compile(r"\belse ([A-Z]{3} \d{4} (?:1st|2nd)(?: and [A-Z]{3} \d{4} (?:1st|2nd))*)\b")
+
+
+def else_picks(card: str) -> list:
+    """[(origin, year, round), ...] every pick a card's "else" clauses name."""
+    return [(m.group(1), int(m.group(2)), _rnd(m.group(3)))
+            for lst in _ELSE_LIST.finditer(card or "")
+            for m in re.finditer(r"([A-Z]{3}) (\d{4}) (1st|2nd)", lst.group(1))]
 _LANDS_PICK = re.compile(r"\b([A-Z]{3}) (\d{4}) (1st|2nd) lands\b")
 _AT_RANGE = re.compile(r"^at (\d+)-(\d+)$")
 
@@ -12234,9 +12246,8 @@ def claim_cards(ledger_teams: dict) -> dict:
     raw = all_claims(ledger_teams)
     out: dict = {}
     for team, claims in raw.items():
-        promised = {(m.group(1), int(m.group(2)), _rnd(m.group(3)))
-                    for p in fold_pick_debts(ledger_teams.get(team, {}).get("controls", []))
-                    for m in _ELSE_PICK.finditer(p.get("card") or "")}
+        promised = {k for p in fold_pick_debts(ledger_teams.get(team, {}).get("controls", []))
+                    for k in else_picks(p.get("card"))}
         mine = {(c["origin"], int(c["year"]), c["round"]) for c in claims}
         mains, backups = [], {}
         for c in claims:

@@ -583,6 +583,222 @@ swap(a, b, [snt_player("Signed Here", 9.0, prior=8.5)], [TradePlayer("Eight", 8.
 _r3("above the second apron an S&T salary is no matching credit", a, b, date=JULY,
     vio=["APRON2_SNT_MATCH"], text=["cannot use Signed Here's outgoing salary"])
 
+# ── 2026-12-15: separate groups (spec 3.1), the trading window, cash pools ──
+def _v3(label, *teams, date="2026-12-20", vio=(), lacks_vio=(), has=(), legal=None):
+    vec = V(f"follow-ups: {label}", *teams, date=date)
+    assert set(vio) <= set(vec["violation_codes"]), (label, vec)
+    assert not set(lacks_vio) & set(vec["violation_codes"]), (label, vec)
+    assert set(has) <= set(vec["note_codes"]), (label, vec)
+    assert legal is None or vec["legal"] is legal, (label, vec)
+    vectors.append(vec)
+
+# apart, each $20.0M takes one $29.0M (up to $29.1M); combined $40.0M allows $50.25M
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Twenty A", 20.0), TradePlayer("Twenty B", 20.0)],
+     [TradePlayer("Twenty-Nine A", 29.0), TradePlayer("Twenty-Nine B", 29.0)])
+_v3("two-for-two matches apart", a, b, lacks_vio=["MATCH_BELOW_APRON"], has=["MATCH_SPLIT", "HARDCAP_APRON1"])
+# ...the small end of the formula: two $5.0M for two $10.25M (apart, up to $10.25M each)
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Five A", 5.0), TradePlayer("Five B", 5.0)],
+     [TradePlayer("Ten A", 10.25), TradePlayer("Ten B", 10.25)])
+_v3("two small salaries match apart", a, b, lacks_vio=["MATCH_BELOW_APRON"], has=["MATCH_SPLIT"])
+# ...but not one $58.0M: no split to make
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=15)
+swap(a, b, [TradePlayer("Twenty A", 20.0), TradePlayer("Twenty B", 20.0)],
+     [TradePlayer("Fifty-Eight", 58.0)])
+_v3("one salary cannot be split", a, b, vio=["MATCH_BELOW_APRON"])
+# Brooklyn: Murphy III (frozen to Feb 10) and Clowney take Maxey, Saraf takes Simons
+for day, wait in (("2026-12-20", True), ("2027-02-10", False)):
+    a = team("BKN", 165.05, roster=14)
+    b = team("PHI", 190.0, roster=14)
+    swap(a, b, [TradePlayer("Trey Murphy III", 27.0, acquired_date="2026-12-11"),
+                TradePlayer("Noah Clowney", 5.4), TradePlayer("Ben Saraf", 3.0)],
+         [TradePlayer("Tyrese Maxey", 40.8), TradePlayer("Anfernee Simons", 6.0)])
+    _v3(f"Brooklyn's split on {day}", a, b, date=day, lacks_vio=["MATCH_BELOW_APRON"],
+        vio=["AGGREGATION_WAIT"] if wait else [], has=[] if wait else ["MATCH_SPLIT"])
+
+# spec 1.7 anti-stuffing: three contracts for one, two of them minimums, in July
+def _stuffed(mins, date):
+    a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13)
+    swap(a, b, [TradePlayer("Ten", 10.0),
+                TradePlayer("Min A", 2.3, signed_via="min" if mins > 0 else "standard"),
+                TradePlayer("Min B", 2.3, signed_via="min" if mins > 1 else "standard")],
+         [TradePlayer("Sixteen", 16.0)])
+    return a, b
+_v3("three for one with two minimums, offseason", *_stuffed(2, JULY), date=JULY, vio=["MIN_AGGREGATION"])
+_v3("three for one with one minimum, offseason", *_stuffed(1, JULY), date=JULY, lacks_vio=["MIN_AGGREGATION"])
+_v3("three for one with two minimums, Dec 15 to the deadline", *_stuffed(2, "2026-12-20"),
+    date="2026-12-20", lacks_vio=["MIN_AGGREGATION"])
+
+# nine incoming, each of three outgoing salaries taking three one-to-one, above
+# the second apron: exact now (it was best fit past eight, and refused)
+a, b = team("AAA", 230.0, roster=8), team("BBB", 160.0, roster=15)
+swap(a, b, [TradePlayer("Seventeen", 17.0), TradePlayer("Five Five", 5.5), TradePlayer("Sixteen Five", 16.5)],
+     [TradePlayer(f"In {i}", x) for i, x in enumerate([9.3, 5.9, 1.8, 1.6, 2.1, 1.8, 7.6, 7.0, 1.9])])
+_v3("nine incoming matched one-to-one above the second apron", a, b, lacks_vio=["APRON2_AGGREGATION"])
+# a frozen salary and six others: past five others the search tries a grouping
+# built for the items ({39.6, 7.1}, {6.5, 4.9, 2.9, 1.7}), not only all or each
+a, b = team("AAA", 175.8, roster=8), team("BBB", 150.0, roster=12)
+swap(a, b, [TradePlayer("Frozen", 22.7, acquired_date="2026-12-11")]
+     + [TradePlayer(f"O{i}", x) for i, x in enumerate([4.9, 39.6, 6.5, 1.7, 2.9, 7.1])],
+     [TradePlayer("Fifty-Seven", 57.6), TradePlayer("Twenty-One", 21.7), TradePlayer("Twenty-Five", 25.3)])
+_v3("seven outgoing, a grouping built for the items", a, b, lacks_vio=["AGGREGATION_WAIT"])
+
+# cash: the receiving limit is separate from the sending one (8.1); BBB has
+# received $7.0M, so $2.0M more is past $8.495M though AAA has sent nothing
+a, b = team("AAA", 150.0, roster=14), team("BBB", 150.0, roster=14, cash_received_ytd=7.0)
+a.cash_out, b.cash_in = 2.0, 2.0
+swap(a, b, [TradePlayer("Mover", 5.0)], [])
+_v3("cash received past its own limit", a, b, vio=["CASH_RECEIVE_LIMIT"], lacks_vio=["CASH_LIMIT"])
+a, b = team("AAA", 150.0, roster=14, cash_sent_ytd=7.35), team("BBB", 150.0, roster=14, cash_received_ytd=6.4)
+a.cash_out, b.cash_in = 1.0, 1.0
+swap(a, b, [TradePlayer("Mover", 5.0)], [])
+_v3("cash within both limits", a, b, lacks_vio=["CASH_LIMIT", "CASH_RECEIVE_LIMIT"])
+
+# money summed left to right, as the browser does: 53.150000000000006 prints
+# "$53.2M"; Python's compensated sum() gives 53.15, "$53.1M"
+a, b = team("AAA", 150.0, roster=14), team("BBB", 150.0, roster=12)
+swap(a, b, [TradePlayer(f"Out {x}", x) for x in (26.61, 9.45, 17.09)], [TradePlayer("Eighty", 80.0)])
+_v3("three salaries summed left to right", a, b, vio=["MATCH_BELOW_APRON"])
+
+# after the deadline: no team trades through the regular season's last day; from
+# Apr 12 a team whose season is over can (a note: nobody here knows who is out).
+# The note's last day is a CONFIG fact the runbook sets once the NBA announces
+# the Finals, so no vector sits on June 30: May 15 is inside any playoffs (a
+# vector there broke the page's parity check on that edit; review, 2026-12-16)
+for day, vio_, note_ in (("2027-02-11", False, False), ("2027-02-12", True, False),
+                         ("2027-04-11", True, False), ("2027-04-12", False, True),
+                         ("2027-05-15", False, True), ("2027-07-01", False, False)):
+    a, b = team("AAA", 150.0, roster=14), team("BBB", 150.0, roster=14)
+    swap(a, b, [TradePlayer("A", 10.0)], [TradePlayer("B", 10.0)])
+    _v3(f"after the deadline, {day}", a, b, date=day,
+        vio=["TRADE_WINDOW"] if vio_ else [], lacks_vio=[] if vio_ else ["TRADE_WINDOW"],
+        has=["TRADE_AFTER_SEASON"] if note_ else [])
+
+# ── 2026-12-16: the third review ────────────────────────────────────────────
+# who a wait names: Green (Feb 3) AND one of Porter Jr. or Mann (Feb 10); it
+# named Green alone, a week before the trade works
+for day, wait in (("2026-12-20", True), ("2027-02-03", True), ("2027-02-10", False)):
+    a, b = team("NOP", 195.119, roster=14), team("OPP", 175.0, roster=13)
+    swap(a, b, [TradePlayer("Jalen Green", 36.25, acquired_date="2026-12-03"),
+                TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+                TradePlayer("Terance Mann", 15.5, acquired_date="2026-12-11")],
+         [TradePlayer("Forty-Six Seven", 46.7), TradePlayer("Forty-Seven Three", 47.3)])
+    _v3(f"a wait names whoever sets its day, {day}", a, b, date=day,
+        vio=["AGGREGATION_WAIT"] if wait else [], legal=not wait)
+# ...and the freeze note: Early (Feb 3) and Late A or Late B (Feb 10)
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=13)
+swap(a, b, [TradePlayer("Early", 15.0, acquired_date="2026-12-03"),
+            TradePlayer("Late A", 8.0, acquired_date="2026-12-11"),
+            TradePlayer("Late B", 8.0, acquired_date="2026-12-11")],
+     [TradePlayer("Twenty-Two Five", 22.5), TradePlayer("Eight", 8.0)])
+_v3("the freeze note names whoever sets its day", a, b, has=["HARDCAP_APRON1_FREEZE"])
+# the $250K cushion per matched group, the frozen kept apart
+for day in ("2026-12-20", "2027-02-10"):
+    a, b = team("NOP", 195.119, roster=14), team("LAL", 200.911, roster=14)
+    swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+                TradePlayer("Herbert Jones", 14.9)],
+         [TradePlayer("Austin Reaves", 41.24), TradePlayer("Fourteen Six", 14.6)])
+    _v3(f"the cushion with Porter Jr. frozen, {day}", a, b, date=day, has=["HARDCAP_APRON1"], legal=True)
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=14)
+swap(a, b, [TradePlayer("Ten A", 10.0), TradePlayer("Ten B", 10.0)],
+     [TradePlayer("Ten Two A", 10.2), TradePlayer("Ten Two B", 10.2)])
+_v3("two inside their own cushions", a, b, has=["HARDCAP_APRON1"], legal=True)
+# MIN_AGGREGATION: a sign-and-trade is one of the three; the window's edges,
+# both inclusive; a team finishing under the cap; a two-way is no contract here
+a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13)
+swap(a, b, [snt_player("Signed Here", 10.0, prior=9.0),
+            TradePlayer("Min A", 2.3, signed_via="min"), TradePlayer("Min B", 2.3, signed_via="min")],
+     [TradePlayer("Twenty", 20.0)])
+_v3("a sign-and-trade is one of the three", a, b, date=JULY, vio=["MIN_AGGREGATION"])
+for day, refused in (("2026-12-14", True), ("2026-12-15", False), ("2027-02-11", False),
+                     ("2027-02-12", True)):
+    _v3(f"two minimums in three for one, {day}", *_stuffed(2, day), date=day,
+        vio=["MIN_AGGREGATION"] if refused else [], lacks_vio=[] if refused else ["MIN_AGGREGATION"])
+a, b = _stuffed(2, JULY)
+a.payroll = 120.0
+_v3("two minimums from a team finishing under the cap", a, b, date=JULY, lacks_vio=["MIN_AGGREGATION"])
+a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13)
+swap(a, b, [TradePlayer("Min A", 2.3, signed_via="min"), TradePlayer("Min B", 2.3, signed_via="min"),
+            TradePlayer("Two-Way", 0.0, two_way=True)], [TradePlayer("Six", 6.0)])
+_v3("two minimums and a two-way for one", a, b, date=JULY, lacks_vio=["MIN_AGGREGATION"])
+# Charlotte's two pools, each spent apart: $2.11M sent, $4.50M received
+for label, cin, cout, vio_ in (("receives $3.90M", 3.9, 0.0, []), ("receives $4.00M", 4.0, 0.0, ["CASH_RECEIVE_LIMIT"]),
+                               ("sends $6.00M", 0.0, 6.0, []), ("sends $6.40M", 0.0, 6.4, ["CASH_LIMIT"])):
+    a = team("CHA", 150.0, roster=14, cash_sent_ytd=2.11, cash_received_ytd=4.5)
+    b = team("BBB", 150.0, roster=14)
+    a.cash_in, b.cash_out, a.cash_out, b.cash_in = cin, cin, cout, cout
+    swap(a, b, [TradePlayer("Mover", 5.0)], [TradePlayer("Back", 5.0)])
+    _v3(f"Charlotte {label}", a, b, vio=vio_,
+        lacks_vio=[c for c in ("CASH_LIMIT", "CASH_RECEIVE_LIMIT") if c not in vio_])
+
+# ── 2026-12-16: the fix check ───────────────────────────────────────────────
+# who a wait names on its release day: Porter Jr., needed alone, and not
+# Mann, freed the same day, who takes his own $15.0M back
+for day in ("2026-12-20", "2027-02-03"):
+    a, b = team("NOP", 195.0, roster=14), team("LAL", 205.0, roster=14)
+    swap(a, b, [TradePlayer("Michael Porter Jr.", 40.81, acquired_date="2026-12-11"),
+                TradePlayer("Herbert Jones", 14.9),
+                TradePlayer("Terance Mann", 15.5, acquired_date="2026-12-11")],
+         [TradePlayer("Big Salary", 55.0), TradePlayer("Fifteen", 15.0)])
+    _v3(f"Porter Jr. alone sets the day, {day}", a, b, date=day, vio=["AGGREGATION_WAIT"])
+# ...of those freed that day, only those whose release alone does it: Early
+# (Feb 3) with A or B (Feb 10); C takes his own $2.4M back
+for day in ("2026-12-20", "2027-02-03"):
+    a, b = team("AAA", 200.0, roster=14), team("BBB", 150.0, roster=13)
+    swap(a, b, [TradePlayer("Early", 30.0, acquired_date="2026-12-03"),
+                TradePlayer("A", 10.0, acquired_date="2026-12-11"),
+                TradePlayer("B", 10.0, acquired_date="2026-12-11"),
+                TradePlayer("C", 2.0, acquired_date="2026-12-11")],
+         [TradePlayer("Forty-Five", 45.0), TradePlayer("Two-Four", 2.4)])
+    _v3(f"one freed that day who does nothing alone, {day}", a, b, date=day, vio=["AGGREGATION_WAIT"])
+# ...and all of them when none does it alone (any two of three with O)
+a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=12)
+swap(a, b, [TradePlayer("A", 3.0, acquired_date="2026-12-11"), TradePlayer("B", 3.0, acquired_date="2026-12-11"),
+            TradePlayer("C", 3.0, acquired_date="2026-12-11"), TradePlayer("O", 1.0)],
+     [TradePlayer("Nine", 9.0)])
+_v3("any two of three freed that day", a, b, vio=["AGGREGATION_WAIT"])
+# MIN_AGGREGATION: an arrival into an exception is not matched; a two-way
+# coming back is no player taken back; three for three is not fewer
+a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13)
+a.tpes = [TradeException(13.0, "Exc", prior_season=False)]
+swap(a, b, [TradePlayer("Ten", 10.0), TradePlayer("Min A", 2.3, signed_via="min"),
+            TradePlayer("Min B", 2.3, signed_via="min")], [TradePlayer("Twelve", 12.0, via_tpe=True)])
+_v3("two minimums for one into an exception", a, b, date=JULY, lacks_vio=["MIN_AGGREGATION"])
+a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13, two_way_size=1)
+swap(a, b, [TradePlayer("Ten", 10.0), TradePlayer("Min A", 2.3, signed_via="min"),
+            TradePlayer("Min B", 2.3, signed_via="min")],
+     [TradePlayer("Seven A", 7.0), TradePlayer("Seven B", 7.0), TradePlayer("Two-Way", 0.0, two_way=True)])
+_v3("two minimums for two and a two-way", a, b, date=JULY, vio=["MIN_AGGREGATION"])
+a, b = team("AAA", 180.0, roster=15), team("BBB", 150.0, roster=13)
+swap(a, b, [TradePlayer("Ten", 10.0), TradePlayer("Min A", 2.3, signed_via="min"),
+            TradePlayer("Min B", 2.3, signed_via="min")],
+     [TradePlayer("Five A", 5.0), TradePlayer("Five B", 5.0), TradePlayer("Five C", 5.0)])
+_v3("two minimums in three for three", a, b, date=JULY, lacks_vio=["MIN_AGGREGATION"])
+
+# ── 2026-12-16: the final check ─────────────────────────────────────────────
+# when no one freed that day does it alone, those in some set of them that
+# does it with no one to spare: D at $4.0M takes $8.0M alone and is not
+# named; at $2.0M taking $2.4M he is one of any two of four
+for d_sal, back in ((4.0, 8.0), (2.0, 2.4)):
+    a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=12)
+    swap(a, b, [TradePlayer("A", 3.0, acquired_date="2026-12-11"), TradePlayer("B", 3.0, acquired_date="2026-12-11"),
+                TradePlayer("C", 3.0, acquired_date="2026-12-11"), TradePlayer("D", d_sal, acquired_date="2026-12-11"),
+                TradePlayer("O", 1.0)],
+         [TradePlayer("Nine", 9.0), TradePlayer("Back", back)])
+    _v3(f"those some release needs, D at {d_sal}", a, b, vio=["AGGREGATION_WAIT"])
+# a payroll that lands on a line, summed a hair over it, is not above it: the
+# first apron, the second, and the cap plus the room buffer
+for payroll, outs, ins, unwanted in ((204.595, [6.38, 7.83, 8.64], [13.25, 14.02], "MATCH_APRON"),
+                                     (221.776, [11.47, 3.26], [14.64], "APRON2_AGGREGATION"),
+                                     (148.491, [9.11], [18.85, 6.98], "HARDCAP_APRON1")):
+    a, b = team("AAA", payroll, roster=14), team("BBB", 150.0, roster=13)
+    swap(a, b, [TradePlayer(f"Out {i + 1}", x) for i, x in enumerate(outs)],
+         [TradePlayer(f"In {i + 1}", x) for i, x in enumerate(ins)])
+    vec = V(f"follow-ups: on the line, {unwanted}", a, b, date="2026-12-20")
+    assert vec["legal"] and unwanted not in vec["violation_codes"] + vec["note_codes"], vec
+    vectors.append(vec)
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "

@@ -1,0 +1,55 @@
+# Cash sent and received in trades, 2026-27 league year. CBA Art. VII 8(a): a
+# team may SEND up to $8.495M and RECEIVE up to $8.495M in trades per league
+# year, and the two limits are separate. Kept by hand, like the other cap files.
+# Source: Hoops Rumors, "Cash Sent, Received In NBA Trades For 2026/27" (Luke
+# Adams, posted 2026-08-13, updated in place; newest cash deal on it: the
+# Suns-Pelicans trade, official 2026-12-03),
+# https://www.hoopsrumors.com/2026/08/cash-sent-received-in-nba-trades-for-2026-27.html
+# Checked against Hoops Rumors' 2026 offseason and 2026/27 in-season trade logs
+# (same author, so not an independent source). The Nets-Pelicans trade of
+# 2026-12-11 moved no cash.
+# verified_as_of: 2026-12-15
+# All 30 teams are listed; a $0 row is a claim that the tracker lists nothing.
+# Sent and received each total $18.91M (tests/test_trade_cash.py closes it).
+# The totals reset when the 2027-28 league year opens on July 1, 2027; that
+# season needs its own file (docs/season_rollover.md). Denver: the tracker
+# notes it cannot SEND cash while over the second apron. The engine does NOT
+# refuse that on its own: as of 2026-12-15 Denver's committed tax-basis
+# salary ($218.137M, cache/team_pages.json) is under the $221.686M second
+# apron, so a Denver trade sending cash reads as legal, with a
+# HARDCAP_APRON2_CASH note that on its published apron-basis salary ($224.8M,
+# data/apron_salaries_2026_27.csv) it is barred outright. APRON2_CASH refuses
+# it only once a trade takes Denver past $221.686M on tax basis.
+# Until 2026-12-15 the Trade Machine started every team at $0 sent and never
+# checked the receiving side at all.
+team,sent_M,received_M,deals
+ATL,0.15,0,"$0.15M to CHA (Hield and Nembhard for Finney-Smith, official 2026-09-22)"
+BKN,0,0,
+BOS,0,0,
+CHA,2.11,4.5,"$0.11M to HOU (Finney-Smith, 2026-07-06); $2.0M to CHI (Hield for Dillingham, 2026-09-27); $4.35M from CLE (five-team Watson trade, 2026-08-20); $0.15M from ATL (2026-09-22)"
+CHI,0,2,"$2.0M from CHA (Hield for Dillingham, 2026-09-27)"
+CLE,7.35,0,"$4.35M to CHA and $3.0M to WAS (five-team Watson trade, 2026-08-20)"
+DAL,0,0,
+DEN,0,0,
+DET,0,0,
+GSW,0,0,
+HOU,0,0.11,"$0.11M from CHA (Finney-Smith, 2026-07-06)"
+IND,0,0,
+LAC,2.1,0,"$1.1M to MIL (six-team trade, 2026-07-08); $1.0M to PHI (Broome, 2026-07-28)"
+LAL,0,0,
+MEM,0,0,
+MIA,0,0,
+MIL,0,1.1,"$1.1M from LAC (six-team trade, 2026-07-08)"
+MIN,4,0,"$4.0M to UTA (Josh Green for Cody Williams and Konchar, 2026-08-29)"
+NOP,0,3.2,"$3.2M from PHX (Jalen Green for Dejounte Murray, 2026-12-03)"
+NYK,0,0,
+OKC,0,0,
+ORL,0,0,
+PHI,0,1,"$1.0M from LAC (Broome, 2026-07-28)"
+PHX,3.2,0,"$3.2M to NOP (Jalen Green for Dejounte Murray, 2026-12-03)"
+POR,0,0,
+SAC,0,0,
+SAS,0,0,
+TOR,0,0,
+UTA,0,4,"$4.0M from MIN (Josh Green, 2026-08-29)"
+WAS,0,3,"$3.0M from CLE (five-team Watson trade, 2026-08-20)"

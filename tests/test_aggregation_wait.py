@@ -414,9 +414,10 @@ def _brute_plan(t, frozen):
     flat = lambda s: CFG.apron_match_pct * s
     credits = [(t.out_credit(p, CFG), p.name in frozen) for p in outs]
 
-    def can(cover, combine):
+    def can(cover, combine, freeze=True):
         for part in _partitions(list(range(len(credits)))):
-            if any(len(b) > 1 and (not combine or any(credits[i][1] for i in b)) for b in part):
+            if any(len(b) > 1 and (not combine or (freeze and any(credits[i][1] for i in b)))
+                   for b in part):
                 continue
             caps = [cover(sum(credits[i][0] for i in b)) for b in part]
             if _packing_exists(caps, need):
@@ -433,8 +434,8 @@ def _brute_plan(t, frozen):
         if not has_frozen or total > flat(out) + 1e-9:
             return None
         return "combine" if after > CFG.apron2 else "wait"
-    if total > CFG.matching_limit(out) + 1e-9:
-        return None                 # refused combined: the check is aggregate only
+    if not can(CFG.matching_limit, True, freeze=False):
+        return None                 # no grouping matches: the matching check refuses it
     if not has_frozen or can(CFG.matching_limit, True):
         return "expand"
     return "wait"
@@ -486,6 +487,64 @@ def test_every_grouping_is_tried():
                     TradePlayer("Half", 0.5)]
     assert t.matchable_in() <= CFG.matching_limit(t.matching_out(CFG))
     assert tr._match_plan(t, CFG, {"Frozen"}) == "expand"
+
+
+def test_money_is_summed_and_printed_as_the_browser_does():
+    """Both engines print the same sentence only if they add and round the same
+    way. $26.61M, $9.45M and $17.09M added left to right (the browser's reduce)
+    come to 53.150000000000006, "$53.2M"; Python's sum() has compensated since
+    3.12 and gives 53.15, "$53.1M" (the 2026-12-15 fuzz found "$68.5M" against
+    "$68.4M" this way). And toFixed rounds the exact double half up: an exact
+    $50.25M prints "$50.3M", where Python's format printed "$50.2M"."""
+    xs = [26.61, 9.45, 17.09]
+    assert tr._lsum(xs) == 53.150000000000006 != sum(xs)
+    assert tr._fx(tr._lsum(xs), 1) == "53.2"
+    assert (tr._fx(50.25, 1), tr._fx(0.25, 1), tr._fx(-50.25, 1), tr._fx(8.495, 2)) == \
+        ("50.3", "0.3", "-50.3", "8.49")
+    r = _trade(_team("AAA", 150.0, [TradePlayer(f"Out {x}", x) for x in xs]),
+               _team("BBB", 150.0, [TradePlayer("Eighty", 80.0)], roster=12), "2026-12-20")
+    msg = next(v.message for v in r.violations if v.code == "MATCH_BELOW_APRON")
+    assert msg.startswith("AAA sends out $53.2M, which allows taking back at most $68.4M"), msg  # its room
+
+
+def test_a_negative_item_can_offset_the_largest():
+    """The page's fix hints try "take back $X less" as a NEGATIVE incoming item,
+    which may share an allowance with the largest and offset it: $75.0M and
+    -$5.2M fit one $69.89M allowance. The largest-item shortcut must not refuse
+    it (it did, 2026-12-15, and a fix that needs a freeze over read as working
+    today)."""
+    assert tr._fits([69.89], [75.0, -5.2]) is True
+    assert tr._fits([69.89], [75.0, -5.0]) is False
+    assert tr._fits([51.26, 24.0], [75.0, -5.2]) is False      # apart, nothing takes it
+
+
+def test_nine_incoming_are_searched_exactly():
+    """Second review, 2026-12-11 (a): above the second apron, $17.0M, $5.5M and
+    $16.5M each take three of nine incoming players one-to-one, and best fit
+    missed it: the ban fired on a trade that combines nothing."""
+    t = _team("AAA", 230.0, [TradePlayer("Seventeen", 17.0), TradePlayer("Five Five", 5.5),
+                             TradePlayer("Sixteen Five", 16.5)], roster=8)
+    t.in_players = [TradePlayer(f"In {i}", x) for i, x in
+                    enumerate([9.3, 5.9, 1.8, 1.6, 2.1, 1.8, 7.6, 7.0, 1.9])]
+    assert t.payroll_after() > CFG.apron2 and len(t.in_players) == tr._FIT_ITEMS
+    assert not tr._aggregation_needed(t, CFG)
+
+
+def test_a_grouping_built_for_the_items_past_five_others():
+    """Second review, 2026-12-11 (b): a frozen $22.7M and six others [4.9, 39.6,
+    6.5, 1.7, 2.9, 7.1] for [57.6, 21.7, 25.3]. Frozen alone takes $25.3M,
+    {39.6, 7.1} takes $57.6M and {6.5, 4.9, 2.9, 1.7} takes $21.7M: it works
+    today (the expanded exception), and "all together or each alone" called it
+    a wait for the freeze."""
+    t = _team("AAA", 175.8, [TradePlayer("Frozen", 22.7, acquired_date="2026-12-11")]
+              + [TradePlayer(f"O{i}", x) for i, x in enumerate([4.9, 39.6, 6.5, 1.7, 2.9, 7.1])], roster=8)
+    t.in_players = [TradePlayer("Fifty-Seven", 57.6), TradePlayer("Twenty-One", 21.7),
+                    TradePlayer("Twenty-Five", 25.3)]
+    assert len(t.out_players) - 1 > tr._FIT_GROUPS
+    assert CFG.cap < t.payroll_after() <= CFG.apron1          # $195.0M, below the first apron
+    assert tr._match_plan(t, CFG, {"Frozen"}) == "expand"
+    assert tr._greedy_groups([4.9, 39.6, 6.5, 1.7, 2.9, 7.1], [57.6, 21.7, 25.3],
+                             CFG.matching_limit) == [46.7, 16.0]
 
 
 def test_past_its_sizes_the_search_stays_sound():
@@ -670,18 +729,293 @@ def test_a_lapsed_exception_is_named_only_if_it_would_have_fit():
         "longer be used."]
 
 
-def test_a_side_refused_combined_has_no_plan():
-    """The matching check is aggregate only. A side it refuses is refused
-    whatever its groupings could do, so the plan says nothing of it, frozen or
-    not (review, 2026-12-11: freezing a player turned None into "expand")."""
+def test_a_split_matches_what_everything_combined_cannot():
+    """Spec 3.1 (2026-12-15, Barrett: "do all this"): players matched apart
+    are not an aggregation, and below the first apron each group earns its own
+    cushion and flat add. AAA at $180.0M sends two $20.0M for two $29.0M:
+    combined, $40.0M allows $50.25M against $58.0M; apart, each $20.0M takes
+    one $29.0M (up to $29.1M). Legal, hard-capped at the first apron (more
+    than 100% back), the expanded exception whether or not one is frozen."""
     t = _team("AAA", 180.0, [TradePlayer("Twenty A", 20.0, acquired_date="2026-12-11"),
                              TradePlayer("Twenty B", 20.0)])
     t.in_players = [TradePlayer("Twenty-Nine A", 29.0), TradePlayer("Twenty-Nine B", 29.0)]
-    assert tr._match_plan(t, CFG, set()) is None
-    assert tr._match_plan(t, CFG, {"Twenty A"}) is None
-    assert "MATCH_BELOW_APRON" in _codes(validate(Trade(teams=[t, _team("BBB", 150.0)],
-                                                        trade_date="2026-12-15"), CFG), "AAA")
+    assert tr._split_matches(t, CFG)
+    assert tr._match_plan(t, CFG, set()) == "expand"
+    assert tr._match_plan(t, CFG, {"Twenty A"}) == "expand"
+    r = validate(Trade(teams=[t, _team("BBB", 150.0)], trade_date="2026-12-15"), CFG)
+    assert "MATCH_BELOW_APRON" not in _codes(r, "AAA")
+    assert {"MATCH_SPLIT", "HARDCAP_APRON1"} <= _notes(r, "AAA")
+    # the control: two $20.0M for ONE $58.0M has no split to make
+    t.in_players = [TradePlayer("Fifty-Eight", 58.0)]
+    assert not tr._split_matches(t, CFG) and tr._match_plan(t, CFG, set()) is None
+    r = validate(Trade(teams=[t, _team("BBB", 150.0)], trade_date="2026-12-15"), CFG)
+    assert "MATCH_BELOW_APRON" in _codes(r, "AAA")
 
+
+def test_brooklyns_split_waits_for_murphy_then_matches():
+    """Brooklyn sends Trey Murphy III ($27.0M, acquired 2026-12-11), Noah
+    Clowney ($5.4M) and Ben Saraf ($3.0M) to Philadelphia for Tyrese Maxey
+    ($40.8M) and Anfernee Simons ($6.0M). Combined, $35.4M allows $44.5M
+    against $46.8M. Murphy and Clowney ($32.4M, up to $41.5M) cover Maxey and
+    Saraf (up to $6.25M) covers Simons: that combines Murphy, so it waits for
+    his freeze (Feb 10) and then works."""
+    def at(day):
+        bkn = _team("BKN", 165.05, [TradePlayer("Trey Murphy III", 27.0, acquired_date="2026-12-11"),
+                                    TradePlayer("Noah Clowney", 5.4), TradePlayer("Ben Saraf", 3.0)])
+        phi = _team("PHI", 190.0, [TradePlayer("Tyrese Maxey", 40.8), TradePlayer("Anfernee Simons", 6.0)])
+        return _trade(bkn, phi, day)
+    r = at("2026-12-20")
+    assert "MATCH_BELOW_APRON" not in _codes(r, "BKN")
+    assert _waits(r) == ["Trey Murphy III was acquired on 2026-12-11 and cannot be combined "
+                         "with other salaries until 2027-02-10."]
+    r = at("2027-02-10")
+    assert not _codes(r, "BKN") and {"MATCH_SPLIT", "HARDCAP_APRON1"} <= _notes(r, "BKN")
+
+
+def _stuffed(mins):
+    a = _team("AAA", 180.0, [TradePlayer("Ten", 10.0),
+                             TradePlayer("Min A", 2.3, signed_via="min" if mins > 0 else "standard"),
+                             TradePlayer("Min B", 2.3, signed_via="min" if mins > 1 else "standard")],
+              roster=15)
+    return a, _team("BBB", 150.0, [TradePlayer("Sixteen", 16.0)], roster=13)
+
+
+@pytest.mark.parametrize("mins, day, refused", [
+    (2, "2026-07-27", True),     # the offseason: at most one minimum
+    (1, "2026-07-27", False),
+    (2, "2026-12-14", True),     # the day before the window opens
+    (2, "2026-12-15", False),    # Dec 15 to the deadline: suspended
+    (2, "2027-02-11", False),
+])
+def test_three_contracts_for_one_carry_at_most_one_minimum(mins, day, refused):
+    """Spec 1.7 (CBA Art. VII 6(j)(4)(ii)), in neither engine until 2026-12-15."""
+    r = _trade(*_stuffed(mins), day)
+    assert ("MIN_AGGREGATION" in _codes(r, "AAA")) is refused
+
+
+def test_the_minimum_rule_needs_three_contracts_and_fewer_back():
+    a, b = _stuffed(2)
+    a.out_players = a.out_players[1:]                       # two minimums alone
+    assert "MIN_AGGREGATION" not in _codes(_trade(a, b, "2026-07-27"))
+    a, b = _stuffed(2)
+    b.out_players.append(TradePlayer("Back A", 1.0)); b.out_players.append(TradePlayer("Back B", 1.0))
+    assert "MIN_AGGREGATION" not in _codes(_trade(a, b, "2026-07-27"))   # three for three
+
+
+
+# ── the third review (2026-12-16) ────────────────────────────────────────────
+
+def test_a_wait_names_whoever_sets_its_day():
+    """Green alone falls short of the $46.7M ($45.56M); Porter Jr. alone takes
+    the $47.3M. So the side needs Green AND one of Porter Jr. or Mann combined,
+    and works Feb 10. The wait named Green alone, "until 2027-02-03", a week
+    early: nobody freed on Feb 10 was needed ALONE, so they were dropped."""
+    def at(day):
+        return _trade(_team("NOP", 195.119, [_green(), _mpj(), _mann()]),
+                      _team("OPP", 175.0, [TradePlayer("Forty-Six Seven", 46.7),
+                                           TradePlayer("Forty-Seven Three", 47.3)], roster=13), day)
+    assert _waits(at("2026-12-20")) == [
+        "Jalen Green was acquired on 2026-12-03 and cannot be combined with other salaries until 2027-02-03.",
+        "Michael Porter Jr. was acquired on 2026-12-11 and cannot be combined with other salaries until 2027-02-10.",
+        "Terance Mann was acquired on 2026-12-11 and cannot be combined with other salaries until 2027-02-10."]
+    assert [w.split(" was ")[0] for w in _waits(at("2027-02-03"))] == ["Michael Porter Jr.", "Terance Mann"]
+    assert at("2027-02-09").violations and at("2027-02-10").legal
+
+
+def test_the_freeze_note_names_whoever_sets_its_day():
+    """The same flaw in HARDCAP_APRON1_FREEZE: Early (Feb 3) and one of Late A
+    or Late B (Feb 10) are needed apart, and the note named Early alone."""
+    r = _trade(_team("AAA", 180.0, [TradePlayer("Early", 15.0, acquired_date="2026-12-03"),
+                                    TradePlayer("Late A", 8.0, acquired_date="2026-12-11"),
+                                    TradePlayer("Late B", 8.0, acquired_date="2026-12-11")]),
+               _team("BBB", 150.0, [TradePlayer("Twenty-Two Five", 22.5), TradePlayer("Eight", 8.0)],
+                     roster=13), "2026-12-20")
+    assert _freeze_note(r, "AAA") == [
+        "Early's salary cannot be combined with other salaries until 2027-02-03 and those of "
+        "Late A and Late B until 2027-02-10, so part of this trade takes back more than 100% of "
+        "the salary AAA sends for it, which hard-caps AAA at the first apron ($209.0M) for the "
+        "rest of the season."]
+
+
+def test_the_cushion_is_read_per_matched_group():
+    """S9.4's $250K cushion, on HARDCAP_APRON1 as on the freeze note: per
+    matched group, the frozen kept apart. On combined totals Porter Jr. and
+    Jones for $41.24M and $14.6M read "contested" while Porter, frozen, takes
+    the $41.24M alone (past 100% + $250K); from Feb 10, combined, it is."""
+    def nop(day):
+        r = _trade(_team("NOP", 195.119, [_mpj(), _jones()]),
+                   _team("LAL", 200.911, [TradePlayer("Austin Reaves", 41.24),
+                                          TradePlayer("Fourteen Six", 14.6)]), day)
+        assert r.legal
+        return [n.message for n in r.notes if n.code == "HARDCAP_APRON1" and n.team == "NOP"]
+    assert len(nop("2026-12-20")) == 1 and tr._SLIVER not in nop("2026-12-20")[0]
+    assert nop("2027-02-10")[0].endswith(tr._SLIVER)
+    # two $10.0M for two $10.2M: each inside its own cushion, so contested
+    r = _trade(_team("AAA", 180.0, [TradePlayer("Ten A", 10.0), TradePlayer("Ten B", 10.0)]),
+               _team("BBB", 150.0, [TradePlayer("Ten Two A", 10.2), TradePlayer("Ten Two B", 10.2)]),
+               "2026-12-20")
+    assert [n.message for n in r.notes if n.code == "HARDCAP_APRON1"][0].endswith(tr._SLIVER)
+    # the control: one $20.0M for one $20.4M is past its one cushion
+    r = _trade(_team("AAA", 180.0, [TradePlayer("Twenty", 20.0)]),
+               _team("BBB", 150.0, [TradePlayer("Twenty Four", 20.4)]), "2026-12-20")
+    assert tr._SLIVER not in [n.message for n in r.notes if n.code == "HARDCAP_APRON1"][0]
+
+
+def test_a_sign_and_trade_counts_among_the_three_contracts():
+    """Spec 6.7 aggregates a sign-and-trade contract "subject to ...
+    minimum-contract anti-stuffing", and the second-apron ban counts it: so
+    does MIN_AGGREGATION (it left him out until 2026-12-16)."""
+    a = _team("AAA", 180.0, [TradePlayer("Signed Here", 10.0, signed_via="sign_and_trade",
+                                         snt_out=True, prior_salary=9.0),
+                             TradePlayer("Min A", 2.3, signed_via="min"),
+                             TradePlayer("Min B", 2.3, signed_via="min")], roster=15)
+    r = _trade(a, _team("BBB", 150.0, [TradePlayer("Twenty", 20.0)], roster=13), "2026-07-27")
+    assert "MIN_AGGREGATION" in _codes(r, "AAA")
+
+
+def test_the_minimum_rule_spares_a_team_under_the_cap_and_a_two_way():
+    """No matching needed (it finishes under the cap) is no aggregation; a
+    two-way's salary never matches, so he is not a third contract."""
+    a = _team("AAA", 120.0, [TradePlayer("Ten", 10.0), TradePlayer("Min A", 2.3, signed_via="min"),
+                             TradePlayer("Min B", 2.3, signed_via="min")], roster=15)
+    r = _trade(a, _team("BBB", 150.0, [TradePlayer("Sixteen", 16.0)], roster=13), "2026-07-27")
+    assert r.legal and tr._match_ceiling(a, CFG) is None
+    a = _team("AAA", 180.0, [TradePlayer("Min A", 2.3, signed_via="min"),
+                             TradePlayer("Min B", 2.3, signed_via="min"),
+                             TradePlayer("Two-Way", 0.0, two_way=True)], roster=15)
+    r = _trade(a, _team("BBB", 150.0, [TradePlayer("Six", 6.0)], roster=13), "2026-07-27")
+    assert "MIN_AGGREGATION" not in _codes(r)
+
+
+# ── the fix check (2026-12-16) ───────────────────────────────────────────────
+
+def test_one_needed_alone_on_the_release_day_is_named_without_the_rest():
+    """Porter Jr. and Jones must be combined for the $55.0M; Mann takes his own
+    $15.0M back. Both are frozen until Feb 10, and only Porter Jr. holds the
+    trade up. A copy of _release that named everyone freed that day named Mann
+    too, and no test failed (fix check, 2026-12-16)."""
+    def at(day):
+        return _trade(_team("NOP", 195.0, [_mpj(), _jones(), _mann()]),
+                      _team("LAL", 205.0, [TradePlayer("Big Salary", 55.0),
+                                           TradePlayer("Fifteen", 15.0)]), day)
+    assert _waits(at("2026-12-20")) == [
+        "Michael Porter Jr. was acquired on 2026-12-11 and cannot be combined with other "
+        "salaries until 2027-02-10."]
+    assert at("2027-02-09").violations and at("2027-02-10").legal
+
+
+def test_of_those_freed_that_day_only_one_whose_release_does_it_is_named():
+    """Early ($30.0M, Feb 3) with A or B ($10.0M each, Feb 10) covers the
+    $45.0M; C ($2.0M, Feb 10) takes his own $2.4M back, so his freeze never
+    holds the trade up. He was named beside A and B (fix check, 2026-12-16)."""
+    def at(day):
+        return _trade(_team("AAA", 200.0, [TradePlayer("Early", 30.0, acquired_date="2026-12-03"),
+                                           TradePlayer("A", 10.0, acquired_date="2026-12-11"),
+                                           TradePlayer("B", 10.0, acquired_date="2026-12-11"),
+                                           TradePlayer("C", 2.0, acquired_date="2026-12-11")]),
+                      _team("BBB", 150.0, [TradePlayer("Forty-Five", 45.0),
+                                           TradePlayer("Two-Four", 2.4)], roster=13), day)
+    assert [w.split(" was ")[0] for w in _waits(at("2026-12-20"))] == ["Early", "A", "B"]
+    assert [w.split(" was ")[0] for w in _waits(at("2027-02-03"))] == ["A", "B"]
+    assert at("2027-02-09").violations and at("2027-02-10").legal
+    # when no one freed that day does it alone (any two of A, B and C with O
+    # take the $9.0M, one with O falls short), all of them are named
+    def three(day):
+        return _trade(_team("AAA", 180.0, [TradePlayer("A", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("B", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("C", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("O", 1.0)]),
+                      _team("BBB", 150.0, [TradePlayer("Nine", 9.0)], roster=12), day)
+    assert [w.split(" was ")[0] for w in _waits(three("2026-12-20"))] == ["A", "B", "C"]
+    assert three("2027-02-10").legal
+
+
+def test_the_minimum_rule_reads_matched_salary_and_counts_no_two_way_back():
+    """Two more of the rule's exemptions were held by no test (fix check,
+    2026-12-16): an arrival absorbed into a trade exception is not matched, so
+    nothing is combined for it; a two-way coming back is not a player taken
+    back, so two players and a two-way for three contracts is fewer."""
+    def stuffed(backs, tpes=()):
+        a = _team("AAA", 180.0, [TradePlayer("Ten", 10.0), TradePlayer("Min A", 2.3, signed_via="min"),
+                                 TradePlayer("Min B", 2.3, signed_via="min")], roster=15)
+        a.tpes = list(tpes)
+        b = _team("BBB", 150.0, backs, roster=13)
+        b.two_way_size = sum(p.two_way for p in backs)
+        return _trade(a, b, "2026-07-27")
+    r = stuffed([TradePlayer("Twelve", 12.0, via_tpe=True)],
+                [tr.TradeException(13.0, "Exc", prior_season=False)])
+    assert "MIN_AGGREGATION" not in _codes(r)
+    r = stuffed([TradePlayer("Seven A", 7.0), TradePlayer("Seven B", 7.0),
+                 TradePlayer("Two-Way", 0.0, two_way=True)])
+    assert "MIN_AGGREGATION" in _codes(r, "AAA")
+    # the control: the same $12.0M matched is the rule's case
+    r = stuffed([TradePlayer("Twelve", 12.0)])
+    assert "MIN_AGGREGATION" in _codes(r, "AAA")
+
+
+# ── the final check (2026-12-16) ─────────────────────────────────────────────
+
+def test_the_fallback_names_only_those_some_release_needs():
+    """When no one freed on the release day does it alone, those named are the
+    ones in some set of them that does it with no one to spare. Any two of A,
+    B and C ($3.0M each, frozen to Feb 10) with O take Nine; D ($4.0M, frozen
+    too) takes Back ($8.0M) alone, which no $3.0M player could, so his freeze
+    never holds the trade up, and he was named beside them. With D at $2.0M
+    taking $2.4M, one of A, B or C with D and O holds Nine: any two of the four."""
+    def at(d_sal, back, day):
+        return _trade(_team("AAA", 180.0, [TradePlayer("A", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("B", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("C", 3.0, acquired_date="2026-12-11"),
+                                           TradePlayer("D", d_sal, acquired_date="2026-12-11"),
+                                           TradePlayer("O", 1.0)]),
+                      _team("BBB", 150.0, [TradePlayer("Nine", 9.0), TradePlayer("Back", back)],
+                            roster=12), day)
+    who = lambda r: [w.split(" was ")[0] for w in _waits(r)]
+    assert who(at(4.0, 8.0, "2026-12-20")) == ["A", "B", "C"]
+    assert at(4.0, 8.0, "2027-02-09").violations and at(4.0, 8.0, "2027-02-10").legal
+    assert who(at(2.0, 2.4, "2026-12-20")) == ["A", "B", "C", "D"]
+
+
+@pytest.mark.parametrize("payroll, outs, ins, unwanted", [
+    # $204.595M - $22.85M + $27.27M is the first apron itself: matched by the
+    # formula, not the flat 100% above it
+    (204.595, [6.38, 7.83, 8.64], [13.25, 14.02], "MATCH_APRON"),
+    # the second apron itself: two salaries may still be combined
+    (221.776, [11.47, 3.26], [14.64], "APRON2_AGGREGATION"),
+    # the cap plus the $250K buffer: a team there absorbs into room, and no
+    # hard cap follows
+    (148.491, [9.11], [18.85, 6.98], "HARDCAP_APRON1"),
+])
+def test_a_payroll_that_lands_on_a_line_is_not_above_it(payroll, outs, ins, unwanted):
+    """A fix hint lands a team exactly on a line, and floating point summed
+    it a hair over: 209.01500000000001 read as above the first apron, so the
+    page refused the trade its own hint had sized (final check, 2026-12-16).
+    Every comparison of a payroll after the trade with a line now allows the
+    same 1e-9 the hard cap always did."""
+    a = _team("AAA", payroll, [TradePlayer(f"Out {i + 1}", x) for i, x in enumerate(outs)])
+    b = _team("BBB", 150.0, [TradePlayer(f"In {i + 1}", x) for i, x in enumerate(ins)], roster=13)
+    r = _trade(a, b, "2026-12-20")
+    line = {"MATCH_APRON": CFG.apron1, "APRON2_AGGREGATION": CFG.apron2,
+            "HARDCAP_APRON1": CFG.cap + CFG.room_buffer}[unwanted]
+    assert line < a.payroll_after() < line + 1e-9          # what the engine sums
+    assert unwanted not in _codes(r, "AAA") | _notes(r, "AAA"), [v.message for v in r.violations]
+    assert r.legal
+
+
+def test_every_line_a_payroll_after_the_trade_is_held_to_allows_the_tolerance():
+    """Both engines, every comparison of a payroll after the trade with the
+    cap or an apron carries the 1e-9, so a new one cannot bring back the flip
+    above (the three cases test three of them; this holds the rest)."""
+    py = (ROOT / "trade_rules.py").read_text(encoding="utf-8")
+    js = (ROOT / "templates" / "trade_machine.html").read_text(encoding="utf-8")
+    found = []
+    for src, pat in (
+            (py, r"\b(?:after|payroll_after\(\))\s*(?:<=|>=|<|>)\s*(cfg\.(?:apron1|apron2|cap)\b[^:\n]*)"),
+            (js, r"\b(?:after|payAfter\(t\))\s*(?:<=|>=|<|>)\s*(CFG\.(?:apron1|apron2|cap)\b[^)?;&\n]*)")):
+        for m in re.finditer(pat, src):
+            found.append(m.group(0))
+            assert "1e-9" in m.group(1), m.group(0)
+    assert len(found) >= 20, found
 
 # ── the file ─────────────────────────────────────────────────────────────────
 
