@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-11",
+"built_at": "2026-12-18",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -3939,6 +3939,46 @@
 "high_M": 5.1,
 "is_max": false,
 "max_pct": 0.25
+},
+"amari williams": {
+"player": "Amari Williams",
+"pcv_M": 3.4,
+"low_M": 0.5,
+"high_M": 6.2,
+"is_max": false,
+"max_pct": 0.25
+},
+"cormac ryan": {
+"player": "Cormac Ryan",
+"pcv_M": 4.2,
+"low_M": 0.6,
+"high_M": 7.7,
+"is_max": false,
+"max_pct": 0.25
+},
+"drew timme": {
+"player": "Drew Timme",
+"pcv_M": 3.4,
+"low_M": 0.5,
+"high_M": 6.2,
+"is_max": false,
+"max_pct": 0.25
+},
+"jalen wilson": {
+"player": "Jalen Wilson",
+"pcv_M": 4.2,
+"low_M": 0.6,
+"high_M": 7.7,
+"is_max": false,
+"max_pct": 0.25
+},
+"tobias harris": {
+"player": "Tobias Harris",
+"pcv_M": 12.9,
+"low_M": 4.9,
+"high_M": 20.9,
+"is_max": false,
+"max_pct": 0.35
 }
 },
 "contract_end": {

@@ -1,7 +1,7 @@
 # HoopsValue - PROVISIONAL box scores, from ESPN's box-score API.
 #
 # TEMPORARY, and generated. Rebuild with:
-#   scripts/fetch_provisional_box_scores.py 2026-12-10 --write
+#   scripts/fetch_provisional_box_scores.py 2026-12-17 --write
 #
 # These are games that have been PLAYED but that neither stat source has
 # published yet. Basketball-Reference posts a night's games some hours later,
@@ -23,6 +23,853 @@
 #   player=TEAM = published totals, the checksum row. Never merged.
 #   min..pf     = this GAME's totals, not per-game averages.
 season,game_date,team,opponent,team_gp_after,player,min,pts,fga,fta,reb,ast,tov,stl,blk,oreb,dreb,pf,source
+2026-27,2026-12-17,POR,IND,27,Toumani Camara,37,18,10,0,6,0,2,0,0,0,6,2,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Deni Avdija,36,22,20,9,10,7,3,0,0,2,8,3,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Donovan Clingan,30,9,7,4,9,3,2,1,5,3,6,3,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Ja Morant,36,21,17,0,5,13,5,2,0,1,4,4,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Jayson Kent,34,14,10,2,4,1,2,0,0,1,3,3,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Robert Williams III,15,10,6,0,7,1,2,1,1,4,3,2,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Scoot Henderson,22,6,10,0,1,4,2,2,0,0,1,4,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Chris Youngblood,2,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,Sidy Cissoko,27,8,4,2,4,0,0,0,0,1,3,2,ESPN box score API
+2026-27,2026-12-17,POR,IND,27,TEAM,,108,84,17,46,29,18,6,6,12,34,23,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-17,IND,POR,27,Pascal Siakam,36,18,16,4,1,3,2,0,1,0,1,3,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Ivica Zubac,28,16,12,2,10,2,1,1,0,3,7,2,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Andrew Nembhard,37,10,8,4,5,9,2,1,0,1,4,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Aaron Nesmith,33,22,11,6,2,1,1,1,0,1,1,3,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Braden Smith,6,0,0,0,1,1,2,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Obi Toppin,21,9,9,0,1,2,2,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Jalen Slawson,27,8,6,2,9,4,0,2,1,4,5,2,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Jarace Walker,1,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Jay Huff,10,0,3,0,1,1,0,0,1,0,1,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,T.J. McConnell,16,6,6,1,1,3,1,2,0,0,1,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Kelly Oubre Jr.,24,9,11,4,3,0,1,2,0,0,3,4,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,Kobe Brown,1,2,2,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-17,IND,POR,27,TEAM,,100,84,23,35,26,12,9,3,10,25,16,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-17,DAL,PHI,26,Caleb Martin,24,2,5,0,3,3,1,1,0,0,3,3,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Daniel Gafford,27,18,9,2,8,0,1,0,0,6,2,3,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Morez Johnson Jr.,8,3,6,2,2,1,0,0,0,2,0,1,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Cooper Flagg,39,19,20,4,13,13,10,1,2,4,9,3,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Zaccharie Risacher,22,12,8,2,3,1,0,0,1,1,2,1,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Naji Marshall,25,15,12,4,4,1,2,1,0,0,4,0,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Santi Aldama,39,23,15,0,9,5,2,0,0,4,5,3,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Moussa Cisse,19,2,2,0,9,0,0,1,1,2,7,3,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Marcus Sasser,9,0,3,0,0,0,0,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Max Christie,12,3,3,0,1,0,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,Walter Clayton Jr.,15,11,8,0,1,4,2,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-17,DAL,PHI,26,TEAM,,108,91,14,53,28,18,5,4,19,34,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-17,PHI,DAL,28,LeBron James,38,21,11,5,7,6,2,1,1,0,7,1,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Joel Embiid,31,30,19,8,3,1,3,3,0,1,2,5,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Jaylen Brown,25,6,11,0,3,2,1,0,0,0,3,2,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Tyrese Maxey,33,31,16,8,2,4,0,0,0,0,2,3,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,VJ Edgecombe,40,16,13,2,5,4,0,4,0,3,2,2,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Dean Wade,23,3,1,0,5,4,1,1,0,0,5,1,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Dominick Barlow,18,2,3,0,4,0,0,0,2,2,2,1,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Adem Bona,4,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Kentavious Caldwell-Pope,16,0,3,0,1,2,0,1,0,1,0,0,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,Anfernee Simons,12,2,4,0,1,0,1,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-17,PHI,DAL,28,TEAM,,111,81,23,31,23,8,10,3,7,24,16,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-17,ATL,DEN,26,Onyeka Okongwu,29,17,17,0,8,2,1,2,3,2,6,4,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Nickeil Alexander-Walker,33,32,23,7,4,4,3,0,1,1,3,2,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Luguentz Dort,33,11,10,6,5,4,2,2,0,2,3,2,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Dyson Daniels,35,12,9,2,11,8,0,5,0,5,6,3,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Kingston Flemings,35,19,13,1,6,3,6,2,0,0,6,5,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Corey Kispert,25,16,12,4,4,2,0,0,0,1,3,1,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Zuby Ejiofor,20,9,6,4,8,1,0,0,3,4,4,1,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Jock Landale,19,4,5,2,5,1,0,2,0,3,2,0,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,Aaron Wiggins,11,2,3,2,0,1,2,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-17,ATL,DEN,26,TEAM,,122,98,28,51,26,14,14,7,18,33,20,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-17,DEN,ATL,25,Cameron Johnson,27,8,10,0,3,1,0,3,0,1,2,2,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Trevon Brazile,30,11,7,0,9,0,0,0,2,2,7,3,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Nikola Jokic,39,29,20,5,11,9,10,2,1,2,9,4,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Jamal Murray,39,33,27,7,5,10,3,2,1,0,5,2,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Christian Braun,33,6,6,0,3,3,2,1,0,2,1,0,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Marvin Bagley III,20,6,4,0,5,0,0,0,0,1,4,3,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,DeMar DeRozan,21,12,6,9,4,4,1,0,1,0,4,2,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Julian Strawther,22,10,8,0,1,2,2,1,0,0,1,5,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,Ryan Nembhard,9,0,2,0,2,2,0,0,0,0,2,4,ESPN box score API
+2026-27,2026-12-17,DEN,ATL,25,TEAM,,115,90,21,43,31,18,9,5,8,35,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,WAS,BOS,27,Anthony Davis,38,31,26,7,19,3,2,1,1,7,12,1,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,AJ Dybantsa,32,19,16,5,5,4,2,0,0,1,4,2,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Kyshawn George,29,9,11,2,2,1,2,4,0,0,2,5,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Alex Sarr,18,5,9,1,8,1,1,0,1,3,5,4,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Trae Young,36,17,12,9,2,12,6,1,0,2,0,1,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Khris Middleton,13,3,2,0,0,1,0,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,John Ukomadu,0,0,0,0,0,0,0,0,1,0,0,1,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Bub Carrington,14,9,3,0,4,1,2,0,0,2,2,5,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Bilal Coulibaly,24,6,7,0,3,1,1,3,0,0,3,4,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Will Riley,28,15,12,0,1,0,0,2,0,1,0,3,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,Tre Johnson,6,0,0,0,0,0,1,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,WAS,BOS,27,TEAM,,114,98,24,44,24,17,12,3,16,28,28,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,BOS,WAS,27,Jayson Tatum,40,36,27,10,7,6,6,2,0,3,4,1,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Sam Hauser,34,13,12,0,4,1,2,0,0,2,2,2,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Neemias Queta,28,18,12,8,11,6,1,2,4,3,8,2,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Devin Carter,6,0,2,0,2,0,0,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Jordan Walsh,25,12,5,2,4,0,3,0,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Mitchell Robinson,20,9,1,10,5,2,1,1,4,2,3,2,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Mike Conley,28,12,7,6,4,8,3,2,0,2,2,4,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Ron Harper Jr.,17,5,4,0,1,2,0,2,0,0,1,1,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Baylor Scheierman,30,14,8,4,7,2,3,1,0,0,7,2,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,Hugo Gonzalez,11,0,1,0,2,0,2,1,0,1,1,1,ESPN box score API
+2026-27,2026-12-16,BOS,WAS,27,TEAM,,119,79,40,47,27,21,11,8,14,33,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,LAC,CHO,25,Brandon Ingram,26,12,9,4,4,1,4,0,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Derrick Jones Jr.,20,8,5,2,3,0,0,0,1,0,3,0,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Rui Hachimura,19,6,7,0,6,0,1,0,0,1,5,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Brook Lopez,22,7,12,0,3,0,1,0,2,0,3,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Darius Garland,23,10,9,3,1,6,2,3,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Isaiah Jackson,17,4,5,4,7,3,1,2,0,4,3,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Baba Miller,16,4,4,0,2,1,1,1,3,1,1,3,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Nick Martinelli,3,0,2,0,1,0,0,0,0,1,0,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Kris Dunn,16,0,3,0,2,3,0,1,0,0,2,3,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Max Strus,20,3,5,0,3,0,0,0,0,1,2,0,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Kobe Sanders,24,9,8,0,3,2,1,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Gradey Dick,9,9,4,2,2,0,0,1,0,2,0,2,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,Keaton Wagler,26,14,13,6,3,2,0,1,0,1,2,1,ESPN box score API
+2026-27,2026-12-16,LAC,CHO,25,TEAM,,86,86,21,40,18,11,9,6,11,29,16,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,CHO,LAC,25,Moussa Diabate,25,10,9,0,10,0,1,0,0,8,2,0,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Brandon Miller,32,23,22,9,13,6,0,0,1,3,10,2,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Naz Reid,32,7,10,0,6,3,5,1,1,0,6,3,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Grayson Allen,28,7,7,2,3,5,2,2,0,0,3,2,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Coby White,28,21,13,2,5,2,3,0,0,1,4,3,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Grant Williams,20,6,4,0,2,1,1,1,1,1,1,2,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Tidjane Salaun,14,9,4,0,5,0,2,0,1,1,4,1,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Ryan Kalkbrenner,21,7,4,2,10,0,0,0,1,2,8,2,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Dennis Schroder,18,5,3,4,2,2,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Sion James,3,0,1,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,Christian Anderson,19,14,8,0,2,1,1,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,CHO,LAC,25,TEAM,,109,85,19,58,20,15,4,5,16,42,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,PHO,DET,26,Dillon Brooks,33,28,21,8,3,1,1,1,0,2,1,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Miles Bridges,25,12,10,2,5,3,1,0,0,1,4,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Khaman Maluach,21,15,6,4,7,0,0,0,0,3,4,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Devin Booker,36,40,29,13,4,4,2,2,0,2,2,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Dejounte Murray,25,7,9,0,4,1,2,1,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Oso Ighodaro,25,4,2,0,4,5,2,4,1,2,2,5,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Ryan Dunn,16,2,1,0,4,2,0,1,0,1,3,2,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Rasheer Fleming,2,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Duop Reath,2,0,1,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Jordan Goodwin,30,6,3,0,8,7,1,1,0,3,5,3,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Jamaree Bouyea,23,6,5,0,5,4,2,1,2,0,5,0,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,Pat Spencer,2,0,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,PHO,DET,26,TEAM,,120,88,27,45,27,11,11,3,14,31,20,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,DET,PHO,26,Duncan Robinson,30,17,10,8,3,4,1,0,0,1,2,3,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,John Collins,30,15,9,2,5,2,3,0,1,1,4,3,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Jalen Duren,17,11,8,4,6,3,2,0,1,3,3,0,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Ausar Thompson,28,12,8,4,11,5,2,2,0,2,9,4,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Daniss Jenkins,31,14,13,2,5,5,2,0,1,1,4,1,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Tolu Smith,16,0,4,0,6,1,0,0,0,3,3,1,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Ronald Holland II,21,11,10,2,3,2,2,2,0,2,1,4,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Kevin Huerter,22,10,9,1,3,3,3,2,0,1,2,2,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Elijah Harkless,2,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Chaz Lanier,23,14,7,0,1,3,0,1,0,0,1,1,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,Ebuka Okorie,19,4,7,0,0,2,2,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,DET,PHO,26,TEAM,,108,85,23,43,30,17,8,3,14,29,20,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,GSW,IND,26,Draymond Green,25,0,4,0,2,5,2,1,0,2,0,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Gui Santos,25,16,12,2,2,2,0,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Yaxel Lendeborg,29,15,16,4,5,4,5,0,0,1,4,0,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Charles Bassey,19,4,7,0,6,2,0,0,0,3,3,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Brandin Podziemski,31,26,11,11,4,4,3,3,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Georges Niang,14,2,6,0,3,0,1,0,0,1,2,2,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Graham Ike,6,1,1,2,1,2,1,0,0,1,0,3,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Malevy Leons,7,6,3,2,0,1,0,2,1,0,0,2,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Al Horford,15,5,4,0,0,1,1,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Gary Payton II,17,4,5,0,4,1,1,0,0,1,3,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Brandon Williams,17,11,6,4,3,1,1,1,0,1,2,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,LJ Cryer,15,10,6,2,4,0,1,0,0,1,3,2,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,Will Richard,21,6,4,2,3,0,0,2,1,1,2,1,ESPN box score API
+2026-27,2026-12-16,GSW,IND,26,TEAM,,106,85,29,37,23,16,10,2,12,25,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,IND,GSW,26,Pascal Siakam,23,14,9,4,2,2,0,0,1,0,2,0,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Ivica Zubac,24,7,5,2,8,2,3,1,0,0,8,2,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Andrew Nembhard,29,8,5,0,2,6,2,1,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Aaron Nesmith,23,13,7,0,1,2,4,0,0,1,0,4,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Tyrese Haliburton,19,13,10,2,2,7,3,0,1,0,2,1,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Larry Nance Jr.,10,2,2,2,1,1,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Obi Toppin,24,15,7,0,4,2,1,1,1,0,4,2,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Jalen Slawson,21,5,3,0,7,4,2,2,1,2,5,3,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Jarace Walker,10,6,3,2,2,2,1,0,0,0,2,4,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Jay Huff,10,5,3,3,3,0,1,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,T.J. McConnell,16,8,7,0,3,7,2,1,0,0,3,0,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,Kelly Oubre Jr.,30,33,18,1,2,1,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,IND,GSW,26,TEAM,,129,79,16,37,36,19,6,4,4,33,20,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,CLE,ORL,27,Jarrett Allen,28,14,9,6,7,3,0,0,1,3,4,0,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Evan Mobley,35,24,17,2,12,2,0,0,1,2,10,1,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,James Harden,33,26,15,6,4,7,3,3,0,1,3,2,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Donovan Mitchell,34,18,15,4,3,7,1,1,0,0,3,4,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Sam Merrill,30,12,7,0,3,2,0,2,1,0,3,5,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Mario Hezonja,3,3,3,1,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Thomas Bryant,15,5,2,2,2,2,1,0,0,1,1,0,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Norchad Omier,3,2,1,0,0,1,2,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Peyton Watson,18,7,8,2,4,1,1,2,0,1,3,2,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Jaylon Tyson,3,0,0,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Craig Porter Jr.,17,11,4,2,3,3,1,2,1,1,2,1,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Tyrese Proctor,3,0,1,0,2,0,0,0,0,1,1,0,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,Meleek Thomas,18,8,5,0,2,0,3,0,0,1,1,3,ESPN box score API
+2026-27,2026-12-16,CLE,ORL,27,TEAM,,130,87,25,42,28,12,10,4,11,31,20,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,ORL,CLE,25,Tristan da Silva,25,7,11,0,1,0,1,0,0,0,1,5,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Wendell Carter Jr.,21,11,6,0,8,0,0,0,0,1,7,4,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Goga Bitadze,32,9,10,2,9,0,0,0,1,6,3,4,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Desmond Bane,31,22,12,2,3,3,2,0,0,1,2,4,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Jalen Suggs,26,11,12,6,3,7,5,1,0,0,3,1,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Jamal Cain,7,1,1,2,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Nikola Vucevic,12,13,8,2,6,2,0,0,0,3,3,1,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Colin Castleton,3,3,1,1,1,0,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Jevon Carter,19,9,6,2,0,3,2,3,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Kevin Porter Jr.,21,15,8,1,4,6,3,0,0,1,3,2,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Alex Morales,4,0,1,0,0,1,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Anthony Black,31,7,7,7,3,1,0,2,1,1,2,3,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,Jase Richardson,8,4,2,0,2,2,1,1,0,0,2,0,ESPN box score API
+2026-27,2026-12-16,ORL,CLE,25,TEAM,,112,85,25,40,25,14,7,2,13,27,27,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,DAL,BRK,25,Caleb Martin,36,11,7,2,4,2,1,1,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Daniel Gafford,30,9,6,6,7,3,1,0,2,4,3,4,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Morez Johnson Jr.,30,12,12,0,9,1,1,2,2,3,6,6,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Cooper Flagg,41,35,16,20,7,13,3,4,1,2,5,2,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Kyrie Irving,20,5,9,0,2,4,1,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Naji Marshall,29,24,11,8,0,1,2,3,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Santi Aldama,15,10,4,1,1,0,0,0,1,0,1,0,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Zaccharie Risacher,26,13,6,3,3,1,0,1,0,0,3,5,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Max Christie,4,0,1,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,Walter Clayton Jr.,9,5,3,2,0,2,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,DAL,BRK,25,TEAM,,124,75,42,34,27,9,11,6,10,24,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,BRK,DAL,26,Julius Randle,35,28,14,8,5,3,3,2,0,0,5,5,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Trey Murphy III,33,19,14,3,5,3,4,0,1,0,5,4,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Danny Wolf,32,10,6,0,4,2,3,0,0,2,2,6,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Day'Ron Sharpe,34,9,7,3,11,6,0,1,1,9,2,2,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Mikel Brown Jr.,31,21,16,2,2,1,2,1,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Grant Nelson,14,2,2,0,6,4,1,1,1,3,3,2,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Noah Clowney,19,3,5,0,3,0,0,0,1,0,3,4,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Chaney Johnson,0,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Jordan Poole,16,8,7,0,2,0,2,0,0,1,1,5,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Keon Ellis,4,2,3,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,Egor Demin,21,16,13,2,0,2,3,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,BRK,DAL,26,TEAM,,118,87,18,38,21,18,6,4,15,23,31,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,SAS,TOR,28,Julian Champagnie,31,6,9,0,7,2,0,1,1,2,5,2,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Victor Wembanyama,27,26,20,4,16,3,2,0,8,5,11,3,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Devin Vassell,27,13,8,3,2,3,1,2,0,1,1,0,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Stephon Castle,28,21,13,6,2,8,2,1,1,1,1,4,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Dylan Harper,32,17,18,0,4,7,3,1,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Harrison Barnes,14,0,3,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,David Jones Garcia,2,0,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Carter Bryant,28,10,6,2,2,0,2,2,0,1,1,2,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Maliq Brown,2,0,0,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Tarris Reed Jr.,20,6,6,0,8,0,4,0,1,4,4,4,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Jordan McLaughlin,17,4,4,0,6,2,0,1,0,1,5,2,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,Ja'Kobi Gillespie,11,3,3,0,0,0,1,1,0,0,0,3,ESPN box score API
+2026-27,2026-12-16,SAS,TOR,28,TEAM,,106,91,15,49,25,15,9,11,15,34,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,TOR,SAS,26,RJ Barrett,33,17,10,7,4,2,4,0,0,0,4,4,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Scottie Barnes,27,15,11,6,4,3,2,0,1,1,3,1,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Allen Graves,32,4,8,0,7,0,0,0,0,4,3,3,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Jakob Poeltl,30,24,16,5,4,1,2,1,1,1,3,3,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Immanuel Quickley,28,9,12,0,5,6,1,0,0,1,4,1,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Kyle Anderson,2,0,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Nate Bittle,7,0,2,0,3,1,0,1,0,2,1,0,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Malachi Smith,13,6,3,2,1,0,0,3,0,0,1,2,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Jamal Shead,20,3,3,4,3,8,1,1,0,0,3,0,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Ja'Kobe Walter,32,12,10,3,2,4,2,1,1,0,2,0,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,Alijah Martin,16,3,6,2,4,0,1,0,0,2,2,2,ESPN box score API
+2026-27,2026-12-16,TOR,SAS,26,TEAM,,93,82,29,38,25,13,7,3,11,27,16,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,UTA,CHI,28,Lauri Markkanen,26,11,12,5,6,2,2,0,0,1,5,2,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Jusuf Nurkic,22,6,5,1,5,2,4,2,0,2,3,4,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Svi Mykhailiuk,21,3,5,0,1,2,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Keyonte George,28,17,12,3,2,2,5,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Ace Bailey,30,14,12,3,1,1,1,1,0,0,1,4,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Jaren Jackson Jr.,16,12,13,1,1,1,2,4,3,0,1,4,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Kyle Filipowski,7,1,1,2,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Brice Sensabaugh,25,13,13,2,13,0,0,0,0,4,9,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Mo Bamba,6,0,1,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Jaxson Hayes,16,2,4,0,2,1,2,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Josh Okogie,11,5,2,1,2,0,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Cam Thomas,16,7,7,2,2,7,0,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,Isaiah Collier,16,5,3,2,1,4,1,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-16,UTA,CHI,28,TEAM,,96,90,22,36,22,17,7,3,9,27,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,CHI,UTA,26,Jalen Smith,24,12,10,2,8,4,2,1,1,1,7,4,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Isaac Okoro,26,15,7,2,2,1,2,4,0,0,2,6,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Matas Buzelis,28,19,12,4,3,4,1,0,2,0,3,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Norman Powell,25,14,12,2,2,2,0,0,1,0,2,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Josh Giddey,26,9,6,0,10,6,2,1,0,1,9,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Zach Collins,6,2,3,0,5,0,0,0,0,2,3,0,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Drew Peterson,5,2,2,0,2,0,0,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Patrick Williams,21,11,6,1,3,0,1,2,1,2,1,3,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Leonard Miller,7,7,4,4,3,0,1,0,0,1,2,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Noa Essengue,8,3,3,3,1,0,0,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Nic Claxton,18,6,4,0,5,1,1,0,1,1,4,2,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Buddy Hield,16,16,9,0,5,3,0,0,0,1,4,1,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Tre Jones,17,13,8,1,0,11,4,1,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,Dailyn Swain,13,2,6,0,3,5,0,0,1,0,3,3,ESPN box score API
+2026-27,2026-12-16,CHI,UTA,26,TEAM,,131,92,19,52,37,14,9,7,10,42,26,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,MIA,MEM,26,Giannis Antetokounmpo,34,12,11,4,20,3,1,1,2,5,15,1,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Bam Adebayo,38,30,19,8,5,1,2,2,0,0,5,0,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Klay Thompson,22,11,11,0,2,2,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Davion Mitchell,37,16,14,1,6,10,3,1,1,3,3,3,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Pelle Larsson,30,8,9,2,4,5,4,0,0,2,2,3,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Andrew Wiggins,16,3,7,0,2,0,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Bobby Portis,16,6,5,0,4,1,0,1,1,0,4,3,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Nikola Jovic,9,6,2,0,0,1,2,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Dru Smith,10,0,0,0,1,4,2,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,Ryan Conwell,27,14,12,0,0,1,2,2,0,0,0,3,ESPN box score API
+2026-27,2026-12-16,MIA,MEM,26,TEAM,,106,90,15,44,28,16,7,4,10,34,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,MEM,MIA,28,Kris Murray,31,7,4,0,6,2,1,1,0,3,3,2,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Cedric Coward,33,27,22,2,10,4,3,0,0,1,9,0,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Jaylen Wells,24,11,15,1,5,2,0,1,0,3,2,1,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Zach Edey,26,6,5,2,6,0,0,0,1,2,4,1,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Cam Spencer,32,20,15,8,4,11,2,3,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Jerami Grant,21,11,10,3,0,3,1,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Taylor Hendricks,12,2,3,0,2,0,0,0,1,0,2,3,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Isaiah Stewart,20,11,8,1,5,0,3,1,2,3,2,4,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Scotty Pippen Jr.,12,3,3,0,4,2,3,2,0,0,4,2,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Jahmai Mashack,12,4,2,1,2,1,0,1,1,1,1,2,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,Javon Small,17,11,7,0,1,6,3,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,MEM,MIA,28,TEAM,,113,94,18,45,31,16,9,5,13,32,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,NYK,NOP,27,OG Anunoby,34,20,16,4,10,2,1,0,0,3,7,2,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Karl-Anthony Towns,36,16,9,6,11,4,2,0,1,0,11,6,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Josh Hart,35,18,8,1,4,2,1,0,0,0,4,3,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Mikal Bridges,32,5,13,0,1,3,2,1,0,0,1,2,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Jalen Brunson,39,25,16,9,1,12,4,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Tyler Nickel,1,0,0,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Dalton Knecht,12,7,4,0,1,0,1,0,0,1,0,4,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,James Wiseman,12,4,3,4,6,0,3,1,1,4,2,0,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Landry Shamet,29,17,10,4,3,1,0,1,1,1,2,2,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Jose Alvarado,1,0,0,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,Tyler Kolek,9,2,2,0,0,3,1,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,NYK,NOP,27,TEAM,,114,81,28,37,27,15,3,3,9,28,23,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,NOP,NYK,28,Michael Porter Jr.,31,15,9,3,5,1,0,0,1,1,4,1,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Zion Williamson,36,28,16,12,5,2,4,0,1,3,2,4,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Yves Missi,20,4,2,2,1,0,0,1,1,0,1,5,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Jalen Green,29,18,12,5,2,6,2,1,0,0,2,3,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Jeremiah Fears,29,12,10,4,5,5,2,1,0,1,4,1,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Herbert Jones,29,9,8,2,3,0,1,3,0,3,0,6,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Saddiq Bey,24,15,11,1,5,1,0,0,0,0,5,0,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Trendon Watford,15,6,4,0,3,1,1,1,0,0,3,3,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Derik Queen,18,6,7,2,5,1,1,1,2,1,4,1,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,Bryce McGowens,7,0,1,0,1,2,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-16,NOP,NYK,28,TEAM,,113,80,31,35,19,11,8,5,9,26,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,SAC,OKC,25,Domantas Sabonis,21,12,9,4,10,2,3,0,0,2,8,5,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,De'Andre Hunter,33,14,10,0,7,1,2,0,1,2,5,5,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Keegan Murray,12,0,4,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Zach LaVine,29,14,10,0,3,2,0,2,0,0,3,3,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Darius Acuff Jr.,34,10,20,0,3,7,3,1,1,0,3,2,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Leaky Black,3,0,0,0,1,1,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Precious Achiuwa,17,12,5,6,8,1,3,0,2,3,5,3,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Alex Karaban,3,0,0,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Dylan Cardwell,4,0,1,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Maxime Raynaud,23,10,8,0,9,0,4,0,0,2,7,3,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Gabe Vincent,16,8,8,2,0,2,1,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Malik Monk,19,12,4,5,2,2,3,1,0,0,2,2,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Daeqwon Plowden,7,3,3,0,0,1,0,2,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,Emanuel Sharp,19,7,6,0,1,1,0,1,1,1,0,6,ESPN box score API
+2026-27,2026-12-16,SAC,OKC,25,TEAM,,102,88,17,46,20,19,7,5,12,34,31,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,OKC,SAC,26,Aday Mara,31,21,13,2,8,2,2,2,5,1,7,0,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Alex Caruso,8,4,5,0,3,1,0,1,0,3,0,0,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Shai Gilgeous-Alexander,30,27,18,16,5,5,1,1,0,1,4,1,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Jared McCain,29,16,9,2,1,1,2,1,0,0,1,4,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Ajay Mitchell,26,16,13,2,3,5,3,0,0,1,2,5,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Jaylin Williams,21,0,3,0,8,2,1,1,1,0,8,2,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Brooks Barnhizer,3,0,0,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Kenrich Williams,29,6,10,4,3,3,0,1,0,2,1,0,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Nique Clifford,23,11,10,0,7,1,0,1,0,3,4,2,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Josh Dix,3,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Nikola Topic,14,6,6,1,3,2,2,0,0,1,2,1,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,Bennett Stirtz,24,6,5,0,3,4,1,0,0,1,2,3,ESPN box score API
+2026-27,2026-12-16,OKC,SAC,26,TEAM,,113,92,27,45,26,12,8,6,13,32,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,MIL,HOU,28,Pete Nance,30,7,4,1,5,0,2,0,0,2,3,4,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Kel'el Ware,28,7,13,1,9,3,1,1,1,3,6,2,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Caris LeVert,21,5,5,6,3,1,1,2,1,2,1,1,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Tyler Herro,28,15,18,3,2,1,3,0,1,1,1,2,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Ryan Rollins,23,16,10,3,3,5,5,1,1,1,2,3,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Ousmane Dieng,27,12,10,2,5,4,2,1,1,1,4,3,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Jericho Sims,21,4,4,2,7,3,0,1,0,3,4,2,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Gary Trent Jr.,12,12,7,1,0,2,1,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Cormac Ryan,7,7,2,2,0,0,1,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,AJ Green,16,8,5,2,5,1,0,1,0,3,2,1,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,Brayden Burries,27,18,14,4,3,6,1,3,0,0,3,4,ESPN box score API
+2026-27,2026-12-16,MIL,HOU,28,TEAM,,111,92,27,42,26,17,11,5,16,26,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,HOU,MIL,27,Kevin Durant,30,21,14,8,1,3,2,1,0,0,1,0,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Jabari Smith Jr.,24,14,11,2,10,2,0,0,1,3,7,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Alperen Sengun,26,15,9,6,6,5,2,3,1,2,4,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Fred VanVleet,24,11,8,0,3,5,0,2,1,0,3,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Amen Thompson,21,10,7,4,4,5,1,1,0,0,4,3,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Jae'Sean Tate,6,0,1,0,1,0,3,0,0,1,0,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Tari Eason,20,15,7,3,5,3,1,1,0,2,3,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Isaiah Crawford,9,0,2,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Steven Adams,9,2,1,0,5,1,2,0,1,1,4,0,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Clint Capela,14,4,5,0,6,0,1,0,0,2,4,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Marcus Smart,19,7,5,2,1,5,1,1,2,0,1,3,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Bogdan Bogdanovic,10,0,1,0,0,0,2,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Reed Sheppard,21,13,10,3,3,4,0,2,1,0,3,2,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,Bruce Thornton,9,10,4,4,0,0,1,0,1,0,0,0,ESPN box score API
+2026-27,2026-12-16,HOU,MIL,27,TEAM,,122,85,32,46,33,16,12,8,12,34,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,LAL,MIN,26,Jake LaRavia,28,6,6,0,4,4,1,1,0,0,4,3,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Walker Kessler,34,7,7,1,12,4,4,0,4,6,6,5,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Matisse Thybulle,25,0,2,0,4,2,0,2,0,1,3,1,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Luka Doncic,35,42,28,10,4,4,5,0,0,0,4,5,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Austin Reaves,39,35,22,8,10,4,2,0,0,2,8,1,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Sandro Mamukelashvili,17,4,7,0,0,3,0,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Ziaire Williams,13,3,1,0,3,0,0,0,0,0,3,0,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Adou Thiero,8,4,1,2,1,0,0,0,1,0,1,0,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Collin Sexton,11,6,7,0,1,1,1,0,0,1,0,1,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,Quentin Grimes,32,14,6,5,4,1,2,2,0,0,4,3,ESPN box score API
+2026-27,2026-12-16,LAL,MIN,26,TEAM,,121,87,26,43,23,15,5,5,10,33,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-16,MIN,LAL,28,Jaden McDaniels,39,15,14,0,5,4,2,1,2,1,4,3,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Jonathan Kuminga,34,18,11,6,5,2,3,0,0,3,2,3,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Rudy Gobert,18,5,4,2,5,3,0,1,0,2,3,2,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Ayo Dosunmu,42,28,19,4,10,3,2,2,1,1,9,3,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,LaMelo Ball,39,22,27,1,5,17,3,1,0,3,2,3,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Trey Lyles,26,21,9,4,7,2,3,1,2,1,6,3,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Johni Broome,5,2,2,0,3,0,0,0,0,1,2,2,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Jaylen Clark,17,5,4,1,0,3,0,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,Zyon Pullin,18,2,3,0,2,2,0,1,1,0,2,1,ESPN box score API
+2026-27,2026-12-16,MIN,LAL,28,TEAM,,118,93,18,42,36,13,7,6,12,30,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-15,SAS,CLE,27,Julian Champagnie,32,6,6,3,4,2,0,0,0,1,3,3,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Carter Bryant,26,5,6,0,3,3,0,0,0,0,3,5,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Victor Wembanyama,31,39,27,10,12,1,1,2,0,1,11,4,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Devin Vassell,36,16,11,4,2,0,0,0,1,0,2,1,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Stephon Castle,36,23,18,8,6,14,5,2,0,3,3,1,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Tobias Harris,22,11,9,2,6,2,1,2,0,2,4,1,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Harrison Barnes,13,4,4,2,2,1,0,0,0,2,0,1,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Tarris Reed Jr.,18,8,4,2,4,0,0,1,1,1,3,3,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Jordan McLaughlin,15,5,3,0,1,4,1,3,0,0,1,1,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,Ja'Kobi Gillespie,11,0,2,0,1,2,0,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-15,SAS,CLE,27,TEAM,,117,90,31,41,29,8,10,2,10,31,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-15,CLE,SAS,26,Jarrett Allen,32,15,10,3,12,2,2,0,1,3,9,3,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Evan Mobley,35,12,4,6,8,4,3,0,1,1,7,1,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,James Harden,36,24,12,12,5,9,2,0,0,1,4,5,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Donovan Mitchell,36,23,20,6,6,7,4,4,0,1,5,2,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Sam Merrill,30,12,7,0,2,2,0,0,0,0,2,4,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Norchad Omier,15,4,3,2,5,0,1,0,0,1,4,3,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Peyton Watson,21,10,8,4,2,0,3,0,1,0,2,3,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Jaylon Tyson,13,0,3,0,0,0,0,0,0,0,0,3,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Tyrese Proctor,5,0,1,0,1,0,1,0,1,0,1,0,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,Meleek Thomas,17,13,9,1,2,1,0,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-15,CLE,SAS,26,TEAM,,113,77,34,43,25,16,4,4,8,35,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-15,DEN,POR,24,Aaron Gordon,27,8,6,4,8,2,0,2,0,2,6,2,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Cameron Johnson,26,9,5,2,3,2,0,2,0,1,2,1,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Nikola Jokic,34,30,20,16,5,6,2,1,0,1,4,6,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Jamal Murray,33,20,11,8,2,2,3,1,1,0,2,3,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Christian Braun,32,9,6,4,7,1,3,2,0,0,7,5,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Marvin Bagley III,14,10,4,0,1,2,0,1,1,0,1,2,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Trevon Brazile,21,2,2,2,5,0,1,1,0,1,4,3,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,DeMar DeRozan,22,17,8,6,4,1,3,1,0,0,4,0,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Julian Strawther,16,10,8,0,1,4,3,2,0,0,1,2,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,Ryan Nembhard,15,5,5,0,2,3,1,1,0,1,1,5,ESPN box score API
+2026-27,2026-12-15,DEN,POR,24,TEAM,,120,75,42,38,23,16,14,2,6,32,29,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-15,POR,DEN,26,Toumani Camara,35,13,14,2,4,2,2,0,0,0,4,3,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Deni Avdija,37,25,11,19,3,6,5,1,2,1,2,4,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Donovan Clingan,27,13,7,1,8,3,0,0,0,4,4,6,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Ja Morant,34,21,18,2,7,4,4,2,0,3,4,3,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Jayson Kent,26,10,9,0,5,1,1,1,0,2,3,1,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,John Tonje,1,3,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Robert Williams III,15,0,4,0,7,0,2,0,0,3,4,4,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Micah Potter,1,0,0,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Branden Carlson,8,3,3,0,1,1,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Scoot Henderson,29,11,11,4,4,2,3,2,0,1,3,4,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Chris Youngblood,1,3,1,0,0,1,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,Sidy Cissoko,24,9,4,6,5,0,1,2,0,1,4,4,ESPN box score API
+2026-27,2026-12-15,POR,DEN,26,TEAM,,111,83,34,45,20,18,8,2,15,30,31,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,BOS,BRK,25,Jayson Tatum,38,36,24,13,6,11,6,1,0,1,5,2,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Mitchell Robinson,28,7,4,2,7,0,2,1,2,2,5,5,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Derrick White,36,22,18,3,0,4,2,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Ron Harper Jr.,13,6,3,0,1,0,0,0,0,1,0,1,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Jordan Walsh,13,5,3,0,3,1,0,1,0,0,3,1,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Sam Hauser,30,16,8,2,3,3,0,0,1,0,3,3,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Amari Williams,3,0,0,0,0,0,1,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Luka Garza,17,2,4,0,3,1,1,0,0,0,3,3,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Mike Conley,15,6,4,0,1,5,1,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Baylor Scheierman,30,12,11,0,5,3,3,1,0,0,5,4,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,Hugo Gonzalez,17,3,3,1,6,0,0,0,0,4,2,1,ESPN box score API
+2026-27,2026-12-13,BOS,BRK,25,TEAM,,115,82,21,35,28,16,5,3,8,27,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,BRK,BOS,24,Julius Randle,32,26,12,10,8,4,6,0,0,1,7,4,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Trey Murphy III,34,12,9,4,4,3,2,0,0,0,4,1,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Danny Wolf,32,8,8,0,6,4,3,0,0,0,6,5,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Day'Ron Sharpe,27,13,9,0,9,1,0,2,1,8,1,5,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Mikel Brown Jr.,30,18,17,2,5,4,3,0,0,0,5,2,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Josh Minott,8,3,3,0,0,0,0,1,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Noah Clowney,28,9,5,4,3,2,1,1,2,0,3,6,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Tyler Bilodeau,5,0,2,0,2,0,0,0,0,0,2,1,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Chaney Johnson,9,3,1,0,1,1,1,0,0,1,0,2,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Jordan Poole,8,3,3,0,1,2,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Keon Ellis,10,0,2,0,1,0,1,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,Egor Demin,17,10,8,2,0,4,2,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,BRK,BOS,24,TEAM,,105,79,22,40,25,19,5,3,10,30,29,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,TOR,OKC,24,RJ Barrett,29,16,13,6,2,5,3,1,0,0,2,3,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Scottie Barnes,35,24,22,7,14,6,2,2,0,7,7,4,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Jakob Poeltl,33,14,14,0,13,1,1,1,2,4,9,4,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Immanuel Quickley,33,12,11,5,5,11,1,0,0,1,4,3,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Ja'Kobe Walter,36,21,9,7,6,1,1,0,0,1,5,1,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Jamison Battle,17,7,7,2,4,1,0,0,0,1,3,2,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Allen Graves,13,0,4,0,3,0,0,0,0,1,2,3,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Nate Bittle,7,2,4,0,1,0,2,0,0,1,0,4,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Jamal Shead,20,9,7,4,1,3,2,1,0,0,1,3,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,Alijah Martin,17,5,3,0,4,1,0,1,0,1,3,1,ESPN box score API
+2026-27,2026-12-13,TOR,OKC,24,TEAM,,110,94,31,53,29,12,6,2,17,36,28,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,OKC,TOR,25,Aday Mara,33,17,9,12,12,4,1,0,4,2,10,2,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Alex Caruso,30,11,8,8,7,4,1,1,0,2,5,3,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Shai Gilgeous-Alexander,36,32,19,7,1,4,2,2,0,0,1,2,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Jared McCain,30,17,13,1,2,3,1,1,0,1,1,4,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Ajay Mitchell,35,14,14,4,5,3,1,2,1,2,3,4,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Jaylin Williams,15,4,2,5,5,1,3,1,0,0,5,0,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Kenrich Williams,25,6,8,2,6,2,0,0,0,1,5,3,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Nique Clifford,3,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Nikola Topic,9,4,2,0,1,0,0,0,0,0,1,3,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,Bennett Stirtz,24,11,8,0,3,1,0,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-13,OKC,TOR,25,TEAM,,116,83,39,42,22,9,7,5,8,34,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,DET,IND,24,Duncan Robinson,32,18,13,8,3,2,2,1,0,0,3,2,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,John Collins,33,19,13,2,9,2,1,2,2,0,9,1,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Isaiah Joe,32,5,8,2,3,4,3,0,1,0,3,2,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Ausar Thompson,30,9,10,2,8,2,4,0,5,2,6,3,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Daniss Jenkins,33,23,13,6,2,4,2,1,0,1,1,3,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Tolu Smith,21,6,3,6,8,4,0,0,1,5,3,3,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Ronald Holland II,19,5,2,4,5,2,1,1,0,1,4,2,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Isaac Jones,0,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Kevin Huerter,25,10,9,0,1,2,3,0,2,1,0,2,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Elijah Harkless,0,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Chaz Lanier,0,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,Ebuka Okorie,15,13,7,5,1,1,0,1,0,0,1,1,ESPN box score API
+2026-27,2026-12-13,DET,IND,24,TEAM,,108,78,35,40,23,16,6,11,10,30,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,IND,DET,25,Pascal Siakam,30,19,17,5,5,3,1,2,2,3,2,1,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Ivica Zubac,36,28,20,2,16,3,1,0,0,9,7,5,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Andrew Nembhard,38,11,11,0,3,10,4,1,0,0,3,4,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Aaron Nesmith,34,32,14,11,6,3,0,0,0,0,6,5,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Braden Smith,9,2,1,2,3,1,1,1,1,0,3,0,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Larry Nance Jr.,10,0,1,0,0,2,0,1,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Obi Toppin,18,9,8,0,4,3,1,3,0,3,1,2,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Jalen Slawson,14,5,3,0,2,0,0,0,0,0,2,0,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Jay Huff,2,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,T.J. McConnell,18,8,7,2,3,2,2,2,0,1,2,2,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,Kelly Oubre Jr.,31,8,11,2,4,2,1,2,3,0,4,3,ESPN box score API
+2026-27,2026-12-13,IND,DET,25,TEAM,,122,93,24,46,29,11,12,6,16,30,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,HOU,CHI,25,Kevin Durant,38,26,19,7,3,6,2,1,1,0,3,0,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Jabari Smith Jr.,34,9,10,3,9,1,1,1,0,2,7,4,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Alperen Sengun,33,18,15,0,8,11,6,1,0,2,6,5,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Fred VanVleet,34,3,6,0,1,7,1,5,0,0,1,3,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Amen Thompson,38,31,19,3,7,1,0,0,1,4,3,2,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Tari Eason,23,10,7,0,4,1,2,0,0,1,3,1,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Clint Capela,4,0,1,0,0,0,0,0,2,0,0,0,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Marcus Smart,23,10,9,1,3,3,1,1,0,2,1,1,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,Reed Sheppard,13,0,5,0,0,2,0,0,1,0,0,1,ESPN box score API
+2026-27,2026-12-13,HOU,CHI,25,TEAM,,107,91,14,35,32,13,9,5,11,24,17,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,CHI,HOU,24,Jalen Smith,24,4,6,0,10,4,0,1,0,1,9,2,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Isaac Okoro,28,18,9,1,7,2,1,0,0,2,5,3,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Matas Buzelis,37,18,15,1,8,2,4,0,2,2,6,2,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Buddy Hield,18,14,9,0,3,1,1,0,0,0,3,5,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Josh Giddey,26,9,10,2,3,11,3,0,0,1,2,1,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Patrick Williams,16,3,2,0,0,2,1,1,0,0,0,3,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Noa Essengue,15,4,4,2,3,1,1,1,0,1,2,3,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Nic Claxton,24,15,6,4,5,0,1,1,1,0,5,1,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Tre Jones,25,11,7,3,0,5,5,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,Jordan Hawkins,28,19,15,0,1,0,0,3,0,0,1,0,ESPN box score API
+2026-27,2026-12-13,CHI,HOU,24,TEAM,,115,83,13,40,28,17,8,3,7,33,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,LAC,SAS,24,Brandon Ingram,41,22,19,6,6,6,3,0,1,0,6,2,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Derrick Jones Jr.,32,16,8,2,3,0,1,1,0,2,1,3,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Rui Hachimura,33,14,11,0,7,1,0,1,1,2,5,2,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Brook Lopez,27,0,2,0,2,2,0,1,0,0,2,4,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Darius Garland,38,28,21,5,4,7,8,1,0,0,4,1,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Isaiah Jackson,25,6,4,4,6,2,1,2,0,2,4,4,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Baba Miller,0,0,0,0,0,0,0,1,0,0,0,0,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Kris Dunn,14,4,4,0,0,1,1,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Max Strus,24,3,5,1,9,1,2,1,0,0,9,5,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Kobe Sanders,14,6,4,0,3,1,1,1,0,0,3,0,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,Keaton Wagler,17,7,8,2,2,3,1,1,0,0,2,1,ESPN box score API
+2026-27,2026-12-13,LAC,SAS,24,TEAM,,106,86,20,42,24,18,10,2,6,36,24,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,SAS,LAC,26,Harrison Barnes,19,4,4,0,2,1,1,1,0,1,1,2,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Julian Champagnie,30,2,8,0,4,0,0,0,0,2,2,1,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Victor Wembanyama,39,46,35,9,16,8,2,2,3,3,13,2,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Devin Vassell,38,12,10,3,5,1,2,3,0,2,3,2,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Stephon Castle,40,17,15,8,6,6,4,2,1,1,5,4,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Tobias Harris,15,6,5,2,4,1,2,1,1,0,4,0,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Carter Bryant,31,6,3,4,6,2,1,1,0,0,6,3,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Luke Kornet,11,0,0,0,0,1,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Tarris Reed Jr.,3,0,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Jordan McLaughlin,15,1,1,2,2,3,2,0,0,1,1,0,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,Ja'Kobi Gillespie,24,17,8,0,1,2,1,5,1,0,1,1,ESPN box score API
+2026-27,2026-12-13,SAS,LAC,26,TEAM,,111,90,28,47,25,15,15,6,10,37,16,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,NOP,SAC,26,Michael Porter Jr.,34,28,17,7,7,1,1,1,0,0,7,4,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Zion Williamson,35,23,19,2,3,3,4,0,3,2,1,2,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Yves Missi,19,8,6,3,10,2,0,0,2,3,7,3,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Jalen Green,26,4,11,1,3,2,2,2,1,0,3,0,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Jeremiah Fears,23,12,9,4,5,4,2,0,1,1,4,5,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Herbert Jones,24,8,7,1,3,1,1,2,0,1,2,3,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Saddiq Bey,16,7,3,4,3,2,0,0,0,0,3,0,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Trendon Watford,11,5,3,0,3,1,1,0,1,0,3,2,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Derik Queen,28,14,6,8,10,5,2,1,2,1,9,1,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,Bryce McGowens,23,13,6,4,2,3,1,3,0,0,2,2,ESPN box score API
+2026-27,2026-12-13,NOP,SAC,26,TEAM,,122,87,34,49,24,14,9,10,8,41,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-13,SAC,NOP,24,Domantas Sabonis,19,6,7,0,7,1,2,0,2,2,5,6,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,De'Andre Hunter,34,14,12,4,2,1,2,1,0,0,2,3,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Leaky Black,19,1,4,2,4,4,0,0,3,1,3,1,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Zach LaVine,32,20,12,7,8,3,2,1,1,0,8,3,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Darius Acuff Jr.,38,36,23,8,5,5,3,2,0,0,5,1,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Precious Achiuwa,25,8,11,2,6,0,1,0,0,4,2,0,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Dylan Cardwell,5,2,1,0,0,0,1,1,0,0,0,2,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Maxime Raynaud,24,16,7,2,6,5,2,0,1,1,5,5,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Gabe Vincent,15,0,2,0,4,1,3,0,1,1,3,0,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Malik Monk,8,0,2,0,0,0,1,0,0,0,0,3,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Daeqwon Plowden,2,5,1,4,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,Emanuel Sharp,19,2,4,0,1,1,1,1,1,0,1,5,ESPN box score API
+2026-27,2026-12-13,SAC,NOP,24,TEAM,,110,86,29,44,21,18,6,9,9,35,29,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,TOR,CHO,25,Jamison Battle,30,15,9,4,11,2,1,2,0,2,9,2,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Scottie Barnes,36,29,20,12,6,6,1,1,1,1,5,2,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Jakob Poeltl,29,10,7,2,1,0,2,1,0,0,1,5,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Immanuel Quickley,32,17,15,11,5,2,2,0,0,2,3,2,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Ja'Kobe Walter,30,2,7,2,3,2,0,2,0,0,3,2,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Kyle Anderson,5,2,2,0,1,1,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Allen Graves,15,7,2,4,2,0,0,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Nate Bittle,11,3,3,0,0,1,1,0,1,0,0,1,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Malachi Smith,15,8,4,2,2,1,0,1,1,1,1,0,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Jamal Shead,18,3,4,0,0,0,1,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Jaden Bradley,2,0,0,0,0,0,1,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,Alijah Martin,16,3,3,0,3,1,2,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-14,TOR,CHO,25,TEAM,,99,76,37,34,16,11,8,3,7,27,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,CHO,TOR,24,Moussa Diabate,26,10,6,5,16,2,1,0,2,6,10,4,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Brandon Miller,33,23,20,1,4,4,3,2,1,0,4,3,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Naz Reid,33,4,8,0,9,3,2,0,0,0,9,2,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Grayson Allen,29,16,9,0,0,2,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Coby White,30,21,12,12,2,6,7,2,0,0,2,4,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Grant Williams,22,8,5,0,0,0,1,1,2,0,0,4,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Tidjane Salaun,15,9,4,0,2,0,0,0,1,1,1,3,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Ryan Kalkbrenner,18,5,2,2,3,3,0,0,2,1,2,2,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Dennis Schroder,12,2,4,0,2,4,0,1,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Sion James,4,0,0,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,Christian Anderson,16,12,6,0,3,2,1,2,1,0,3,1,ESPN box score API
+2026-27,2026-12-14,CHO,TOR,24,TEAM,,110,76,20,42,26,15,8,9,8,34,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,BRK,DET,25,Julius Randle,35,25,21,5,11,1,6,0,0,4,7,2,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Noah Clowney,38,21,13,7,4,1,0,1,2,0,4,0,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Danny Wolf,15,0,1,0,3,0,2,1,0,0,3,3,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Day'Ron Sharpe,27,5,4,6,8,4,1,1,2,5,3,5,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Mikel Brown Jr.,31,22,16,3,2,8,0,2,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Grant Nelson,21,6,3,0,2,0,0,0,1,1,1,0,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Chaney Johnson,1,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Jordan Poole,23,10,8,1,1,2,4,2,0,1,0,4,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Keon Ellis,23,0,4,0,2,2,0,3,0,1,1,1,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,Egor Demin,27,19,9,9,4,3,2,1,1,1,3,2,ESPN box score API
+2026-27,2026-12-14,BRK,DET,25,TEAM,,108,79,31,37,21,15,11,6,13,24,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,DET,BRK,25,Duncan Robinson,32,10,7,3,3,2,2,0,1,0,3,5,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,John Collins,18,8,9,4,1,2,4,0,1,0,1,5,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Isaiah Joe,35,15,10,4,4,7,2,2,0,0,4,1,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Ausar Thompson,32,12,8,2,9,6,3,2,1,4,5,2,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Daniss Jenkins,35,21,14,0,2,3,4,0,0,1,1,3,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Tolu Smith,25,4,3,0,9,3,2,0,2,1,8,2,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Ronald Holland II,16,9,4,4,3,0,0,1,0,1,2,2,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Isaac Jones,5,4,1,2,1,0,1,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Kevin Huerter,19,8,6,2,1,3,1,1,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Chaz Lanier,10,5,3,0,0,0,1,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,Ebuka Okorie,15,10,8,2,0,0,0,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,DET,BRK,25,TEAM,,106,73,23,33,26,20,7,5,7,26,24,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,PHI,ORL,27,LeBron James,29,14,14,0,1,6,3,3,1,0,1,2,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Joel Embiid,29,26,14,10,9,4,4,1,1,3,6,1,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Kentavious Caldwell-Pope,25,6,6,2,2,1,1,1,0,1,1,1,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Tyrese Maxey,31,15,12,2,3,2,0,0,1,0,3,3,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,VJ Edgecombe,34,5,9,0,3,4,2,1,0,2,1,0,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Jabari Walker,9,3,2,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Justin Edwards,12,6,3,0,0,1,0,1,1,0,0,1,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Dominick Barlow,14,6,4,2,2,0,0,1,0,2,0,2,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Tacko Fall,2,0,0,0,0,0,0,0,1,0,0,0,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Adem Bona,14,2,3,0,3,1,0,0,0,1,2,0,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Anfernee Simons,20,8,7,0,1,1,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Caleb Love,9,3,2,1,0,1,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,Labaron Philon Jr.,14,7,6,2,0,2,2,2,0,0,0,2,ESPN box score API
+2026-27,2026-12-14,PHI,ORL,27,TEAM,,101,82,19,25,23,12,10,5,9,16,13,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,ORL,PHI,24,Tristan da Silva,33,17,12,2,5,5,4,0,0,2,3,3,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Wendell Carter Jr.,26,7,8,0,7,0,2,1,0,0,7,4,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Goga Bitadze,28,16,8,2,7,4,0,0,1,2,5,2,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Desmond Bane,28,18,13,2,3,4,1,2,0,0,3,2,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Jalen Suggs,31,26,17,5,10,7,4,3,1,2,8,2,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Jamal Cain,4,3,2,0,1,0,0,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Nikola Vucevic,13,4,4,2,5,2,0,0,0,4,1,0,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Colin Castleton,4,0,1,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Jevon Carter,12,2,2,0,1,3,1,1,0,1,0,0,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Kevin Porter Jr.,21,10,6,2,5,0,3,1,0,2,3,2,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Alex Morales,4,0,0,0,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Anthony Black,31,26,13,2,3,8,2,1,0,2,1,2,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,Jase Richardson,4,4,3,0,0,0,0,1,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,ORL,PHI,24,TEAM,,133,89,17,49,33,17,10,2,16,33,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,WAS,BOS,26,Anthony Davis,33,25,15,11,13,1,1,0,0,7,6,3,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,AJ Dybantsa,34,15,17,2,4,4,2,1,0,1,3,2,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Kyshawn George,31,5,6,2,9,4,3,1,0,3,6,3,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Alex Sarr,31,17,11,0,4,2,0,0,2,1,3,1,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Trae Young,31,17,11,3,3,6,2,0,0,2,1,3,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Khris Middleton,5,1,1,3,0,0,0,1,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Felix Okpara,3,4,2,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,John Ukomadu,3,1,0,2,1,0,0,0,0,1,0,0,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Tre Mann,3,0,0,0,1,1,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Bub Carrington,17,5,4,2,0,0,2,0,1,0,0,2,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Bilal Coulibaly,12,0,4,0,1,1,2,0,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Will Riley,18,5,5,0,1,2,0,1,0,1,0,2,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,Tre Johnson,19,8,9,0,2,1,2,1,0,0,2,1,ESPN box score API
+2026-27,2026-12-14,WAS,BOS,26,TEAM,,103,85,25,39,22,14,5,3,16,23,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,BOS,WAS,26,Paul George,25,10,11,2,3,6,5,1,0,0,3,2,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Sam Hauser,22,14,7,0,1,4,0,2,0,1,0,0,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Neemias Queta,27,17,12,0,7,4,1,0,0,3,4,4,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Derrick White,31,23,18,5,4,9,2,1,0,1,3,1,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Jordan Walsh,18,11,8,0,5,0,0,0,0,1,4,2,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Dillon Mitchell,6,2,1,0,0,1,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Luka Garza,21,20,11,6,1,3,0,0,3,0,1,1,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Mike Conley,10,0,3,0,1,5,0,1,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Ron Harper Jr.,20,6,3,0,2,1,0,1,0,0,2,4,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Devin Carter,4,0,0,0,2,3,1,1,0,0,2,0,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Baylor Scheierman,26,25,12,2,14,5,2,2,0,6,8,1,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,Hugo Gonzalez,28,6,5,4,8,2,1,0,1,3,5,3,ESPN box score API
+2026-27,2026-12-14,BOS,WAS,26,TEAM,,134,91,19,48,43,12,9,4,15,33,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,MIA,CHI,25,Giannis Antetokounmpo,33,28,16,12,13,10,4,1,1,3,10,3,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Bam Adebayo,35,30,18,4,7,1,1,0,1,2,5,2,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Klay Thompson,28,14,11,0,3,3,1,0,2,0,3,2,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Davion Mitchell,35,10,12,0,4,14,4,1,0,1,3,4,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Pelle Larsson,28,7,5,1,2,3,1,3,0,1,1,0,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Andrew Wiggins,18,6,5,6,3,0,2,1,0,2,1,2,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Bobby Portis,15,3,7,0,4,0,0,0,1,4,0,2,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Nikola Jovic,16,15,6,2,2,0,0,0,0,1,1,1,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Dru Smith,13,3,5,0,2,0,0,0,0,2,0,2,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,Ryan Conwell,20,9,5,3,0,2,2,1,0,0,0,3,ESPN box score API
+2026-27,2026-12-14,MIA,CHI,25,TEAM,,125,90,28,40,33,15,7,5,16,24,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,CHI,MIA,25,Jalen Smith,29,4,9,2,7,3,1,2,0,1,6,3,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Isaac Okoro,27,12,9,6,4,2,1,1,0,3,1,0,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Matas Buzelis,22,12,8,4,5,0,2,0,3,2,3,5,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Norman Powell,34,34,24,4,3,2,3,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Josh Giddey,30,14,11,2,8,7,3,1,0,1,7,2,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Patrick Williams,22,10,5,0,5,0,1,0,0,2,3,3,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Noa Essengue,20,9,8,0,2,2,0,2,0,1,1,1,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Nic Claxton,25,6,5,0,6,3,0,1,1,3,3,1,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Buddy Hield,13,6,5,0,2,1,1,0,1,1,1,1,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,Tre Jones,18,13,9,3,3,4,1,0,1,2,1,1,ESPN box score API
+2026-27,2026-12-14,CHI,MIA,25,TEAM,,120,93,21,45,24,13,7,6,16,29,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,MIL,DAL,27,Nate Ament,32,19,13,4,4,0,1,1,0,1,3,4,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Kel'el Ware,32,12,10,0,8,3,3,1,0,3,5,2,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Caris LeVert,25,3,4,0,3,2,0,1,0,0,3,1,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Tyler Herro,27,8,11,0,2,5,4,0,0,0,2,0,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Ryan Rollins,32,24,14,1,3,4,2,2,0,0,3,3,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Pete Nance,26,3,4,0,1,2,1,2,0,0,1,3,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Ousmane Dieng,16,4,3,2,2,4,4,2,2,0,2,1,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Jericho Sims,3,0,0,0,0,0,0,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,AJ Green,22,10,6,0,2,1,2,0,0,1,1,3,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,Brayden Burries,25,21,16,2,6,4,1,0,0,2,4,0,ESPN box score API
+2026-27,2026-12-14,MIL,DAL,27,TEAM,,104,81,9,31,25,18,9,2,7,24,19,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,DAL,MIL,24,Caleb Martin,28,4,7,0,2,5,0,2,0,1,1,1,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Daniel Gafford,29,16,10,2,11,1,1,3,1,5,6,2,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,P.J. Washington,27,14,9,2,7,1,2,2,1,2,5,3,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Santi Aldama,15,3,4,3,1,3,0,1,1,0,1,1,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Cooper Flagg,38,35,23,9,7,11,4,2,1,1,6,0,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Naji Marshall,19,3,2,4,3,2,2,0,0,2,1,2,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Morez Johnson Jr.,22,2,5,0,8,1,1,1,1,3,5,1,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Zaccharie Risacher,28,18,12,0,2,0,1,0,1,1,1,3,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Moussa Cisse,1,2,1,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Marcus Sasser,1,0,1,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Max Christie,12,6,5,0,1,0,0,0,1,0,1,0,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,Walter Clayton Jr.,21,16,7,6,2,1,1,1,0,0,2,1,ESPN box score API
+2026-27,2026-12-14,DAL,MIL,24,TEAM,,119,86,26,44,25,12,12,7,15,29,14,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,GSW,MEM,25,Draymond Green,32,10,5,2,4,7,6,2,0,1,3,4,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Gui Santos,22,6,3,5,2,3,2,0,1,1,1,3,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Yaxel Lendeborg,33,12,11,2,8,3,0,0,0,2,6,5,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Stephen Curry,33,40,23,6,4,3,0,0,1,1,3,1,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Brandin Podziemski,30,4,7,2,6,5,5,0,0,2,4,2,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Georges Niang,16,7,3,2,1,2,1,0,0,0,1,3,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Al Horford,5,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Charles Bassey,15,5,2,2,2,1,1,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Gary Payton II,14,4,3,0,1,3,0,0,0,0,1,2,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,De'Anthony Melton,25,19,9,2,2,2,1,1,2,1,1,2,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,Brandon Williams,15,22,13,3,1,0,1,0,1,1,0,1,ESPN box score API
+2026-27,2026-12-14,GSW,MEM,25,TEAM,,129,79,26,31,29,17,3,5,9,22,25,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,MEM,GSW,27,Kris Murray,26,4,5,0,5,4,2,1,1,3,2,6,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Cedric Coward,36,44,26,10,6,6,1,2,0,2,4,2,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Jaylen Wells,23,6,3,2,0,2,1,2,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Zach Edey,26,10,6,2,6,2,0,1,0,2,4,2,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Cam Spencer,35,12,12,1,1,6,4,3,0,1,0,3,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Jerami Grant,25,18,9,5,3,2,1,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Taylor Hendricks,14,6,6,2,2,0,0,1,0,2,0,1,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Isaiah Stewart,20,15,9,1,8,1,0,0,1,3,5,2,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Scotty Pippen Jr.,10,6,5,0,0,1,1,0,0,0,0,2,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Jahmai Mashack,11,1,1,2,2,0,1,0,0,1,1,2,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,Javon Small,14,13,7,6,1,7,1,0,0,1,0,3,ESPN box score API
+2026-27,2026-12-14,MEM,GSW,27,TEAM,,135,89,31,34,31,12,10,2,15,19,24,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,NYK,HOU,26,OG Anunoby,31,17,12,2,5,3,0,1,0,1,4,4,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Karl-Anthony Towns,28,17,8,6,13,2,1,0,0,2,11,5,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Josh Hart,27,4,8,0,7,9,1,1,0,0,7,4,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Mikal Bridges,41,30,20,0,3,3,2,0,0,0,3,2,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Jalen Brunson,36,17,17,5,3,3,2,0,2,0,3,4,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Dalton Knecht,4,0,2,0,0,1,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Pacome Dadiet,2,0,1,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Mohamed Diawara,8,0,3,0,2,0,1,0,0,1,1,2,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,James Wiseman,17,6,5,2,6,2,1,0,0,2,4,4,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Landry Shamet,34,19,13,2,5,2,1,2,0,1,4,2,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,Tyler Kolek,12,3,4,1,2,4,0,1,0,0,2,0,ESPN box score API
+2026-27,2026-12-14,NYK,HOU,26,TEAM,,113,93,18,46,29,9,5,2,7,39,28,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,HOU,NYK,26,Kevin Durant,37,27,29,7,9,3,1,0,1,0,9,1,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Jabari Smith Jr.,38,17,16,6,8,4,0,0,0,4,4,1,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Tari Eason,37,16,15,0,7,3,1,2,3,2,5,2,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Marcus Smart,33,9,12,8,5,4,5,0,0,2,3,4,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Amen Thompson,42,26,15,5,17,6,3,0,1,6,11,2,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Isaiah Crawford,6,0,1,0,0,1,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Steven Adams,18,6,2,2,13,2,1,1,0,3,10,3,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Bogdan Bogdanovic,10,6,4,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,Reed Sheppard,19,0,5,0,1,0,0,0,0,0,1,3,ESPN box score API
+2026-27,2026-12-14,HOU,NYK,26,TEAM,,107,99,28,60,23,11,3,5,17,43,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,ATL,PHO,25,Onyeka Okongwu,28,18,13,1,5,2,0,1,2,0,5,3,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Nickeil Alexander-Walker,31,15,13,2,1,3,2,2,1,0,1,3,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Luguentz Dort,29,5,8,2,3,1,1,1,1,2,1,4,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Dyson Daniels,30,7,5,4,15,11,2,1,1,6,9,3,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Kingston Flemings,34,18,12,2,2,6,2,0,0,0,2,5,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Dorian Finney-Smith,4,0,0,0,0,0,1,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Corey Kispert,19,7,8,2,2,1,2,0,0,0,2,0,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Jalen Wilson,3,0,1,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Zuby Ejiofor,19,7,5,3,4,0,2,0,0,1,3,2,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Jock Landale,11,7,5,2,3,0,0,0,1,1,2,0,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,Aaron Wiggins,28,18,14,2,1,2,4,1,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,RayJ Dennis,4,4,2,0,1,0,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,ATL,PHO,25,TEAM,,106,86,20,37,26,16,6,6,10,27,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,PHO,ATL,25,Dillon Brooks,31,16,16,4,2,4,1,0,0,1,1,4,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Miles Bridges,33,19,13,5,8,2,3,1,0,1,7,3,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Khaman Maluach,24,12,6,4,10,3,2,0,0,3,7,1,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Devin Booker,33,33,21,6,1,2,0,0,0,0,1,3,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Collin Gillespie,32,25,13,2,4,4,1,2,0,1,3,1,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Drew Timme,3,0,0,0,0,0,0,0,0,0,0,0,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Oso Ighodaro,21,4,5,0,7,2,0,1,3,1,6,3,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Ryan Dunn,24,4,3,0,3,0,0,1,0,1,2,1,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Rasheer Fleming,3,0,0,0,0,0,0,0,0,0,0,1,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Dejounte Murray,18,11,9,2,2,1,4,0,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Jordan Goodwin,17,0,4,0,3,3,0,2,2,0,3,3,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,Jamaree Bouyea,3,0,0,0,1,2,0,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,PHO,ATL,25,TEAM,,124,90,23,41,23,11,7,5,8,33,22,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,MIN,UTA,27,Jaden McDaniels,39,21,13,4,13,7,4,0,0,4,9,2,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Jonathan Kuminga,29,7,13,2,3,1,4,1,1,0,3,4,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Rudy Gobert,36,9,4,6,12,2,1,0,3,5,7,2,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Ayo Dosunmu,36,18,17,2,4,2,0,1,0,1,3,2,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,LaMelo Ball,30,29,18,2,4,7,1,0,0,0,4,5,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Trey Lyles,18,11,8,2,4,0,3,0,1,2,2,3,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Johni Broome,4,0,0,0,0,0,1,0,0,0,0,3,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Joan Beringer,8,0,0,0,3,0,2,1,0,2,1,1,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Bones Hyland,25,20,16,3,8,5,2,2,0,1,7,0,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,Zyon Pullin,15,4,2,2,1,3,0,1,0,1,0,2,ESPN box score API
+2026-27,2026-12-14,MIN,UTA,27,TEAM,,119,91,23,52,27,18,6,5,16,36,24,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,UTA,MIN,27,Lauri Markkanen,35,19,14,1,5,0,1,2,0,1,4,3,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Jusuf Nurkic,21,2,5,0,9,6,4,2,3,0,9,3,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Keyonte George,38,25,20,2,2,8,1,0,0,2,0,2,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Ace Bailey,33,17,8,2,3,2,0,1,0,0,3,3,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Darryn Peterson,10,1,1,2,1,2,2,1,1,0,1,2,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Jaren Jackson Jr.,17,13,13,0,4,2,2,1,0,0,4,3,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Brice Sensabaugh,22,6,7,2,6,0,2,1,0,2,4,1,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Jaxson Hayes,21,16,8,4,3,2,1,1,3,0,3,3,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Svi Mykhailiuk,25,6,5,4,1,2,0,2,1,0,1,0,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Josh Okogie,6,0,1,0,1,2,1,0,0,0,1,0,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,Cam Thomas,12,10,6,2,2,2,1,1,0,0,2,1,ESPN box score API
+2026-27,2026-12-14,UTA,MIN,27,TEAM,,115,88,19,37,28,15,12,8,5,32,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,NOP,LAL,27,Michael Porter Jr.,33,13,15,0,2,1,2,1,1,0,2,1,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Zion Williamson,34,24,14,10,5,3,1,0,2,2,3,6,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Yves Missi,17,6,5,0,8,1,3,0,0,5,3,0,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Jalen Green,30,21,17,5,6,4,1,0,1,1,5,3,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Jeremiah Fears,30,14,9,2,1,5,4,0,1,1,0,4,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Herbert Jones,18,0,5,0,1,1,2,3,0,0,1,1,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Saddiq Bey,23,5,6,0,3,1,1,1,0,0,3,0,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Trendon Watford,16,4,2,2,4,2,1,0,0,2,2,3,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Derik Queen,24,14,14,0,7,3,2,1,1,2,5,1,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,Bryce McGowens,17,2,0,2,1,0,0,0,0,1,0,2,ESPN box score API
+2026-27,2026-12-14,NOP,LAL,27,TEAM,,103,87,21,38,21,17,6,6,14,24,21,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-14,LAL,NOP,25,Jake LaRavia,29,15,11,2,8,3,1,0,1,2,6,4,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Walker Kessler,34,10,6,2,10,2,0,2,6,3,7,2,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Matisse Thybulle,27,9,8,0,2,0,0,4,0,0,2,2,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Austin Reaves,36,31,24,10,3,10,4,0,0,0,3,1,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Quentin Grimes,40,19,12,2,8,5,5,2,0,1,7,1,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Jarred Vanderbilt,4,2,2,0,3,0,1,1,0,2,1,0,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Sandro Mamukelashvili,22,9,9,1,3,1,1,0,1,0,3,3,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Ziaire Williams,17,4,6,0,3,3,1,2,0,1,2,2,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Adou Thiero,11,3,1,2,1,1,0,1,1,0,1,0,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,Collin Sexton,18,9,5,0,1,4,5,1,0,1,0,3,ESPN box score API
+2026-27,2026-12-14,LAL,NOP,25,TEAM,,111,84,19,42,29,18,13,9,10,32,18,"ESPN published totals (checksum row, never merged)"
 2026-27,2026-12-10,NYK,CHO,24,Karl-Anthony Towns,38,33,16,15,10,6,2,3,2,3,7,1,ESPN box score API
 2026-27,2026-12-10,NYK,CHO,24,Josh Hart,27,11,6,0,2,5,1,1,0,0,2,4,ESPN box score API
 2026-27,2026-12-10,NYK,CHO,24,Mikal Bridges,33,20,14,2,4,2,0,1,0,0,4,4,ESPN box score API
