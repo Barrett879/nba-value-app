@@ -103,8 +103,13 @@ def main() -> int:
 
     sb = get(f"{API}/scoreboard?dates={ymd}")
     events = sb.get("events", [])
+    # regular-season games only, by the one rule every scoreboard reader shares
+    # (def_lib.regular_season_event): the NBA Cup championship is not one
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from def_lib import regular_season_event
     final = [e for e in events
-             if e["competitions"][0]["status"]["type"].get("completed")]
+             if e["competitions"][0]["status"]["type"].get("completed")
+             and regular_season_event(e)]
     print(f"\n  {date}: {len(events)} games scheduled, {len(final)} final\n")
     if not final:
         print("  nothing to ingest\n")

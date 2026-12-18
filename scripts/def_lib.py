@@ -347,6 +347,32 @@ _ESPN_TO_NBA = {"GS": "GSW", "NO": "NOP", "NY": "NYK", "SA": "SAS",
                 "UTAH": "UTA", "WSH": "WAS", "PHO": "PHX"}
 _ESPN_DIR = ROOT / "cache" / "espn_sched"
 
+# The NBA Cup championship counts for nothing in the regular season, neither
+# the standings nor anyone's statistics (NBA rule), and the official stat feed
+# leaves it out. ESPN files it as a regular-season game all the same (season
+# type 2) and marks it only by its competition type, "CC". Counted, its
+# lineups went into the defensive blend and both finalists stood a game ahead
+# of the stat feed for the rest of the season. Barrett, 2026-12-17, of SAS at
+# BOS on 2026-12-11: "do not include the cup, but remind me of that next week
+# in case i change my mind" (a reminder is set for 2026-12-22). To count it
+# after all: set COUNT_CUP_FINAL True, delete cache/espn_sched/20261211.json
+# (a past day is read from that file, filtered as it was when written) and run
+# scripts/nightly.py.
+COUNT_CUP_FINAL = False
+
+
+def regular_season_event(e) -> bool:
+    """Does an event off ESPN's scoreboard count here as a regular-season
+    game? Season type 2 (the scoreboard mixes in the PRESEASON, type 1, which
+    is how a first pass of the feed check "found" 71 missing games and a team
+    called LON), and not the NBA Cup championship unless COUNT_CUP_FINAL says
+    so. The one rule for every reader of the scoreboard: espn_completed, the
+    lineup backfill and the provisional box scores."""
+    if (e.get("season") or {}).get("type") != 2:
+        return False
+    comp = (e.get("competitions") or [{}])[0]
+    return COUNT_CUP_FINAL or (comp.get("type") or {}).get("abbreviation") != "CC"
+
 
 def espn_completed(season, today=None):
     """{(away, home, date): date} for every COMPLETED game of the season, per ESPN.
@@ -403,10 +429,8 @@ def espn_completed(season, today=None):
             c = e["competitions"][0]
             if not c["status"]["type"].get("completed"):
                 continue
-            # ESPN's scoreboard mixes in PRESEASON (season.type 1), which is how
-            # a first pass of this check "found" 71 missing games and a team
-            # called LON. Regular season only.
-            if (e.get("season") or {}).get("type") != 2:
+            # regular season only: no preseason, no NBA Cup championship
+            if not regular_season_event(e):
                 continue
             ab = {x["homeAway"]: x["team"]["abbreviation"] for x in c["competitors"]}
             a = _ESPN_TO_NBA.get(ab["away"], ab["away"])

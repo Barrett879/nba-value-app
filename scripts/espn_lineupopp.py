@@ -543,7 +543,7 @@ if __name__ == "__main__":
                 c = x["competitions"][0]
                 if not c["status"]["type"].get("completed"):
                     continue
-                if (x.get("season") or {}).get("type") != 2:
+                if not L.regular_season_event(x):
                     continue
                 ab = {y["homeAway"]: y["team"]["abbreviation"] for y in c["competitors"]}
                 a = E2N.get(ab["away"], ab["away"]); h = E2N.get(ab["home"], ab["home"])
