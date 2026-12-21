@@ -22,6 +22,8 @@
   "recently_signed_months": 3,
   "recently_signed_floor": "2026-12-15",
   "jan15_floor": "2027-01-15",
+  "extension_wait_months": 6,
+  "_extension_wait_months_source": "2023 CBA Art. VII Sec. 8(f)(i): a player who signs an Extension over the amounts permitted in an extend-and-trade (Sec. 8(e)(2): more than four Seasons from signing; Sec. 7(a)(3)(iii)(B): a first year above the greater of 120% of the last original-term salary and 120% of the Estimated Average Player Salary; Sec. 5(a)(4): a later raise or cut over 5% of the first year; Hoops Rumors shortens the first-year test to 'a raise over 20%') 'may not be traded before six (6) months following the date on which such Extension ... was signed'. Hoops Rumors' examples count calendar months: Bam Adebayo 'ineligible to be traded until January 6, six months after he signed'. Spec 7.7(c); the players and their days are data/special_trade_dates_2026_27.csv.",
   "aggregation_wait_months": 2,
   "aggregation_carveout_by": "2026-12-16",
   "trade_deadline": "2027-02-11",

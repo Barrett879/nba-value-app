@@ -1,0 +1,58 @@
+# HoopsValue - SPECIAL TRADE-ELIGIBILITY DATES, 2026-27 league year.
+# The players whose first trade date the Trade Machine cannot count on
+# data/real_signings_2026.csv for (utils.special_trade_dates; spec 7.7(c),
+# 7.1): it gives an extension no date, and it does not carry every in-season
+# signing (it dates Porter Jr., Vincent and Thomas to the same days as here).
+#
+# kind = extension: a veteran extension over the extend-and-trade limits
+#   (CBA Art. VII 8(f)(i), with 8(e)(2), 7(a)(3)(iii) and 5(a)(4): it covers
+#   five seasons with the current one, or starts above 120% of the old salary
+#   and of the estimated average salary, or steps more than 5% a year). The
+#   player "may not be traded before six (6) months following the date on
+#   which such Extension ... was signed": the engine adds six calendar months
+#   to `signed`, with no Dec 15 floor. Rookie-scale extensions never wait, nor
+#   do extensions inside the limits (Hoops Rumors names Leonard, Wiggins,
+#   Marshall, Porzingis, McCollum, R. Williams, Champagnie, Collins, Shead and
+#   Walsh as tradeable any time).
+# kind = signing: a free-agent signing, or a two-way converted to a standard
+#   deal, after Sept 15 (CBA Art. VII 8(d)): the later of Dec 15 and three
+#   calendar months after `signed`. A day the month lacks is its last.
+# `signed` is the day the deal was SIGNED (official), not the day it was first
+#   reported agreed. `until` is the day the engine must reach: Hoops Rumors'
+#   own where it prints one, else the CBA's from `signed`; `source` says which.
+#   tests/test_special_trade_dates.py holds the engine to every `until`. A
+#   listed player's row outranks his real_signings row on the page, which
+#   joins per team: a row for a player not on our roster yet takes effect the
+#   day his card appears.
+#
+# Barrett, 2026-12-21, "fix saddiq": the site called Saddiq Bey (NOP, extended
+# 2026-09-17) to the Lakers a trade that works. Found 2026-12-03 and left for
+# him to decide (receipt 2026-12-03-hoopsvalue-collins-extension-and-option.md).
+# Verified 2026-12-21 (three agents in turn: the CBA text; Hoops Rumors'
+# "Special Trade Eligibility Dates For 2026/27", posted 2026-11-20 and edited
+# through 2026-12-19, and its "NBA Players Who Can't Be Traded This Season",
+# 2026-12-18; each signing day from Basketball-Reference's and CBS's
+# transaction logs; then an adversarial check of every row). Left out: the
+# page's recently traded players (data/trade_acquisitions_2026_27.csv is their
+# file), Micah Potter's waiver claim (lifted 2026-11-19), and Tony Bradley
+# (waived by UTA 2026-11-30, unsigned). No veteran extension was signed after
+# 2026-10-19.
+# Upkeep: a new extension over the limits, or a signing after Sept 15, adds a
+# row; a waived player's row can go. A new league year needs a new file
+# (docs/season_rollover.md, step 4).
+player,team,kind,signed,until,source,note
+Jaden Bradley,TOR,signing,2026-09-21,2026-12-21,Hoops Rumors special dates page (December 21); BBRef and CBS Raptors transactions: converted 2026-09-21,Two-way converted to a four-year standard deal; a conversion waits like a signing
+Drew Peterson,CHI,signing,2026-12-13,2027-03-13,Hoops Rumors 2026-12-18 list (Mar. 13); BBRef and CBS Bulls transactions 2026-12-13,"Rest-of-season non-guaranteed deal, 2027-28 team option. NOT on our roster yet (no master_roster row)"
+Kevin Porter Jr.,ORL,signing,2026-11-25,2027-02-25,Hoops Rumors 2026-12-18 list (Feb. 25); BBRef and CBS Magic transactions 2026-11-25,"Two years at the minimum, 2027-28 team option; real_signings_2026.csv has the same day"
+Cam Thomas,UTA,signing,2026-11-30,2027-02-28,Hoops Rumors 2026-12-18 list (prints 'Feb. 30'); BBRef and CBS Jazz transactions 2026-11-30,"Nov 30 plus three months has no day, so the month's last; after the deadline either way. real_signings_2026.csv has the same day"
+Gabe Vincent,SAC,signing,2026-11-23,2027-02-23,Hoops Rumors 2026-12-18 list (Feb. 23); BBRef and CBS Kings transactions 2026-11-23,"One year at the minimum, so never tradeable on this deal; real_signings_2026.csv has the same day"
+Blake Wesley,IND,signing,2026-12-20,2027-03-20,CBA from signed (no Hoops Rumors day); Hoops Rumors 2026-12-20 (Pacers release: formally signed Sunday) and CBS league transactions 2026-12-20,"Rest-of-season minimum, non-guaranteed; announced 2026-12-19. NOT on our roster yet (master_roster has him a WAS free agent)"
+Neemias Queta,BOS,extension,2026-07-06,2027-01-06,Hoops Rumors special dates page (January 6) and 2026-08-05 ('finalized on July 6'); BBRef and CBS Celtics transactions 2026-07-06,"Four years, $56M from 2027-28: five seasons with the current one. Agreed 2026-07-03"
+Donovan Mitchell,CLE,extension,2026-07-08,2027-01-08,Hoops Rumors special dates page (January 8); BBRef and CBS Cavaliers transactions 2026-07-08,Four-year max from 2027-28: five seasons with the current one. Agreed 2026-07-07
+Dillon Brooks,PHX,extension,2026-08-08,2027-02-08,Hoops Rumors special dates page (February 8); BBRef and CBS Suns transactions 2026-08-08,"Three years, $73M from 2027-28; tradeable Feb 8 through the Feb 11 deadline. Agreed 2026-08-05"
+Saddiq Bey,NOP,extension,2026-09-17,2027-03-17,"CBA from signed (Hoops Rumors prints no day); BBRef league transactions ('signed extension'), CBS Pelicans transactions and Fanspo 2026-09-17; Hoops Rumors 2026-09-18 ('ineligible to be traded for six months')","Three years, $55.5M from 2027-28, steps of about 8% a year (over 5%). Hoops Rumors calls it official 2026-09-18 with the Pelicans' release, which would give 2027-03-18; three transaction logs say 09-17. After the deadline either way"
+Pelle Larsson,MIA,extension,2026-09-22,2027-03-22,CBA from signed (Hoops Rumors' 2026-12-18 list prints no day); BBRef and CBS Heat transactions 2026-09-22,"Four years, $60M from 2027-28: five seasons with the current one. Agreed 2026-09-18"
+Stephen Curry,GSW,extension,2026-09-25,2027-03-25,CBA from signed (Hoops Rumors' 2026-12-18 list prints no day); BBRef and CBS Warriors transactions 2026-09-25,"Two years, $115.9M from 2027-28, an 8% raise (over 5%)"
+Payton Pritchard,BOS,extension,2026-10-16,2027-04-16,CBA from signed (Hoops Rumors' 2026-12-18 list prints no day); BBRef and CBS Celtics transactions 2026-10-16,"Two years, $44.2M from 2028-29. Agreed 2026-10-13"
+Oso Ighodaro,PHX,extension,2026-10-19,2027-04-19,Hoops Rumors 2026-12-18 list (Apr. 19); BBRef and CBS Suns transactions 2026-10-19,"Three years, $29M from 2028-29; a second-round contract, so a veteran extension. Agreed 2026-10-18"
+Jaden McDaniels,MIN,extension,2026-10-19,2027-04-19,Hoops Rumors 2026-12-18 list (Apr. 19); BBRef and CBS Timberwolves transactions 2026-10-19,"One year, $40M added for 2029-30"

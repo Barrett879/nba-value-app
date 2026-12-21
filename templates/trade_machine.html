@@ -1327,6 +1327,12 @@ function validateTrade(trade,quick){
           const [y,m,d]=p.signed_date.split("-").map(Number);
           const dt=new Date(Date.UTC(y,m-1,d)); dt.setUTCDate(dt.getUTCDate()+CFG.draftee_wait_days);
           okFrom=dt.toISOString().slice(0,10); cite="CBA 30-day rule";
+        }else if(p.signed_via==="extension"){
+          // 7.7(c): an extension over the extend-and-trade limits, six months
+          // from the day signed, no Dec 15 floor (trade_rules._tradeable_from).
+          // Until 2026-12-21 the page let Saddiq Bey, extended 2026-09-17, be traded
+          okFrom=addMonths(p.signed_date,CFG.extension_wait_months);
+          cite="CBA Art. VII 8(f)(i) (six-month extension rule)";
         }else if(p.signed_via==="bird_resign"&&(p.raise_pct||0)>20.0){
           const a=addMonths(p.signed_date,CFG.recently_signed_months);
           okFrom=a>jan15?a:jan15; cite="CBA Art. VII 8(d)(iii) (Jan 15 rule)";
@@ -1336,9 +1342,11 @@ function validateTrade(trade,quick){
         }
         // No signing date in the sentence: most are recorded to the MONTH a deal
         // was reported, so it read "signed on 2026-06-01" for players who signed
-        // in July. The date that matters is the one it can be traded from.
+        // in July. The date that matters is the one it can be traded from. An
+        // extension's day is exact, and says what was signed (the Python matches).
+        const what=p.signed_via==="extension"?`signed an extension on ${p.signed_date}`:"signed recently";
         if(okFrom&&td<okFrom)
-          vio("RECENTLY_SIGNED",t.abbr,`${p.name} signed recently and cannot be traded until ${okFrom}.`,cite);
+          vio("RECENTLY_SIGNED",t.abbr,`${p.name} ${what} and cannot be traded until ${okFrom}.`,cite);
       }
       if(p.consent_required)
         note("CONSENT",t.abbr,`${p.name} must consent to this trade (no-trade rights).`);

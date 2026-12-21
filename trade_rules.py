@@ -73,6 +73,7 @@ class CBAConfig:
     recently_signed_months: int      # 7.1
     recently_signed_floor: str       # Dec 15 (ISO)
     jan15_floor: str                 # 7.2 (ISO)
+    extension_wait_months: int       # 7.7(c): an extension over the extend-and-trade limits
     aggregation_wait_months: int     # 1.11
     aggregation_carveout_by: str     # 1.11 carve-out: acquired on/before (ISO, S9.8)
     trade_deadline: str              # 1.11 carve-out: the deadline it counts back from (ISO)
@@ -109,6 +110,8 @@ class TradePlayer:
     salary: float                    # $M current-year cap hit
     signed_date: str | None = None   # ISO, for eligibility timing
     signed_via: str = "standard"     # standard | bird_resign | sign_and_trade | min | draftee
+                                     # | extension (over the extend-and-trade limits,
+                                     # signed_date = the day he signed it; 7.7(c))
     raise_pct: float | None = None   # for the Jan-15 rule on Bird re-signs (7.2)
     acquired_date: str | None = None # for the 2-month aggregation freeze (1.11)
     consent_required: bool = False   # implicit veto / NTC (7.3-7.4)
@@ -1159,12 +1162,24 @@ def check_sign_and_trade(trade: Trade, cfg: CBAConfig):
 
 def _tradeable_from(p: TradePlayer, cfg: CBAConfig) -> tuple:
     """(the first day a signing lets `p` be traded, the rule's cite), or
-    (None, "") when his signing puts no wait on him (spec 7.1, 7.2, 5.10)."""
+    (None, "") when his signing puts no wait on him (spec 7.1, 7.2, 7.7, 5.10)."""
     if not p.signed_date:
         return None, ""
     sd = _iso(p.signed_date)
     if p.two_way or p.signed_via == "draftee":
         return sd.fromordinal(sd.toordinal() + cfg.draftee_wait_days), "CBA 30-day rule"
+    # 7.7(c): a veteran extension over the extend-and-trade limits (CBA Art.
+    # VII 8(e)(2), 7(a)(3)(iii)(B), 5(a)(4): five seasons with the current one,
+    # a first year above the greater of 120% of the old salary and 120% of the
+    # estimated average salary, or a later raise or cut over 5% of the first
+    # year) "may not be traded before six (6) months following the date on
+    # which such Extension ... was signed" (8(f)(i)). No Dec 15 floor: the
+    # player was already under contract. Until 2026-12-21 neither engine had
+    # it, and the page let Saddiq Bey, extended 2026-09-17, be traded
+    # (Barrett: "fix saddiq").
+    if p.signed_via == "extension":
+        return (_add_months(sd, cfg.extension_wait_months),
+                "CBA Art. VII 8(f)(i) (six-month extension rule)")
     if p.signed_via == "bird_resign" and (p.raise_pct or 0) > 20.0:   # S9.10: strictly >20%
         return (max(_add_months(sd, cfg.recently_signed_months), _iso(cfg.jan15_floor)),
                 "CBA Art. VII 8(d)(iii) (Jan 15 rule)")
@@ -1183,11 +1198,16 @@ def check_player_eligibility(trade: Trade, cfg: CBAConfig):
             if p.signed_date:
                 ok_from, cite = _tradeable_from(p, cfg)
                 # no signing date in the text: most are a reported MONTH, which
-                # printed as a day that never happened (the JS engine matches)
+                # printed as a day that never happened (the JS engine matches).
+                # An extension's day is exact (data/special_trade_dates), and
+                # "signed recently" would be wrong of a deal signed in
+                # September that is waited out into March, so it says what.
+                what = (f"signed an extension on {p.signed_date}"
+                        if p.signed_via == "extension" else "signed recently")
                 if ok_from and td < ok_from:
                     v.append(Violation(
                         "RECENTLY_SIGNED", t.abbr,
-                        f"{p.name} signed recently and cannot be traded "
+                        f"{p.name} {what} and cannot be traded "
                         f"until {ok_from.isoformat()}.",
                         cite))
             if p.consent_required:

@@ -1056,6 +1056,34 @@ def test_a_wait_past_the_trade_deadline_works_after_the_season(tmp_path):
     assert "February 20" not in _text(out["html"]) and "Feb 20" not in _text(out["html"])
 
 
+def test_an_extension_over_the_limits_waits_six_months(tmp_path):
+    """Barrett, 2026-12-21: "fix saddiq". Saddiq Bey's veteran extension with
+    New Orleans (2026-09-17) is over the extend-and-trade limits, so he cannot
+    be traded for six months, until 2027-03-17 (spec 7.7(c)), and the site
+    called him to the Lakers "Trade works". Six months from September is past
+    the deadline: a trade for after the season, as for any late wait. One
+    signed in July waits for its own day, and nothing holds an extension to
+    Dec 15: signed in May, it is free in November."""
+    out = _summary(tmp_path, _wait_league("2026-12-21", signed="2026-09-17", via="extension"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    S, html = out["S"], out["html"]
+    assert [v["code"] for v in S["violations"]] == ["RECENTLY_SIGNED"]
+    assert S["plan"] == {"waive": [], "from": "2027-04-12", "day": "2027-04-12", "late": True}
+    assert '<div class="tsvs">After the season.</div>' in html
+    assert ("Fresh Signing signed an extension on 2026-09-17 and cannot be traded "
+            "until 2027-03-17.") in _text(html)
+    out = _summary(tmp_path, _wait_league("2026-12-21", signed="2026-07-08", via="extension"),
+                   ["AAA", "BBB"], ONE_FOR_ONE, html=True)
+    assert out["S"]["plan"] == {"waive": [], "from": "2027-01-08", "day": "2027-01-08"}
+    # the control: the same day signed as a free agent waits for Dec 15
+    out = _summary(tmp_path, _wait_league("2026-11-25", signed="2026-05-20", via="extension"),
+                   ["AAA", "BBB"], ONE_FOR_ONE)
+    assert out["S"]["legal"] and out["S"]["plan"] is None
+    out = _summary(tmp_path, _wait_league("2026-11-25", signed="2026-05-20"),
+                   ["AAA", "BBB"], ONE_FOR_ONE)
+    assert out["S"]["plan"] == {"waive": [], "from": "2026-12-15", "day": "2026-12-15"}
+
+
 def test_good_to_know_describes_the_trade_on_the_day_it_works(tmp_path):
     """A frozen player (acquired 2026-12-11) and a teammate for one $55.0M
     player has to wait for his freeze, Feb 10. That day the two salaries are

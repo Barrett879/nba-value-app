@@ -12020,8 +12020,9 @@ def trade_signing(row: dict) -> tuple:
     Porzingis, Julian Champagnie) and the site refused to trade any of them
     until Dec 15 (Barrett: "double check this", on Collins' card). An
     extension that breaks the extend-and-trade limits waits six months
-    instead; this row type cannot say so, so such a player needs that date
-    from elsewhere and must not be typed here as a plain extension.
+    instead, and this row type cannot say so: that player's day comes from
+    data/special_trade_dates_2026_27.csv (special_trade_dates), whose row
+    outranks this one on the page.
     """
     t = (row.get("type") or "").strip().lower()
     d = (row.get("signed_date") or "").strip()
@@ -12071,6 +12072,54 @@ JAN15_RULE_CSV = "jan15_trade_rule_2026_27.csv"
 # (trade_rules._frozen_at / _match_plan). Another league-year file:
 # docs/season_rollover.md says what the next one starts with.
 TRADE_ACQUISITIONS_CSV = "trade_acquisitions_2026_27.csv"
+
+# Hoops Rumors' "Special Trade Eligibility Dates" for the league year the Trade
+# Machine runs on: the players whose first trade date the signings file cannot
+# be counted on for (see special_trade_dates). Another league-year file.
+SPECIAL_TRADE_DATES_CSV = "special_trade_dates_2026_27.csv"
+
+# a row's `kind` -> the engine's signed_via (trade_rules._tradeable_from)
+_SPECIAL_KINDS = {"extension": "extension", "signing": "standard"}
+
+
+def special_trade_dates(rows) -> dict:
+    """{team: NameIndex(player -> {"date": ISO day signed, "via": signed_via})}
+    from data/special_trade_dates_2026_27.csv, for the Trade Machine.
+
+    data/real_signings_2026.csv is the free-agency accuracy file. It cannot
+    date a VETERAN EXTENSION over the extend-and-trade limits, which bars a
+    trade for six months from the day it is signed (kind `extension`; spec
+    7.7(c); trade_signing gives an extension no date), and it does not carry
+    every free agent signed in season, whose three months run past Dec 15
+    (kind `signing`; it dates Porter Jr., Vincent and Thomas, not Peterson,
+    Wesley or Jaden Bradley's conversion). Until 2026-12-21 the extension rule
+    was in neither engine, and the site called Saddiq Bey to the Lakers a
+    trade that works (Barrett, with Hoops Rumors' date: he cannot be traded
+    until 2027-03-17). The file is Hoops Rumors' list, each row with the exact
+    day signed, from which the engine computes the date, and `until`, the day
+    it must reach: Hoops Rumors' own where it prints one, else the CBA's from
+    `signed` (tests/test_special_trade_dates.py holds the engine to every
+    `until` and pins which rows are which). A listed player's row outranks his
+    real_signings row on the page.
+
+    Read newest row first, because NameIndex keeps the first value it is given;
+    a row of another kind, or whose day is not ISO (the browser compares dates
+    as text), is skipped, and the tests fail on either.
+    """
+    out: dict = {}
+    for r in reversed(list(rows)):
+        team, name = (r.get("team") or "").strip(), (r.get("player") or "").strip()
+        via = _SPECIAL_KINDS.get((r.get("kind") or "").strip().lower())
+        when = (r.get("signed") or "").strip()
+        if not (team and name and via and when):
+            continue
+        try:
+            if _dt.date.fromisoformat(when).isoformat() != when:
+                continue
+        except ValueError:
+            continue
+        out.setdefault(team, NameIndex()).add(name, {"date": when, "via": via})
+    return out
 
 
 def jan15_raises(rule_rows, signing_rows) -> dict:

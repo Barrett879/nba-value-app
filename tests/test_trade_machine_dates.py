@@ -11,6 +11,10 @@ for them fixed ("do the bug fixes and the grid"):
   - The Jan 15 rule could never fire: the page sent raise_pct null for every
     player, so from Dec 15 thirteen re-signed players read as tradeable a
     month early.
+And, 2026-12-21 (Barrett: "fix saddiq"), the special trade-eligibility dates:
+each row of data/special_trade_dates_2026_27.csv reaches its card, and the
+browser's engine holds Saddiq Bey's extension six months. The file's own
+checks are in tests/test_special_trade_dates.py.
 
 PRODUCTION CODE IS RUN, NOT RE-IMPLEMENTED. A Streamlit page cannot be
 imported, so each page's real _payload() is lifted from its source (the
@@ -41,8 +45,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import utils  # noqa: E402
-from utils import (JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV, NameIndex,  # noqa: E402
-                   display_name, jan15_raises, today_et, trade_exception_live)
+from utils import (JAN15_RULE_CSV, SPECIAL_TRADE_DATES_CSV,  # noqa: E402
+                   TRADE_ACQUISITIONS_CSV, NameIndex, display_name, jan15_raises,
+                   today_et, trade_exception_live)
 
 TEMPLATE = ROOT / "templates" / "trade_machine.html"
 UTC = dt.timezone.utc
@@ -277,7 +282,10 @@ _STUBS = {"fetch_dlebron": lambda season: {}, "_headshot_id_map": lambda: {},
 # any listed player may be traded or waived, so every player a test names is
 # put on the team it names.
 PLANTED_TPES = [("Planted Lapsed", "2026-12-19"), ("Planted Last Day", "2026-12-20")]
-ON_TEAM = sorted(HOOPS_RUMORS_JAN15) + [("Draymond Green", "GSW"), ("Quinten Post", "MEM")]
+# the special trade dates' players too: from his own day each may be traded
+SPECIAL_ROWS = _rows(f"data/{SPECIAL_TRADE_DATES_CSV}")
+ON_TEAM = (sorted(HOOPS_RUMORS_JAN15) + [("Draymond Green", "GSW"), ("Quinten Post", "MEM")]
+           + sorted({(r["player"], r["team"]) for r in SPECIAL_ROWS}))
 
 
 def _planted_root(tmp: Path) -> Path:
@@ -442,6 +450,89 @@ def test_no_one_else_gets_a_raise(tm):
     assert green and green["signed_via"] == "bird_resign" and "raise_pct" not in green
     post = next((p for p in teams["MEM"]["players"] if p["n"] == "Quinten Post"), None)
     assert post and post["signed_via"] == "standard" and "raise_pct" not in post
+
+
+SPECIAL_VIA = {"extension": "extension", "signing": "standard"}
+
+
+def test_the_special_dates_reach_their_cards(tm):
+    """data/special_trade_dates_2026_27.csv (utils.special_trade_dates): every
+    row reaches its player's card on its team with the day he signed and the
+    engine's kind, over whatever real_signings says (an extension there gives
+    no date at all). Saddiq Bey is the case Barrett sent (2026-12-21, "fix
+    saddiq"); only listed players carry signed_via "extension"."""
+    teams = tm["2026-12-20"]["teams"]
+    for r in SPECIAL_ROWS:
+        p = next((x for x in teams[r["team"]]["players"]
+                  if NameIndex({x["n"]: 1}).get(r["player"])), None)
+        assert p is not None, f"{r['player']} is not on {r['team']}'s trade card list"
+        assert (p.get("signed_date"), p.get("signed_via")) == (
+            r["signed"], SPECIAL_VIA[r["kind"]]), (r["player"], p.get("signed_date"),
+                                                   p.get("signed_via"))
+    bey = next(p for p in teams["NOP"]["players"] if p["n"] == "Saddiq Bey")
+    assert (bey["signed_date"], bey["signed_via"]) == ("2026-09-17", "extension")
+    ext = sorted(p["n"] for t in teams.values() for p in t["players"]
+                 if p.get("signed_via") == "extension")
+    assert len(ext) == sum(r["kind"] == "extension" for r in SPECIAL_ROWS), ext
+
+
+def _with_signings(root: Path, rows: list) -> None:
+    """The planted tree's real_signings: the real file plus `rows` at its end
+    (the page reads it newest row first, so they are the ones it keeps)."""
+    name = "real_signings_2026.csv"
+    src = (ROOT / "data" / name).read_text(encoding="utf-8")
+    head = next(ln for ln in src.splitlines() if ln.strip() and not ln.lstrip().startswith("#"))
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=next(csv.reader([head])), lineterminator="\n")
+    for r in rows:
+        w.writerow(dict({"years": "1", "total_M": "1.0", "yr1_M": "1.0",
+                         "source": "planted", "note": "planted"}, **r))
+    (root / "data" / name).unlink()
+    (root / "data" / name).write_text(src.rstrip("\n") + "\n" + buf.getvalue(), encoding="utf-8")
+
+
+def test_a_special_row_outranks_the_signings_row(tmp_path):
+    """Review, 2026-12-21: on today's data no listed player has a signings row
+    that disagrees (twelve have none; Porter Jr., Thomas and Vincent have the
+    same day), so the join turned round, signings first, passed every other
+    test. Planted disagreements: Bey typed `extension` to the month (the
+    signings mapping gives no date, in a dict that is still truthy) and Porter
+    Jr. to the month only (read as Nov 1). The special rows win both. Without
+    the special file Porter Jr.'s planted row decides (Nov 1), which shows the
+    planted rows reach the page; Bey's reads no date with or without his, so
+    his half of the control only confirms the fallback."""
+    root = _planted_root(tmp_path)
+    _with_signings(root, [
+        {"player": "Saddiq Bey", "team": "NOP", "type": "extension", "signed_date": "2026-09"},
+        {"player": "Kevin Porter Jr.", "team": "ORL", "type": "new", "signed_date": "2026-11"}])
+
+    def cards(build_root):
+        out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, build_root), ["2026-12-20"])
+        assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+        teams = out["2026-12-20"]["teams"]
+        return {name: next((p.get("signed_date"), p.get("signed_via"))
+                           for p in teams[team]["players"] if NameIndex({p["n"]: 1}).get(name))
+                for name, team in (("Saddiq Bey", "NOP"), ("Kevin Porter Jr.", "ORL"))}
+    assert cards(root) == {"Saddiq Bey": ("2026-09-17", "extension"),
+                           "Kevin Porter Jr.": ("2026-11-25", "standard")}
+    (root / "data" / SPECIAL_TRADE_DATES_CSV).unlink()
+    assert cards(root) == {"Saddiq Bey": (None, "standard"),
+                           "Kevin Porter Jr.": ("2026-11-01", "standard")}
+
+
+def test_a_missing_special_file_costs_the_rule_not_the_page(tmp_path):
+    """Optional like the Jan 15 file: the page still builds, and no card
+    carries an extension. Being tracked in git (tests/test_special_trade_dates)
+    is what keeps it from going missing."""
+    root = _planted_root(tmp_path)
+    (root / "data" / SPECIAL_TRADE_DATES_CSV).unlink()
+    out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, root), ["2026-12-20"])
+    assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+    teams = out["2026-12-20"]["teams"]
+    assert not [p["n"] for t in teams.values() for p in t["players"]
+                if p.get("signed_via") == "extension"]
+    bey = next(p for p in teams["NOP"]["players"] if p["n"] == "Saddiq Bey")
+    assert bey["signed_via"] == "standard"
 
 
 ACQUISITIONS_CSV = TRADE_ACQUISITIONS_CSV
@@ -742,6 +833,54 @@ def test_the_python_engine_draws_the_same_line(raise_pct, message):
     r = validate(Trade(teams=[a, b], trade_date="2026-12-20"), CBAConfig.load("2026-27"))
     got = [v.message for v in r.violations if v.code == "RECENTLY_SIGNED"]
     assert got == ([message] if message else [])
+
+
+BEY_WAITS = ("Saddiq Bey signed an extension on 2026-09-17 and cannot be traded "
+             "until 2027-03-17.")
+
+
+def test_build_trade_sends_the_extension_and_the_engine_holds_him(tmp_path):
+    """The trade Barrett sent (2026-12-21, "fix saddiq"), end to end in
+    JavaScriptCore: Bey's card goes through the template's own buildTrade()
+    into its validateTrade(). With the card as the page now builds it he waits
+    until 2027-03-17; the card as it was built before, with no date, waits for
+    nothing, which is what read "Trade works"."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    engine = _lift(src, "function matchingLimit(out){",
+                   "return {legal:V.length===0,violations:V,notes:N,impact};\n}")
+    build = _lift(src, "function buildTrade(){",
+                  "return {trade_date:DATA.today,teams:picked().map(a=>tt[a])};\n}")
+    committed = _lift(src, "function committedOf(T){", "}")
+    state = _lift(src, "const state={teams:", "};")
+    picked = _lift(src, "const picked=()=>", ";")
+    out = {}
+    card = {"n": "Saddiq Bey", "salary": 6.56, "two_way": False}
+    cases = {"dec21": ("2026-12-21", dict(card, signed_date="2026-09-17", signed_via="extension")),
+             "mar16": ("2027-03-16", dict(card, signed_date="2026-09-17", signed_via="extension")),
+             "mar17": ("2027-03-17", dict(card, signed_date="2026-09-17", signed_via="extension")),
+             "before": ("2026-12-21", card)}
+    for label, (today, bey) in cases.items():
+        nop = _team("NOP", [bey])
+        lal = _team("LAL", [{"n": "Sandro Mamukelashvili", "salary": 13.0, "two_way": False}])
+        data = {"cfg": CFG_JSON, "today": today, "fas": {}, "teams": {"NOP": nop, "LAL": lal}}
+        js = ("const DATA = " + json.dumps(data) + ";\nconst CFG = DATA.cfg;\n"
+              + engine + "\n" + committed + "\n" + state + "\n" + picked + "\n" + build + "\n"
+              + 'state.teams=["NOP","LAL"];\n'
+              + 'state.moves={"P|NOP|Saddiq Bey":{to:"LAL"},"P|LAL|Sandro Mamukelashvili":{to:"NOP"}};\n'
+              + "const t=buildTrade(), p=t.teams[0].out_players[0];\n"
+              + "JSON.stringify({sent:[p.signed_date,p.signed_via],"
+              + "v:validateTrade(t).violations.filter(x=>x.code==='RECENTLY_SIGNED')"
+              + ".map(x=>x.message)});\n")
+        fp = tmp_path / f"bey_{label}.js"
+        fp.write_text(js, encoding="utf-8")
+        r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
+                           capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, f"JavaScriptCore failed:\n{r.stderr[-1500:]}"
+        out[label] = json.loads(r.stdout.strip())
+    assert out["dec21"] == {"sent": ["2026-09-17", "extension"], "v": [BEY_WAITS]}
+    assert out["mar16"]["v"] == [BEY_WAITS]
+    assert out["mar17"]["v"] == []
+    assert out["before"] == {"sent": [None, "standard"], "v": []}
 
 
 def test_the_cash_already_moved_this_season_reaches_the_page(tm):

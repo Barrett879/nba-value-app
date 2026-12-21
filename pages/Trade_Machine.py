@@ -22,7 +22,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
-                   NBA_DIVISIONS, JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV, season_line,
+                   NBA_DIVISIONS, JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV,
+                   SPECIAL_TRADE_DATES_CSV, special_trade_dates, season_line,
                    _headshot_id_map, fetch_dlebron,
                    display_name, display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
@@ -224,7 +225,9 @@ def _payload(today: str) -> str:
     for v in tpes.values():
         v.sort(key=lambda x: -x["amt"])
     # When each offseason signing may be traded (utils.trade_signing): a
-    # free-agent deal waits for Dec 15, an extension does not wait at all.
+    # free-agent deal waits for Dec 15, and an extension row there gives no
+    # wait (one inside the extend-and-trade limits has none; one over them
+    # waits six months, and its day comes from the special dates below).
     # NameIndex, not a bare normalize() key: the Jan 15 raise below is joined
     # that way, and the rule needs BOTH lookups to hit, so a respelt name (a
     # suffix added or dropped) would have dropped the date and with it every
@@ -251,6 +254,22 @@ def _payload(today: str) -> str:
             jan15 = jan15_raises(
                 csv.DictReader(x for x in f if x.strip() and not x.lstrip().startswith("#")),
                 sign_rows)
+    # Hoops Rumors' special trade-eligibility dates (utils.special_trade_dates):
+    # {team: NameIndex(player -> {"date", "via"})}. An extension over the
+    # extend-and-trade limits waits six months from the day it was signed, and
+    # an in-season signing its three months. real_signings cannot date the
+    # first and does not carry every one of the second, so until 2026-12-21
+    # the page let Saddiq Bey (NOP extension, 2026-09-17, tradeable
+    # 2027-03-17) be traded. A listed player's row decides his date over his
+    # real_signings row (tests/test_trade_machine_dates.py plants rows that
+    # disagree). Optional like the Jan 15 file; tests/test_special_trade_dates.py
+    # fails if it ever drops out of git.
+    special = {}
+    sp_path = _ROOT / "data" / SPECIAL_TRADE_DATES_CSV
+    if sp_path.exists():
+        with sp_path.open(encoding="utf-8") as f:
+            special = special_trade_dates(csv.DictReader(
+                x for x in f if x.strip() and not x.lstrip().startswith("#")))
     # Years left + option type per contract, joined per team with NameIndex --
     # the roster carries same-surname pairs and a bare name key is how players
     # quietly lose data. On a trade card this is core information: what you
@@ -312,7 +331,8 @@ def _payload(today: str) -> str:
             # signedness is not a question this filter has to answer.
             if not p.get("real", True) or p.get("salary") is None:
                 continue
-            sig = signings.get(p["n"])
+            # a special-dates row outranks the signings row (see `special`)
+            sig = (special.get(abbr) or NameIndex()).get(p["n"]) or signings.get(p["n"])
             raise_pct = (jan15.get(abbr) or NameIndex()).get(p["n"])
             pid = heads.get(p["n"])
             # master_roster decides whether a man is on a two-way, so the CHIP

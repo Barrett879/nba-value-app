@@ -60,7 +60,8 @@ When it reports READY:
    `hard_caps_2026_27.csv`, `trade_exceptions_2026_27.csv`,
    `contract_years_2026_27.csv`, `salary_supplement_2026_27.csv`,
    `jan15_trade_rule_2026_27.csv`, `trade_acquisitions_2026_27.csv`,
-   `trade_cash_2026_27.csv` and `cba_config_2026_27.json` do not move,
+   `trade_cash_2026_27.csv`, `special_trade_dates_2026_27.csv` and
+   `cba_config_2026_27.json` do not move,
    but their MEANING changes from "next season's books" to "this season's
    books". The Trade Machine and Rosters want the current season, which is what
    they will now get.
@@ -109,6 +110,21 @@ When it reports READY:
    Left alone, a team that sent cash in 2026-27 keeps reading that amount
    against the new season's limit. tests/test_trade_cash.py pins the 2026-27
    totals ($18.91M each way) and must move with the file.
+
+   The special trade dates move the same way: `special_trade_dates_2027_28.csv`
+   (Hoops Rumors' "Special Trade Eligibility Dates" for that league year), with
+   `utils.SPECIAL_TRADE_DATES_CSV` pointed at it. It does NOT start empty
+   either: an extension over the extend-and-trade limits waits six months
+   from the day it is signed (spec 7.7(c)), so one signed after New Year's
+   Day 2027 still waits in July; carry over every `extension` row whose date
+   falls after June 30 (no floor, so the new config dates it the same). Do
+   NOT carry a `signing` row as it is: both engines floor a signing at the
+   config's `recently_signed_floor`, the NEW season's Dec 15, while the CBA
+   floors it at the Dec 15 of the cap year it was signed in (Art. VII
+   8(d)(ii)(B)), so a 2027-04-05 signing due 2027-07-05 would read Dec 15,
+   2027. One signed after March 31 whose three months run past June 30 needs
+   the floor taken from its own cap year first. tests/test_special_trade_dates.py
+   pins the 2026-27 rows and their days, and must move with the file.
 5. Warm the new season before the first user does. `serve.py`'s boot warm and
    `_bootstrap_warm()` both reference `SEASONS[0]`, so they pick it up, but the
    first cold start after the flip has no disk cache to serve and the
@@ -198,11 +214,13 @@ verified data and some from reporting.
 | 2026-10-20 | opening night | reported |
 | 2026-10-31 | Walter Clayton Jr.'s 2027-28 club option was due | our own row, verified |
 | 2026-12-15 | most July signings become trade-eligible; the Trade Machine already applies this | engine rule |
+| 2027-01-06 | Neemias Queta (BOS) becomes trade-eligible, and Donovan Mitchell (CLE) on 2027-01-08: six months from extensions over the extend-and-trade limits (spec 7.7(c); `data/special_trade_dates_2026_27.csv`, both engines since 2026-12-21) | engine rule, official dates, Hoops Rumors |
 | 2027-01-08 | Nique Clifford's salary can be combined in a trade again: two months from his 2026-11-08 trade to Oklahoma City (spec 1.11; `data/trade_acquisitions_2026_27.csv`) | engine rule, official date |
 | 2027-01-15 | the thirteen re-signings on the Jan 15 list (`data/jan15_trade_rule_2026_27.csv`) become trade-eligible; the Trade Machine applies this since 2026-12-07 | engine rule, Hoops Rumors' list |
 | 2027-01-10 | league-wide date non-guaranteed deals become guaranteed; Jamal Cain's row turns on it | our own row, verified |
 | 2027-01-27 | Highsmith's and Bouyea's contract-specific guarantee date | reported 2026-10 |
 | 2027-02-03 | Dejounte Murray's and Jalen Green's salaries can be combined again (their 2026-12-03 trade) | engine rule, official date |
+| 2027-02-08 | Dillon Brooks (PHX) becomes trade-eligible, three days before the deadline. Barred past the deadline (`data/special_trade_dates_2026_27.csv`): the extensions of Bey (2027-03-17), Larsson, Curry, Pritchard, Ighodaro and McDaniels, whose trades the page reads "Works after the season" (", from Apr 16, 2027" for Pritchard, Apr 19 for Ighodaro and McDaniels), rightly, since each has years left; and the signings after Nov 11 (Porter Jr., Vincent, Thomas, Peterson, Wesley). For those five "Works after the season" is WRONG: Art. VII 8(c) bars trading a player after the deadline in what is, or could be by an option, the last season of his contract, and neither engine has it (spec 7.8). Vincent and Wesley cannot be traded on these deals at all; Porter Jr., Thomas and Peterson only once their 2027-28 team options are exercised | engine rule, Hoops Rumors 2026-12-18, CBA Art. VII 8(c) |
 | 2027-02-10 | the day before the deadline: Porter Jr., Mann, Murphy III and Poole (traded 2026-12-11, before Dec 16) can be combined again under the carve-out | engine rule, Hoops Rumors |
 | 2027-02-11 | trade deadline, 3:00 pm ET. `cba_config_2026_27.json` carries it as `trade_deadline`: the aggregation carve-out counts back from it, and from the next day no team can trade (TRADE_WINDOW, both engines since 2026-12-15; the page reads a trade held up only by waits as "Works after the season") | reported: Hoops Rumors 2026-12-11, twice (the Nets-Pelicans trade and its trade-eligibility list); the time, Hoops Rumors 2026-08-05 |
 | 2027-04-11 | the regular season's last day, the last day of the closed window | reported: Hoops Rumors 2026-08-13 and 2026-10-22 |

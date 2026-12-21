@@ -799,6 +799,24 @@ for payroll, outs, ins, unwanted in ((204.595, [6.38, 7.83, 8.64], [13.25, 14.02
     assert vec["legal"] and unwanted not in vec["violation_codes"] + vec["note_codes"], vec
     vectors.append(vec)
 
+# ── 2026-12-21: an extension over the extend-and-trade limits (spec 7.7(c)) ──
+# Barrett: "fix saddiq". Six calendar months from the day it is signed, with
+# no Dec 15 floor, and a day the month lacks is its last (Aug 31 + 6 = Feb 28).
+# Saddiq Bey's own dates first: extended 2026-09-17, tradeable 2027-03-17.
+for label, signed, via, day, want in (
+        ("Bey waits six months", "2026-09-17", "extension", "2026-12-21", False),
+        ("the day before", "2026-07-08", "extension", "2027-01-07", False),
+        ("the day itself", "2026-07-08", "extension", "2027-01-08", True),
+        ("no Dec 15 floor", "2026-05-20", "extension", "2026-11-25", True),
+        ("a free agent signed that day waits for Dec 15", "2026-05-20", "standard", "2026-11-25", False),
+        ("a day the month lacks", "2026-08-31", "extension", "2027-02-10", False)):
+    a, b = team("AAA", 180.0, roster=14), team("BBB", 150.0, roster=14)
+    swap(a, b, [TradePlayer("Extended", 10.0, signed_date=signed, signed_via=via)],
+         [TradePlayer("Back", 10.0)])
+    vec = V(f"extension: {label}", a, b, date=day)
+    assert vec["legal"] is want and vec["violation_codes"] == ([] if want else ["RECENTLY_SIGNED"]), vec
+    vectors.append(vec)
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "
