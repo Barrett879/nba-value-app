@@ -854,6 +854,20 @@ SALARY_SUPPLEMENT: dict[str, dict[str, float]] = {
     # figures floored to the $636,435 two-way scale for clean display. Nick Smith
     # Jr. (LAL) and Tolu Smith (DET) each replaced a waived player -- see
     # data/roster_corrections.csv.
+    #
+    # 2026-27, one row. _fill_salaries_from_roster fills a BLANK from
+    # master_roster, but the live season's last-board carry runs first, and
+    # the boards through r66 (the 2026-12-19 slate) carried Blake Wesley at
+    # $14,077, one day of his LAC 10-day. IND signed him 2026-12-20, so the
+    # carry would have priced his Pacers row at $14K ("Paid $0.0M") on every
+    # nightly. This runs before the carry. $1,590,716 is master_roster's
+    # figure, COMPUTED (the $2,449,421 one-year-minimum charge over 113 of 174
+    # days; no source prints one), and tests/test_roster_salaries.py holds the
+    # two equal. ESPN's own figure wins the day the feed lists him, as for
+    # everyone here.
+    "2026-27": {
+        "blake wesley": 1_590_716,
+    },
     "2025-26": {
         "nick smith jr.": 636_435,
         "tolu smith": 636_435,
@@ -12091,8 +12105,9 @@ def special_trade_dates(rows) -> dict:
     trade for six months from the day it is signed (kind `extension`; spec
     7.7(c); trade_signing gives an extension no date), and it does not carry
     every free agent signed in season, whose three months run past Dec 15
-    (kind `signing`; it dates Porter Jr., Vincent and Thomas, not Peterson,
-    Wesley or Jaden Bradley's conversion). Until 2026-12-21 the extension rule
+    (kind `signing`; it dates Porter Jr., Vincent, Thomas, and since
+    2026-12-21 Peterson and Wesley, not Jaden Bradley's conversion; a row here
+    outranks it either way). Until 2026-12-21 the extension rule
     was in neither engine, and the site called Saddiq Bey to the Lakers a
     trade that works (Barrett, with Hoops Rumors' date: he cannot be traded
     until 2027-03-17). The file is Hoops Rumors' list, each row with the exact

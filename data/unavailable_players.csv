@@ -18,7 +18,9 @@
 #   retired  -> the player, his team or the league ANNOUNCED it. Not "expected
 #               to", not "considering", not unsigned-at-38.
 #   g_league -> he is on a named G League roster, or was waived on an Exhibit 10
-#               and reported to that team's affiliate.
+#               and reported to that team's affiliate, or signed an NBA G League
+#               contract, reported with a date, before a team is named (the
+#               league assigns him; name the team when it does).
 #   overseas -> a signing with a named club, reported with a date.
 #
 # since + source are REQUIRED: utils.unavailable_players() drops and logs any
@@ -44,6 +46,15 @@
 #   11/27 that ended 12/07, and the Memphis Hustle is where he played after MEM
 #   waived his Exhibit 10 on 9/28. That leaves NO nba_contract row on file, so
 #   tests/test_redraft_pool.py's nba_contract check skips rather than runs.
+# 2026-12-21: Blake Wesley removed (IND signed him 12/20; master_roster carries
+#   him). Haywood Highsmith and Monte Morris signed G League contracts 12/17.
+#   Dalano Banton's row moves overseas -> g_league (Shandong released him; the
+#   Texas Legends reacquired him 12/03). D'Angelo Russell (parted with the
+#   Shanghai Sharks, 12/07) and Mac McClung (Girona agreed to release him, 12/14)
+#   are removed: neither is under contract abroad now, so the overseas claim is
+#   false and both can be signed today (Hoops Rumors, both dates). So is John
+#   Konchar: he left Olympiacos (Hoops Rumors 2026-11-17, via Eurohoops) and is
+#   back in the U.S. unsigned (Hoops Rumors 2026-12-15, Marc Stein).
 player,reason,since,source,note
 Chris Paul,retired,2026-02-13,ESPN,"Announced on Instagram on the first day of All-Star weekend after 21 seasons; Adam Silver issued a league statement the same day. Waived by TOR hours earlier, which is incidental: the announcement is what confirms it. https://www.espn.com/nba/story/_/id/47920879/chris-paul-announces-retirement-nba-21-seasons"
 P.J. Tucker,retired,2026-05-07,NBC Sports,"Announced on his own Instagram, 14 seasons, 2021 title with MIL. https://www.nbcsports.com/nba/news/p-j-tucker-officially-retires-from-nba-after-14-seasons-won-title-with-2021-milwaukee-bucks"
@@ -59,8 +70,6 @@ Alondes Williams,g_league,2026-10-17,RotoWire,"WAS signed him to an Exhibit 10 o
 Bez Mbeng,g_league,2026-10-17,Hoops Rumors,"On the Sioux Falls Skyforce (MIA affiliate) roster; one MIA preseason game 10/4, no NBA regular-season games. Real position SG/guard, not SF/PF."
 Dariq Whitehead,g_league,2026-10-17,Hoops Rumors,"On the Oklahoma City Blue (OKC affiliate) roster; no 2026-27 NBA games."
 Kadary Richmond,g_league,2026-10-17,Hoops Rumors,"On the Cleveland Charge (CLE affiliate) roster; no 2026-27 NBA games. Real position guard, 6-6, not SF/PF."
-John Konchar,overseas,2026-10-22,Hoops Rumors,"Signed a two-year deal with Olympiacos (Greece / EuroLeague), his first time playing outside North America. https://www.hoopsrumors.com/2026/10/john-konchar-signs-with-olympiacos.html"
-D'Angelo Russell,overseas,2026-10-17,ESPN,"Signed with the Shanghai Sharks (CBA). Still PAID his exercised option as WAS dead money, which is why the salary row stays right while the availability was wrong."
 Sharife Cooper,overseas,2026-10-10,Eurohoops,"Signed with the Liaoning Flying Leopards (CBA); 5 CBA games played, zero 2026-27 NBA games."
 DaQuan Jeffries,overseas,2026-09-20,Eurohoops,"Signed with Besiktas (Turkey, BSL / EuroLeague)."
 Malaki Branham,g_league,2026-09-03,"workflow-verified 2026-10-30, two independent agents","Osceola Magic (NBA G League, Orlando Magic affiliate). Listed position SG. https://stats.gleague.nba.com/stats/commonallplayers?LeagueID=20&Season=2026-27&IsOnlyCurrentSeason=1"
@@ -86,7 +95,6 @@ TyTy Washington Jr.,g_league,2026-10-30,"workflow-verified 2026-10-30, two indep
 Curtis Jones,g_league,2026-10-30,"workflow-verified 2026-10-30, two independent agents","exact start date not established; status verified 2026-10-30. Cleveland Charge (NBA G League, Cavaliers affiliate). Listed position SG. https://cleveland.gleague.nba.com/roster"
 N'Faly Dante,g_league,2026-10-30,"workflow-verified 2026-10-30, two independent agents","exact start date not established; status verified 2026-10-30. Westchester Knicks (NBA G League, New York Knicks affiliate). Listed position C. https://en.wikipedia.org/wiki/Westchester_Knicks"
 Lawson Lovering,g_league,2026-12-07,"Basketball Reference + Hoops Rumors, checked 2026-12-10","Memphis Hustle (NBA G League, MEM affiliate), BACK THERE after his 10-day hardship contract with MEM (signed 2026-11-27) ended 2026-12-07 (BBRef /contracts/MEM.html, 'Ended December 7, 2026.'). He first went there when MEM waived his Exhibit 10 on 2026-09-28: Hoops Rumors counted four Hustle games by 2026-11-27, and BBRef's G League page shows 5 for 2026-27. No report dates his return. Corrected 2026-12-10 from an nba_contract row for his LAL two-way, which LAL waived on 2026-11-10, so it read as under contract for a month. Listed position C. https://www.basketball-reference.com/gleague/players/l/loverla01d.html"
-Blake Wesley,g_league,2026-11-08,Hoops Rumors,"San Diego Clippers (NBA G League, LAC affiliate): returned there when his 10-day hardship deal with LAC (signed 2026-10-29) expired, per Hoops Rumors on 2026-11-09. Corrected 2026-12-06 from an nba_contract row that said the 10-day expires 2026-11-07 and so went on reading as under contract for a month. Listed position SG. https://www.hoopsrumors.com/2026/11/l-a-notes-reaves-grimes-ingram-niederhauser.html"
 Nigel Hayes-Davis,overseas,2026-02-12,"workflow-verified 2026-10-30, two independent agents",Panathinaikos AKTOR Athens (Greek Basket League / EuroLeague). Listed position PF. https://www.paobc.gr/en/team/
 Joe Ingles,overseas,2026-05-19,"workflow-verified 2026-10-30, two independent agents",Melbourne United (Australian NBL). Listed position SF. https://nbl.com.au/teams/melbourne-united
 Xavier Tillman,overseas,2026-06-24,"workflow-verified 2026-10-30, two independent agents","Trabzonspor (Basketbol Super Ligi, Turkey), jersey #23. Listed position PF/C. https://en.wikipedia.org/wiki/Xavier_Tillman"
@@ -100,7 +108,6 @@ Johnny Juzang,overseas,2026-07-27,"workflow-verified 2026-10-30, two independent
 A.J. Lawson,overseas,2026-07-27,"workflow-verified 2026-10-30, two independent agents","Saski Baskonia (Kosner Baskonia) — Liga ACB / EuroLeague, Vitoria-Gasteiz, Spain. Listed position SG. https://www.acb.com/es/liga/equipos/kosner-baskonia-3"
 Lucas Williamson,overseas,2026-07-29,"workflow-verified 2026-10-30, two independent agents","PGE Start Lublin (Poland, PLK). Listed position SG. https://www.hoopsrumors.com/2026/10/nba-free-agents-who-signed-with-overseas-teams.html"
 Cole Anthony,overseas,2026-08-04,"workflow-verified 2026-10-30, two independent agents","Melbourne United (NBL, Australia). Listed position PG. https://www.espn.com/nbl/story?id=49533063&_slug_=nbl-team-melbourne-united-sign-former-nba-bucks-magic-player-cole-anthony"
-Mac McClung,overseas,2026-08-06,"workflow-verified 2026-10-30, two independent agents","Bàsquet Girona (FIATC Girona), Liga ACB / Spain. Listed position PG/SG. https://basquetgirona.com/jugador/mac-mcclung/"
 Lachlan Olbrich,overseas,2026-08-10,"workflow-verified 2026-10-30, two independent agents","Alvark Tokyo (B.League, Japan). Listed position PF/C. https://www.alvark-tokyo.jp/news/detail/team/id=24223"
 MarJon Beauchamp,overseas,2026-08-12,"workflow-verified 2026-10-30, two independent agents",FC Bayern Munich (EuroLeague / Germany). Listed position SF. https://www.basketball-reference.com/international/teams/bayern-muenchen/2027.html
 Mouhamadou Gueye,overseas,2026-08-13,"workflow-verified 2026-10-30, two independent agents","Valencia Basket (Spain — EuroLeague / Liga ACB), jersey #16. Listed position PF. https://www.valenciabasket.com/en/mo-gueye-completes-his-signing-with-valencia-basket"
@@ -110,7 +117,7 @@ Aaron Holiday,overseas,2026-08-19,"workflow-verified 2026-10-30, two independent
 Javonte Cooke,overseas,2026-08-21,"workflow-verified 2026-10-30, two independent agents","Beijing Royal Fighters (CBA, China) - No. 15. Listed position SG. https://sportando.basketball/javonte-cooke-firma-con-i-beijing-royal-fighters/"
 Isaiah Livers,overseas,2026-08-26,"workflow-verified 2026-10-30, two independent agents","Yokohama B-Corsairs (B.League, Japan). Listed position PF/SF. https://b-corsairs.com/news/team_20260826_2/"
 Thanasis Antetokounmpo,overseas,2026-09-01,"workflow-verified 2026-10-30, two independent agents",Aris Thessaloniki (Greek Basket League). Listed position PF/SF. https://en.wikipedia.org/wiki/Thanasis_Antetokounmpo
-Dalano Banton,overseas,2026-09-08,"workflow-verified 2026-10-30, two independent agents",Shandong Hi-Speed Kirin (Chinese CBA). Listed position PG. https://www.basketball-reference.com/international/players/dalano-banton-1.html
+Dalano Banton,g_league,2026-12-03,Hoops Rumors 2026-12-03,"Texas Legends (NBA G League, DAL affiliate) reacquired him after Shandong (Chinese CBA) released him in November. Overseas with Shandong Hi-Speed Kirin from 2026-09-08. Listed position PG."
 Nick Smith Jr.,overseas,2026-09-13,"workflow-verified 2026-10-30, two independent agents","Real Madrid (Liga ACB / EuroLeague, Spain). Listed position SG. https://basketball.realgm.com/player/Nick-Smith-Jr/Summary/151487"
 Hunter Tyson,overseas,2026-09-21,"workflow-verified 2026-10-30, two independent agents","Maxima Roma (Italy, Lega Basket Serie A + EuroCup). Listed position SF/PF - listed ""Ala"". https://www.legabasket.it/protagonisti/squadre/2026/1762/maxima-roma"
 Kelly Olynyk,overseas,2026-10-03,"workflow-verified 2026-10-30, two independent agents","BC Roma (Italy, Lega Basket Serie A + EuroCup). Listed position C/PF. https://www.hoopsrumors.com/2026/10/kelly-olynyk-reportedly-expected-to-sign-with-bc-roma.html"
@@ -123,3 +130,5 @@ Brandon Clarke,retired,2026-05-11,"workflow-verified 2026-10-30, two independent
 Tre Scott,overseas,2026-07-14,Bamberg Baskets,"Trevon Scott; the roster file spells him Tre Scott (data/name_canon.csv). Signed with the BMA365 Bamberg Baskets (Germany / Basketball Bundesliga), announced 2026-07-14; Wikipedia lists him as their No. 13. https://bamberg.basketball/news/bma365-bamberg-baskets-verstaerken-sich-mit-trevon-scott"
 Nikola Djurisic,overseas,2026-03-18,Crvena zvezda,"Nikola Đurišić; the roster file spells him Nikola Djurisic (data/name_canon.csv). Signed with Crvena zvezda (Serbia / EuroLeague) until the end of 2027-28, on loan to Mega for 2026; Wikipedia lists him as their No. 23. https://kkcrvenazvezda.rs/news/nikola-djurisic-novi-igrac-crvene-zvezde"
 Max Shulga,overseas,2026-08-14,EuroLeague,"Signed a two-year contract with Real Madrid (Spain / Liga ACB and EuroLeague) on 2026-08-14, after a 2025-26 two-way with Boston. https://www.euroleaguebasketball.net/en/euroleague/news/max-shulga-swaps-the-nba-for-real-madrid/"
+Haywood Highsmith,g_league,2026-12-17,Hoops Rumors 2026-12-17,"Signed an NBA G League contract 2026-12-17 ('Haywood Highsmith Signs G League Contract'); expected to be traded to the Delaware Blue Coats (PHI affiliate), possibly the Cleveland Charge. Last NBA deal: PHX, waived 2026-10-17. Listed position SF/PF."
+Monte Morris,g_league,2026-12-17,Hoops Rumors 2026-12-17,"Signed an NBA G League contract 2026-12-17; joining the Iowa Wolves (MIN affiliate) per Jake Fischer via Hoops Rumors. Out of the NBA since 2025-11, last with Olympiacos (Greece). Listed position PG."

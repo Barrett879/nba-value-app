@@ -51,7 +51,7 @@ Mouhamed Gueye,to_in,2.41,Atlanta exercised his $2.41M team option for 2026-27
 Karlo Matkovic,to_in,2.3,New Orleans exercised his $2.3M team option for 2026-27
 Craig Porter Jr.,to_in,2.41,Cleveland exercised his $2.41M team option for 2026-27
 Trayce Jackson-Davis,to_in,2.41,Toronto exercised his $2.41M team option for 2026-27
-D'Angelo Russell,po_in,5.97,"exercised his $5,969,250 player option to stay in Washington; reported variously as $5.96M/$5.97M and it is NOT a round $6.0M. Traded to MEM 7/8/26 and waived 9/25/26: the waiver does not undo the exercise and MEM still pays it. Signed with the Shanghai Sharks (CBA) 10/17/26, so unavailable_players.csv governs his availability. re-verified 2026-11-19"
+D'Angelo Russell,po_in,5.97,"exercised his $5,969,250 player option to stay in Washington; reported variously as $5.96M/$5.97M and it is NOT a round $6.0M. Traded to MEM 7/8/26 and waived 9/25/26: the waiver does not undo the exercise and MEM still pays it. Signed with the Shanghai Sharks (CBA) 10/17/26 and parted with them 12/07/26 (Hoops Rumors, via Eurohoops), so since 2026-12-21 unavailable_players.csv has no row for him and he can be signed. re-verified 2026-11-19"
 Kentavious Caldwell-Pope,po_in,21.6,exercised his $21.6M player option to stay with Memphis
 Taurean Prince,po_in,3.82,exercised his $3.82M player option to stay with Milwaukee
 Jericho Sims,po_in,2.8,exercised his $2.8M player option to stay with Milwaukee

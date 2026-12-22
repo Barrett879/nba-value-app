@@ -109,6 +109,19 @@ def _rows(path: Path):
         if l.strip() and not l.lstrip().startswith("#"))
 
 
+def _arrival_role(signed: dict, abbr: str, key: str) -> str:
+    """The role of a player NEW to team `abbr` in this build.
+
+    A signing describes his arrival at the team he signed WITH, so `signed` is
+    keyed by (team, player) and only a row for `abbr` counts. Keyed by name
+    alone, Rui Hachimura's July signing with LAC made him a "New signing" in
+    Denver after the 2026-12-16 trade, and the crawlable /team/DEN page printed
+    a "Signed" chip for a player Denver got by trade.
+    """
+    t = signed.get((abbr, key))
+    return "Re-sign" if t == "resign" else "New signing" if t else "Under contract"
+
+
 def main() -> int:
     if not ROS.exists():
         raise SystemExit(
@@ -126,12 +139,14 @@ def main() -> int:
         for _p in _t.get("players", []):
             prev_on_team[(_abbr, _hard(_p["n"]))] = _p
 
-    # Offseason signings, for a player the old spine never had.
-    signed: dict[str, str] = {}
+    # Signings, for a player the old spine never had ON THIS TEAM, keyed by
+    # (team, player): see _arrival_role.
+    signed: dict[tuple[str, str], str] = {}
     if SIGNINGS.exists():
         for r in _rows(SIGNINGS):
             if r.get("player"):
-                signed[_hard(r["player"])] = (r.get("type") or "").strip().lower()
+                signed[((r.get("team") or "").strip().upper(), _hard(r["player"]))] = (
+                    (r.get("type") or "").strip().lower())
 
     # Men who are out of the league entirely cannot be "still unsigned"
     # either: that phrase means signable today.
@@ -306,10 +321,9 @@ def main() -> int:
                 carried += 1
             else:
                 # New to this team. His old role described a different roster,
-                # so it is not carried through a move.
-                t = signed.get(key)
-                role = ("Re-sign" if t == "resign"
-                        else "New signing" if t else "Under contract")
+                # so it is not carried through a move, and neither is a signing
+                # made with another team (_arrival_role).
+                role = _arrival_role(signed, abbr, key)
                 derived += 1
                 if any(k == key for (_a, k) in prev_on_team):
                     moved.append(name)

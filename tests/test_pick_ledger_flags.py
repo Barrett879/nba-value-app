@@ -1722,7 +1722,9 @@ def test_covered_counts_agree_with_covered_years():
         assert sorted(counts) == led["covered"], t
     # positive control: teams that hold two covering firsts in one year
     assert teams["HOU"]["covered_count"]["2029"] == 2      # own + DAL share
-    assert teams["DEN"]["covered_count"]["2031"] == 2      # own + CLE
+    # CLE 2031 + TOR 2031; LAC's own is forfeited, and CLE's came from DEN in the
+    # Gordon trade (2026-12-16), which is why this control named DEN until then
+    assert teams["LAC"]["covered_count"]["2031"] == 2
 
 
 def test_builder_counts_each_covering_first(tmp_path):

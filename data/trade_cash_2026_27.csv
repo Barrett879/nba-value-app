@@ -7,19 +7,20 @@
 # https://www.hoopsrumors.com/2026/08/cash-sent-received-in-nba-trades-for-2026-27.html
 # Checked against Hoops Rumors' 2026 offseason and 2026/27 in-season trade logs
 # (same author, so not an independent source). The Nets-Pelicans trade of
-# 2026-12-11 moved no cash.
+# 2026-12-11 moved no cash, and neither did the Nuggets-Clippers trade of
+# 2026-12-16 (Hoops Rumors' trade post and in-season tracker, CBS, SI).
 # verified_as_of: 2026-12-15
 # All 30 teams are listed; a $0 row is a claim that the tracker lists nothing.
 # Sent and received each total $18.91M (tests/test_trade_cash.py closes it).
 # The totals reset when the 2027-28 league year opens on July 1, 2027; that
 # season needs its own file (docs/season_rollover.md). Denver: the tracker
-# notes it cannot SEND cash while over the second apron. The engine does NOT
-# refuse that on its own: as of 2026-12-15 Denver's committed tax-basis
-# salary ($218.137M, cache/team_pages.json) is under the $221.686M second
-# apron, so a Denver trade sending cash reads as legal, with a
-# HARDCAP_APRON2_CASH note that on its published apron-basis salary ($224.8M,
-# data/apron_salaries_2026_27.csv) it is barred outright. APRON2_CASH refuses
-# it only once a trade takes Denver past $221.686M on tax basis.
+# noted it could not SEND cash while over the second apron, which it was on its
+# published apron-basis salary ($224.8M, 2026-09-14) until the Gordon trade of
+# 2026-12-16 cut its committed salary to $209.2M (Hoops Rumors, citing Bobby
+# Marks: below the second apron since). That row is gone from
+# data/apron_salaries_2026_27.csv, so a Denver cash trade no longer carries the
+# 'barred outright' wording; APRON2_CASH still refuses one that takes Denver
+# past $221.686M on tax basis.
 # Until 2026-12-15 the Trade Machine started every team at $0 sent and never
 # checked the receiving side at all.
 team,sent_M,received_M,deals

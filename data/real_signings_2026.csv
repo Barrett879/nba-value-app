@@ -34,9 +34,10 @@
 #  * Isaiah Crawford's row DELIBERATELY disagrees with BBRef's filed 2yr/$5.11M.
 #    This file records the deal AS REPORTED, because the model is scored on a
 #    prediction made before the signing. Do not 'correct' it.
-#  * Scope is still OFFSEASON. Deals signed after the 2026-10-20 opener (Plumlee
-#    SAC 11-11, Orlando Robinson CHI 11-13) are IN-SEASON and deliberately absent;
-#    a post-opener signing is not an offseason signing.
+#  * Scope WAS offseason only, and Plumlee (SAC 11-11) and Orlando Robinson (CHI
+#    11-13) stay absent. From 2026-11-25 an in-season signing to a standard deal
+#    is added, dated to the day, because the Trade Machine reads its date
+#    (Porter Jr., Vincent, Thomas, Peterson, Wesley); 10-days and two-ways are not.
 #  * 23 rows are TWO-WAY deals. 10 reach scripts/compare_signings.py, where a
 #    $678,882 league-scale figure passes both accuracy tests automatically and
 #    lifts the within-$4M rate by ~2.2pp. That is an accuracy-REPORTING issue,
@@ -344,3 +345,5 @@ Cam Thomas,UTA,2,5.39,2.18,new,2026-11-30,"Hoops Rumors 2026-11-30 ('Jazz Sign C
 # negotiated deal the model can be scored against, and neither holds a roster
 # spot, so the Trade Machine has no card to apply a signing date to. A
 # rest-of-season deal for either would be a row, dated to the day.
+Drew Peterson,CHI,2,4.51,1.75,new,2026-12-13,"Hoops Rumors 2026-12-13 ('Bulls Sign Drew Peterson To Non-Guaranteed Contract') and its 2026-12-18 list 'NBA Players Who Can't Be Traded This Season' (team option); BBRef /contracts/CHI.html ('Signed 2-yr/$4.5M contract December 13, 2026.'); Fanspo agrees","Two years at the MINIMUM. 2026-27 is NON-GUARANTEED: $1,750,018, pro-rated from the signing date, guaranteed if he is still under contract through 2027-01-07. 2027-28 is a TEAM OPTION at $2,756,912. total_M 4.51 is the two SUMMED, as for Cam Thomas. Added 2026-12-21."
+Blake Wesley,IND,1,1.59,1.59,new,2026-12-20,"Hoops Rumors 2026-12-20 (the Pacers' release: formally signed Sunday 12/20 after Rick Carlisle announced it 12/19); SI 2026-12-19 for the length ('a one-year deal that is non-guaranteed'); CBS Pacers transactions 2026-12-20","The pro-rated veteran's minimum, NON-GUARANTEED, rest of season. 1.59 is COMPUTED, not reported: the $2,449,421 one-year-minimum cap charge over 113 of 174 days, the method that reproduces BBRef's Plumlee and Vincent figures. signed_date is the formal day, not the 12-19 announcement. Added 2026-12-21."

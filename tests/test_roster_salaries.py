@@ -304,3 +304,24 @@ def test_the_fill_runs_before_the_dropna_that_deletes_the_unpriced():
     # the live season's drop of the unpriced (a $0 included since 2026-12-11)
     drop = UTILS.index('stats = stats[pd.to_numeric(stats["salary"], errors="coerce").fillna(0) > 0]')
     assert fill < drop, "the fill now runs after the rows it was meant to save"
+
+
+# ── the current season's hand supplement ─────────────────────────────────────
+
+def test_the_current_season_supplement_agrees_with_master_roster():
+    """utils.SALARY_SUPPLEMENT[SEASONS[0]] runs BEFORE the last-board carry, so a
+    row there outranks a stale carried figure: Blake Wesley's one-day $14,077
+    from his LAC 10-day rode every board through r66 although IND signed him
+    2026-12-20. It is a second hand-kept copy of a master_roster salary, so the
+    two must agree to the dollar or one of them is wrong."""
+    from utils import SALARY_SUPPLEMENT
+    ni = _index()
+    bad = [(n, v, ni.get(n)) for n, v in SALARY_SUPPLEMENT.get(SEASONS[0], {}).items()
+           if ni.get(n) is None or abs(float(ni.get(n)) - float(v)) > 0.5]
+    assert not bad, f"supplement rows master_roster does not price the same: {bad}"
+
+
+def test_the_supplement_runs_before_the_last_board_carry():
+    sup = UTILS.index("supplement = SALARY_SUPPLEMENT.get(season, {})")
+    carry = UTILS.index("_last_known_salaries(season, playoffs)")
+    assert sup < carry, "the last-board carry now outranks the hand supplement"

@@ -160,12 +160,12 @@ DAL,Marcus Sasser,1,1,guaranteed,2026-27,2026:G,Marcus Sasser
 DAL,Naji Marshall,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Naji Marshall
 DAL,Tobi Lawal,1,0,two_way,2026-27,2026:W,Tobi Lawal
 DEN,Christian Braun,5,5,guaranteed,2030-31,2026:G|2027:G|2028:G|2029:G|2030:G,Christian Braun
-DEN,Aaron Gordon,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Aaron Gordon
+LAC,Aaron Gordon,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Aaron Gordon
 DEN,Jamal Murray,3,3,guaranteed,2028-29,2026:G|2027:G|2028:G,Jamal Murray
 DEN,DaRon Holmes II,2,1,team_option,2027-28,2026:G|2027:T,DaRon Holmes II
 DEN,Nikola Jokic,2,1,player_option,2027-28,2026:G|2027:P,Nikola Jokic
 DEN,Spencer Jones,2,2,guaranteed,2027-28,2026:G|2027:G,Spencer Jones
-DEN,Zeke Nnaji,2,1,player_option,2027-28,2026:G|2027:P,Zeke Nnaji
+LAC,Zeke Nnaji,2,1,player_option,2027-28,2026:G|2027:P,Zeke Nnaji
 DEN,Cameron Johnson,1,1,guaranteed,2026-27,2026:G,Cameron Johnson
 DEN,Julian Strawther,1,1,guaranteed,2026-27,2026:G,Julian Strawther
 DEN,K.J. Simpson,1,0,two_way,2026-27,2026:W,K.J. Simpson
@@ -235,6 +235,7 @@ IND,Kelly Oubre Jr.,2,2,guaranteed,2027-28,2026:G|2027:G,Kelly Oubre Jr.
 IND,Obi Toppin,2,2,guaranteed,2027-28,2026:G|2027:G,Obi Toppin
 IND,Pascal Siakam,2,2,guaranteed,2027-28,2026:G|2027:G,Pascal Siakam
 IND,Quenton Jackson,2,1,non_guaranteed,2027-28,2026:G|2027:N,Quenton Jackson
+IND,Blake Wesley,1,0,non_guaranteed,2026-27,2026:N,
 IND,Ben Sheppard,1,1,guaranteed,2026-27,2026:G,Ben Sheppard
 IND,Ethan Thompson,1,0,two_way,2026-27,2026:W,Ethan Thompson
 IND,Jalen Slawson,1,0,two_way,2026-27,2026:W,Jalen Slawson
@@ -250,11 +251,11 @@ LAC,Cam Christie,1,0,two_way,2026-27,2026:W,Cameron Christie
 LAC,Darius Garland,2,2,guaranteed,2027-28,2026:G|2027:G,Darius Garland
 LAC,Isaiah Jackson,2,2,guaranteed,2027-28,2026:G|2027:G,Isaiah Jackson
 LAC,Nick Martinelli,1,0,two_way,2026-27,2026:W,Nick Martinelli
-LAC,Rui Hachimura,2,1,team_option,2027-28,2026:G|2027:T,Rui Hachimura
+DEN,Rui Hachimura,2,1,team_option,2027-28,2026:G|2027:T,Rui Hachimura
 LAC,Brook Lopez,1,1,guaranteed,2026-27,2026:G,Brook Lopez
-LAC,Derrick Jones Jr.,1,1,guaranteed,2026-27,2026:G,Derrick Jones Jr.
+DEN,Derrick Jones Jr.,1,1,guaranteed,2026-27,2026:G,Derrick Jones Jr.
 TOR,Kawhi Leonard,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Kawhi Leonard
-LAC,Kris Dunn,1,1,guaranteed,2026-27,2026:G,Kris Dunn
+DEN,Kris Dunn,1,1,guaranteed,2026-27,2026:G,Kris Dunn
 SAC,Sean Pedulla,1,0,two_way,2026-27,2026:W,Sean Pedulla
 LAL,Austin Reaves,4,3,player_option,2029-30,2026:G|2027:G|2028:G|2029:P,Austin Reaves
 LAL,Cameron Carr,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Cameron Carr

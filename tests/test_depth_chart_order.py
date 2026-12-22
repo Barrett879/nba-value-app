@@ -370,7 +370,8 @@ def test_the_conditional_rows_actually_resolve():
     ("PHX", "Oso Ighodaro", 1, "force start"),
     ("UTA", "Jaxson Hayes", 2, "asked for C2 specifically"),
     # the incumbents each had to move down, or two pins would share one slot
-    ("LAC", "Kris Dunn", 2, "was SG1 before Ingram"),
+    # (Kris Dunn LAC SG2 was one until LAC traded him to DEN on 2026-12-16; see
+    # test_a_pin_leaves_with_the_player)
     ("PHX", "Khaman Maluach", 2, "was C1 before Ighodaro"),
     ("LAL", "Ziaire Williams", 2, "moved to SF where Thybulle is already 1"),
     # 2026-12-01
@@ -387,7 +388,8 @@ def test_the_second_batch_pins(pins, team, player, rank, why):
     # descending PRINTED Barrett Score, read off the live render 2026-11-30
     ("CHA", "PF", ["Naz Reid", "Grant Williams", "Tidjane Salaun", "Hannes Steinbach"]),
     ("MIA", "PG", ["Davion Mitchell", "Ryan Conwell", "Dru Smith", "Tre Donaldson"]),
-    ("SAC", "C", ["Domantas Sabonis", "Maxime Raynaud", "Dylan Cardwell", "Mason Plumlee"]),
+    # Mason Plumlee was C4 until SAC waived him 2026-12-07; his pin went with him
+    ("SAC", "C", ["Domantas Sabonis", "Maxime Raynaud", "Dylan Cardwell"]),
     ("GSW", "PG", ["Stephen Curry", "De'Anthony Melton", "Brandon Williams", "L.J. Cryer"]),
     ("PHX", "PF", ["Miles Bridges", "Ryan Dunn", "Drew Timme", "Koa Peat", "Rasheer Fleming"]),
     ("MEM", "PF", ["Cameron Boozer", "Taylor Hendricks", "G.G. Jackson",
@@ -396,6 +398,20 @@ def test_the_second_batch_pins(pins, team, player, rank, why):
 def test_a_resorted_column_is_pinned_in_order(pins, team, col, order):
     got = [pins.get((team, n)) for n in order]
     assert got == list(range(1, len(order) + 1)), f"{team} {col}: {dict(zip(order, got))}"
+
+
+@pytest.mark.parametrize("team,player,gone", [
+    ("LAC", "Kris Dunn", "traded to DEN 2026-12-16"),
+    ("SAC", "Mason Plumlee", "waived 2026-12-07"),
+])
+def test_a_pin_leaves_with_the_player(pins, team, player, gone):
+    """A pin is removed in the round that moves the player, as Orlando
+    Robinson's CHI C3 was on 2026-11-28. One left behind after a WAIVER is
+    invisible to test_every_pinned_player_is_on_that_roster, because a waived
+    player keeps a free_agent row under the team that cut him (Plumlee, SAC);
+    one left behind after a trade fails there too (Dunn has no LAC row), and
+    is listed here so the two removals read together."""
+    assert (team, player) not in pins, f"{team} {player} is still pinned ({gone})"
 
 
 def test_the_suns_resort_overwrote_the_force_last(pins):

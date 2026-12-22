@@ -85,10 +85,11 @@ HOOPS_RUMORS = {
 COMPUTED_UNTIL = {"Saddiq Bey", "Pelle Larsson", "Stephen Curry", "Payton Pritchard",
                   "Blake Wesley"}
 
-# Signed, and on Hoops Rumors' list, but not yet on our roster on 2026-12-21:
-# their rows wait for their cards (the page joins per team). Each must really
-# be missing, so this empties as the roster catches up.
-NOT_ON_OUR_ROSTER_YET = {("Drew Peterson", "CHI"), ("Blake Wesley", "IND")}
+# Signed, and on Hoops Rumors' list, but not yet on our roster: such a row
+# waits for its card (the page joins per team). Each must really be missing,
+# so this empties as the roster catches up. Empty since 2026-12-21, when the
+# December catch-up added Drew Peterson (CHI) and Blake Wesley (IND).
+NOT_ON_OUR_ROSTER_YET = set()
 
 
 def test_the_file_is_the_hoops_rumors_list():

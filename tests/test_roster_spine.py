@@ -460,3 +460,34 @@ def test_every_rostered_player_reaches_a_trade_card(master):
     missing = sorted(master[k][2] for k in master if k not in shown)
     assert not missing, (
         f"{len(missing)} rostered player(s) on no trade card: {missing[:12]}")
+
+
+# ── a role describes the arrival at THAT team ────────────────────────────────
+
+def _spine_builder():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_brs_role", BUILDER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_a_signing_with_another_team_is_not_an_arrival_role():
+    """Rui Hachimura signed with LAC in July and was traded to DEN on
+    2026-12-16. Keyed by name alone, the builder made him a Denver "New
+    signing", and /team/DEN printed a "Signed" chip for a player it got by
+    trade."""
+    mod = _spine_builder()
+    signed = {("LAC", "ruihachimura"): "ufa", ("IND", "blakewesley"): "new",
+              ("NYK", "joshhart"): "resign"}
+    assert mod._arrival_role(signed, "DEN", "ruihachimura") == "Under contract"
+    assert mod._arrival_role(signed, "LAC", "ruihachimura") == "New signing"
+    assert mod._arrival_role(signed, "IND", "blakewesley") == "New signing"
+    assert mod._arrival_role(signed, "NYK", "joshhart") == "Re-sign"
+    assert mod._arrival_role(signed, "BOS", "nobody") == "Under contract"
+
+
+def test_the_builder_derives_every_arrival_role_through_that_rule():
+    src = BUILDER.read_text(encoding="utf-8")
+    assert "role = _arrival_role(signed, abbr, key)" in src
+    assert "signed.get(key)" not in src, "a name-only signing lookup is back"

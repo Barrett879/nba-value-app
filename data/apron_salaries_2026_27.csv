@@ -42,12 +42,23 @@
 # All figures from hoopsrumors.com per-team "NBA 2026 Offseason Check-In" pages,
 # read from raw HTML. asof = the page's JSON-LD dateModified, not its byline,
 # because these pages are edited after publication.
+#
+# 2026-12-21: the DEN row is REMOVED. It read $224.8M, above the second apron
+# by $3.2MM (page dated 2026-09-14), and predates the Gordon trade, official
+# 2026-12-16, which cut Denver's committed salary by $8.9M and sent Aaron
+# Gordon's $1.68M of unlikely incentives to LAC; Hoops Rumors, citing Bobby
+# Marks, reports Denver below the second apron since. Left in, it told every
+# Denver trade it was over the second apron and barred outright. Nobody has
+# published a post-trade apron-basis figure, so Denver now reads as nobody
+# having looked, which is true. Other rows predate in-season trades too (OKC
+# and SAC 2026-11-08; PHX and NOP 2026-12-03; BKN and NOP 2026-12-11): their
+# figures are pre-trade, and whether any of those teams crossed an apron was
+# not re-checked.
 team,tax_M,apron_M,combined,asof,note
 ATL,196.3,197.7,,2026-09-09,
 BKN,160.0,160.0,1,2026-08-17,
 BOS,198.7,198.7,1,2026-08-20,
 CLE,209.0,209.0,1,2026-09-17,page also states below hard cap by $45K
-DEN,219.2,224.8,,2026-09-14,ABOVE THE SECOND APRON. Page states Operating over the second tax apron ($221.7MM) and above second apron by $3.2MM. A 2026-10-17 piece (never edited) calls Denver the only team operating over the second apron and describes the 14-standard roster we model.
 DET,154.3,154.3,1,2026-09-27,
 GSW,220.8,221.3,,2026-09-12,
 IND,206.3,206.8,,2026-08-13,

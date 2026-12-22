@@ -16,10 +16,11 @@
 #   alt_when_out   = the player whose absence activates alt_pos
 #
 # The conditional pair exists because a rotation changes shape when a specific
-# player is missing: Draymond Green slides to centre only while Porzingis is
-# out, and Derrick Jones Jr. to small forward only while Ingram is out. Keying
+# player is missing: Draymond Green slid to centre only while Porzingis was
+# out, and Derrick Jones Jr. to small forward only while Ingram was out. Keying
 # it to the injury feed rather than a date means it reverts on its own the day
-# they are back, with nothing to remember.
+# they are back, with nothing to remember. Both pairs are gone (Green's
+# 2026-11-23, Jones's 2026-11-30, both below); the mechanism stays.
 #
 # Set 2026-10-20 at Barrett's direction.
 #

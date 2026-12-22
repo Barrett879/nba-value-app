@@ -7,8 +7,8 @@
 #   team   = correct 3-letter team abbreviation
 #   note   = free text, ignored by the build
 #
-# Lines starting with # are ignored. (Rui Hachimura is NOT listed here - the stats
-# feed already has him correctly on LAL; the bug was a stale current-team elsewhere.)
+# Lines starting with # are ignored. (Rui Hachimura was NOT listed here in 2026-06: the
+# stats feed had him correctly on LAL; the bug was a stale current-team elsewhere.)
 # 2026-11-28: WIRED INTO THE BOARD, and filled for the first time. Until today
 # this file was header-only and read ONLY by four offseason scripts
 # (build_fa_board, export_fa_spreadsheet, build_ensemble_pool,
@@ -78,17 +78,16 @@
 # for ORL on 2026-12-02 and the feed reads ORL). Dejounte Murray's row STAYS until
 # check 2 shows the feed at PHX: on 2026-12-04 the feed still read NOP for him,
 # though the league had made the trade official on 2026-12-03.
+# 2026-12-21: eight rows deleted on check_board_teams' word. Seven it calls
+# "agrees, so the row is redundant" (Drew Timme, Jalen Wilson, Tobias Harris, and
+# the 12-11 trade's Porter Jr., Mann, Murphy and Poole); Kevin McCullar Jr.'s was
+# unusable once TOR waived him 12/19 (a free agent's team is the rights holder).
+# Blake Wesley's LIVE row is added: IND signed him 12/20, and the feed reads LAC,
+# his October 10-day, until he plays for IND. Delete it when check 2 says so.
 player,team,note
 Ariel Hukporti,PHI,"zero 2026-27 games; board carries his 2025-26 NYK row. Signed with PHI as a free agent 2026-07-06 per master_roster."
 Ben Simmons,SAC,"zero 2026-27 games; board carries a 2024-25 LAC row. Signed SAC 2026-09-07, 1yr minimum. CAVEAT: that deal was fully non-guaranteed and master_roster's own note says re-check before opening night, which has passed and was not done. SAC is still far closer than LAC either way."
-Drew Timme,PHX,"zero 2026-27 games; board carries his 2025-26 LAL row. Claimed off waivers by PHX 2026-10-19 after MIN released him, Exhibit 10 converted to a two-way."
-Jalen Wilson,ATL,"zero 2026-27 games; board carries his 2025-26 BKN row. On an ATL two-way signed 2026."
 Julian Phillips,HOU,"zero 2026-27 games; board carries his 2025-26 MIN row. Converted to a HOU two-way 2026-10-19 after MIN declined his team option."
 Kam Jones,MIL,"zero 2026-27 games; board carries his 2025-26 IND row. Traded IND to CHI on draft night, waived, signed a MIL two-way about 2026-07-04."
-Kevin McCullar Jr.,TOR,"zero 2026-27 games; board carries his 2025-26 NYK row. Moved NYK to TOR, verified 2026-11-19 from BBRef per-team payroll notes (NYK reads Ended October 23 2026 with no table row; TOR carries his two-way)."
-Tobias Harris,SAS,"zero 2026-27 games; board carries his 2025-26 DET row. Signed the full non-taxpayer MLE with SAS in July 2026, 2yr about $30.8M."
 Sean Pedulla,SAC,"zero 2026-27 games; board carries his 2025-26 LAC row since 2026-12-11, when finished seasons began keeping unpriced players. On a SAC two-way per master_roster, verified 2026-11-19 from BBRef per-team payroll notes."
-Michael Porter Jr.,NOP,"traded BKN to NOP in the Porter Jr.-for-Murphy trade, official 2026-12-11 (Hoops Rumors). Live row: the stats feed lists BKN until the league processes the trade. Delete once check_board_teams shows the feed at NOP."
-Terance Mann,NOP,"traded BKN to NOP in the Porter Jr.-for-Murphy trade, official 2026-12-11 (Hoops Rumors). Live row: the stats feed lists BKN until the league processes the trade. Delete once check_board_teams shows the feed at NOP."
-Trey Murphy III,BKN,"traded NOP to BKN in the Porter Jr.-for-Murphy trade, official 2026-12-11 (Hoops Rumors). Live row: the stats feed lists NOP until the league processes the trade. Delete once check_board_teams shows the feed at BKN."
-Jordan Poole,BKN,"traded NOP to BKN in the Porter Jr.-for-Murphy trade, official 2026-12-11 (Hoops Rumors). Live row: the stats feed lists NOP until the league processes the trade. Delete once check_board_teams shows the feed at BKN."
+Blake Wesley,IND,"signed by IND 2026-12-20 (Hoops Rumors; CBS), rest of season. Live row: the stats feed lists LAC, his October 10-day, until he plays for IND. Delete once check_board_teams shows the feed at IND."

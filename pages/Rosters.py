@@ -194,9 +194,10 @@ def _payload(today: str) -> str:
     #
     # A row may carry alt_pos + alt_when_out, which swaps the position only
     # while the named player is listed OUT. Keyed to the injury feed rather
-    # than a date so it reverts by itself the day he is back: Draymond Green is
-    # a centre only while Porzingis is out, Derrick Jones Jr. a small forward
-    # only while Ingram is out.
+    # than a date so it reverts by itself the day he is back: Draymond Green
+    # was a centre only while Porzingis was out, Derrick Jones Jr. a small
+    # forward only while Ingram was out. Both pairs are gone (2026-11-23 and
+    # 2026-11-30); the mechanism stays for the next one.
     # utils.position_overrides() is the single copy of this loader, shared with
     # the board and, since 2026-11-13, with Rankings / Free Agent Class / Team
     # Analysis, which had not been applying the file at all. It resolves the
