@@ -495,8 +495,9 @@ def test_every_pinned_player_is_on_that_roster(pins):
     ("MIL", "Ousmane Dieng", 3, "Dieng above Nance"),
     ("LAL", "Jake LaRavia", 1, "start Jake over Mamu"),
     ("MEM", "Zach Edey", 1, "EDEY OVER STEWART"),
-    # ("NOP", "Saddiq Bey", 2, "Bey over Mathurin"): removed 2026-12-21 with every
-    # other NOP pin, "reset all Pelicans" (test_the_west_batch_removals)
+    # ("NOP", "Saddiq Bey", 2, "Bey over Mathurin"): superseded 2026-12-21 by the
+    # resort of every NOP column, which pins him SF2 again on printed score
+    # (test_the_reset_columns_are_resorted)
 ])
 def test_the_december_10_pins(pins, team, player, rank, said):
     assert pins.get((team, player)) == rank, (
@@ -508,8 +509,10 @@ def test_the_men_they_pass_stay_unpinned(pins):
     freezes a player nobody asked about."""
     for key in (("NYK", "Landry Shamet"), ("MIL", "Pete Nance"),
                 ("LAL", "Sandro Mamukelashvili"), ("MEM", "Isaiah Stewart"),
-                ("NOP", "Bennedict Mathurin"), ("NOP", "Trey Murphy III")):
+                ("NOP", "Trey Murphy III")):
         assert key not in pins, key
+    # Bennedict Mathurin left this list on 2026-12-21: Barrett asked for every NOP
+    # column to be resorted, which pins the whole column, him included
 
 
 # Each column as the live render showed it on 2026-12-10 BEFORE this batch:
@@ -598,12 +601,65 @@ def test_the_west_batch_pins(pins, team, player, rank, said):
 
 
 def test_the_west_batch_removals(pins, cond_pins):
-    """"reset Clippers PGs" (Keaton Wagler's PG2 was the column's only pin),
-    "reset all Pelicans", and Ace Bailey's PF1 pin, which would have followed
-    him to SG and shared slot 1 with Darryn Peterson's."""
+    """Ace Bailey's PF1 pin, which would have followed him to SG and shared slot
+    1 with Darryn Peterson's. ("reset Clippers PGs" and "reset all Pelicans" were
+    first read as clearing pins; Barrett meant RESORT, which pins them in full:
+    test_the_reset_columns_are_resorted.)"""
     assert ("UTA", "Ace Bailey") not in pins
-    assert ("LAC", "Keaton Wagler") not in pins
-    assert not [k for k in list(pins) + list(cond_pins) if k[0] == "NOP"], "a NOP pin is back"
+    assert not [k for k in cond_pins if k[0] == "NOP"], "NOP has no conditional pin"
+
+
+# "when i say reset i mean resort" (Barrett, 2026-12-21): every column he said to
+# reset, pinned in full in descending PRINTED Barrett Score as read off the live
+# render that night, the 11-23 convention.
+RESORTED_1221 = [
+    ("LAC", "PG", ["Darius Garland", "Keaton Wagler", "Jalen Pickett"]),
+    ("NOP", "PG", ["Jeremiah Fears"]),
+    ("NOP", "SG", ["Jalen Green", "Bryce McGowens", "Herb Jones", "Terance Mann",
+                   "Jaron Pierre Jr.", "AJ Johnson"]),
+    ("NOP", "SF", ["Michael Porter Jr.", "Saddiq Bey", "Bennedict Mathurin"]),
+    ("NOP", "PF", ["Zion Williamson", "Trendon Watford", "Karlo Matkovic", "Julian Reese",
+                   "Malik Dia"]),
+    ("NOP", "C", ["Derik Queen", "Yves Missi", "DeAndre Jordan"]),
+    ("BOS", "PG", ["Derrick White", "Payton Pritchard", "Mike Conley", "Devin Carter"]),
+]
+
+
+@pytest.mark.parametrize("team,col,order", RESORTED_1221,
+                         ids=[f"{t}-{c}" for t, c, _ in RESORTED_1221])
+def test_the_reset_columns_are_resorted(pins, team, col, order):
+    got = [pins.get((team, n)) for n in order]
+    assert got == list(range(1, len(order) + 1)), f"{team} {col}: {dict(zip(order, got))}"
+
+
+def test_every_pelicans_player_is_pinned(pins):
+    """"reset all Pelicans" means the whole team, so nobody on a NOP standard or
+    two-way deal is left to the automatic order."""
+    rostered = [r["player"] for r in _commented(ROOT / "data" / "master_roster.csv")
+                if r["team"] == "NOP" and r["kind"] in ("standard", "two_way")]
+    assert rostered, "no NOP rows read"
+    assert not [n for n in rostered if ("NOP", n) not in pins], (
+        [n for n in rostered if ("NOP", n) not in pins])
+
+
+def test_the_resorted_columns_render_in_printed_score_order(pins, tmp_path):
+    """The point of a resort: `ord` (the sort key) had put Julian Reese (0.1)
+    second at NOP PF and Devin Carter (-0.2) above Mike Conley (10.2) at BOS PG.
+    The ord values below are the ones that produced those orders."""
+    pf = [P("Zion Williamson", ord=34.8, dord=pins.get(("NOP", "Zion Williamson")), gp=20),
+          P("Julian Reese", ord=9.0, dord=pins.get(("NOP", "Julian Reese")), gp=20),
+          P("Trendon Watford", ord=8.3, dord=pins.get(("NOP", "Trendon Watford")), gp=20),
+          P("Malik Dia", ord=-2.0, dord=pins.get(("NOP", "Malik Dia")), gp=20),
+          P("Karlo Matkovic", ord=5.4, dord=pins.get(("NOP", "Karlo Matkovic")),
+            iout=True, gp=20)]
+    assert run_order(pf, tmp_path) == [
+        "Zion Williamson", "Trendon Watford", "Julian Reese", "Malik Dia", "Karlo Matkovic"]
+    pg = [P("Derrick White", ord=22.0, dord=pins.get(("BOS", "Derrick White")), gp=25),
+          P("Payton Pritchard", ord=15.8, dord=pins.get(("BOS", "Payton Pritchard")), gp=25),
+          P("Devin Carter", ord=3.0, dord=pins.get(("BOS", "Devin Carter")), gp=10),
+          P("Mike Conley", ord=1.0, dord=pins.get(("BOS", "Mike Conley")), gp=15)]
+    assert run_order(pg, tmp_path) == [
+        "Derrick White", "Payton Pritchard", "Mike Conley", "Devin Carter"]
 
 
 @pytest.mark.parametrize("team,player,want", [

@@ -232,6 +232,18 @@
 #                                          full season, which puts Devin Carter
 #                                          above Mike Conley). Left as is.
 # The rest of the batch is positions (position_overrides.csv).
+# 2026-12-21, later the same night: "when i say reset i mean resort". The West
+# batch's "reset Clippers PGs" and "reset all Pelicans" had been read as CLEARING
+# pins, and the East batch's "reset Celtics PGs" as nothing to clear. All three are
+# RESORTS: each column pinned in full in descending PRINTED Barrett Score, as read
+# off the live render that night, the 11-23 and 11-30 convention. LAC PG: Garland
+# (OUT, so he takes his slot back when he returns), Wagler, Pickett. NOP, every
+# column: PG Fears; SG Green, McGowens, Herb Jones, Mann, Pierre, AJ Johnson; SF
+# Porter Jr., Bey, Mathurin; PF Zion, Watford, Matkovic, Reese, Dia; C Queen,
+# Missi, Jordan. BOS PG: White, Pritchard, Conley, Carter. Each was automatic, and
+# the automatic order sorts on `ord` (the last season over the minutes floor), not
+# on the printed score: that is what had put Julian Reese (0.1) second at NOP PF
+# and Devin Carter (-0.2) above Mike Conley (10.2).
 team,player,rank,note,when_out,when_active
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so orderD places him at the end meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
@@ -409,3 +421,28 @@ PHX,Dejounte Murray,1,"force start at PG, 2026-12-21 at Barrett's request"
 MEM,Scotty Pippen Jr.,1,"starts at PG while Ty Jerome is out, 2026-12-21 at Barrett's request",Ty Jerome,
 BKN,Egor Demin,1,"starts at PG over Jordan Poole while Mikel Brown Jr. is out, 2026-12-21 at Barrett's request",Mikel Brown Jr.,
 IND,T.J. McConnell,2,"second at PG, above Blake Wesley, while Quenton Jackson is out, 2026-12-21 at Barrett's request",Quenton Jackson,
+LAC,Darius Garland,1,"PG1 as of 2026-12-21 (29.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+LAC,Keaton Wagler,2,"PG2 as of 2026-12-21 (9.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+LAC,Jalen Pickett,3,"PG3 as of 2026-12-21 (1.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Jeremiah Fears,1,"PG1 as of 2026-12-21 (20.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Jalen Green,1,"SG1 as of 2026-12-21 (14.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Bryce McGowens,2,"SG2 as of 2026-12-21 (9.4); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Herb Jones,3,"SG3 as of 2026-12-21 (7.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Terance Mann,4,"SG4 as of 2026-12-21 (0.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Jaron Pierre Jr.,5,"SG5 as of 2026-12-21 (0.3); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,AJ Johnson,6,"SG6 as of 2026-12-21 (0.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Michael Porter Jr.,1,"SF1 as of 2026-12-21 (26.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Saddiq Bey,2,"SF2 as of 2026-12-21 (17.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Bennedict Mathurin,3,"SF3 as of 2026-12-21 (-0.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Zion Williamson,1,"PF1 as of 2026-12-21 (34.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Trendon Watford,2,"PF2 as of 2026-12-21 (8.3); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Karlo Matkovic,3,"PF3 as of 2026-12-21 (5.4); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Julian Reese,4,"PF4 as of 2026-12-21 (0.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Malik Dia,5,"PF5 as of 2026-12-21 (-2.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Derik Queen,1,"C1 as of 2026-12-21 (17.9); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Yves Missi,2,"C2 as of 2026-12-21 (7.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,DeAndre Jordan,3,"C3 as of 2026-12-21 (2.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+BOS,Derrick White,1,"PG1 as of 2026-12-21 (22.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+BOS,Payton Pritchard,2,"PG2 as of 2026-12-21 (15.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+BOS,Mike Conley,3,"PG3 as of 2026-12-21 (10.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+BOS,Devin Carter,4,"PG4 as of 2026-12-21 (-0.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
