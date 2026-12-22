@@ -805,7 +805,7 @@ def _per_game_lookup(season_key, playoffs=False):
         if src is None or getattr(src, "empty", True) or "PTS" not in getattr(src, "columns", []):
             src = bref_box_scores_on_disk(season_key, True)
     else:
-        art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v58.json")
+        art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v59.json")
         if art.exists():
             try:
                 _d = json.loads(art.read_text())
@@ -856,7 +856,7 @@ def _per_game_meta(season_key):
     rendered at zero width. A cached function that mutates a global is a
     function whose work silently stops happening.
     """
-    art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v58.json")
+    art = _dc_path(f"per_game_{season_key.replace('-', '_')}_v59.json")
     if art.exists():
         try:
             return json.loads(art.read_text()).get("_meta") or {}

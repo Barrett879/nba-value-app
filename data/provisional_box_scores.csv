@@ -175,7 +175,7 @@ season,game_date,team,opponent,team_gp_after,player,min,pts,fga,fta,reb,ast,tov,
 2026-27,2026-12-21,MEM,NOP,31,Isaiah Stewart,21,12,8,2,5,0,0,0,3,1,4,1,ESPN box score API
 2026-27,2026-12-21,MEM,NOP,31,Scotty Pippen Jr.,17,0,6,0,3,2,2,0,1,0,3,3,ESPN box score API
 2026-27,2026-12-21,MEM,NOP,31,Javon Small,14,10,7,0,4,1,1,1,0,3,1,0,ESPN box score API
-2026-27,2026-12-21,MEM,NOP,31,TEAM,,102,84,19,54,29,23,9,7,14,40,18,"ESPN published totals (checksum row, never merged)"
+2026-27,2026-12-21,MEM,NOP,31,TEAM,,102,84,19,54,29,24,9,7,14,40,18,"ESPN published totals (checksum row, never merged)"
 2026-27,2026-12-21,NOP,MEM,31,Michael Porter Jr.,31,11,20,3,10,4,3,1,0,3,7,4,ESPN box score API
 2026-27,2026-12-21,NOP,MEM,31,Zion Williamson,29,8,5,4,3,0,3,3,1,0,3,4,ESPN box score API
 2026-27,2026-12-21,NOP,MEM,31,Yves Missi,23,7,6,2,6,0,1,1,2,5,1,1,ESPN box score API
