@@ -10005,6 +10005,96 @@ _PROV_COLS = (("MIN", "min"), ("PTS", "pts"), ("AST", "ast"), ("REB", "reb"),
               ("TOV", "tov"), ("PF", "pf"), ("FGA", "fga"), ("FTA", "fta"))
 
 
+def _provisional_blocks_in_feed(stats: "pd.DataFrame", by_team: dict) -> dict:
+    """Which provisional blocks the stat feed has already published.
+
+    `by_team` is {(team, game_date): rows}, as _merge_provisional_box_scores
+    groups the file. Returns {(team, game_date): why} for every block the feed
+    already counts. A block missing from the result is a game the feed has not
+    published yet, and the merge folds it in. `why` is one of:
+      "own"         the team's own count reaches the block's team_gp_after;
+      "opponent"    the other team's count shows the same game;
+      "later game"  a later game of the same team is published, and a team's
+                    games reach the feed in the order they were played.
+
+    WHY NOT THE TEAM'S OWN COUNT ALONE (2026-12-22). The frame has no column
+    for a team's games, so a team's count is read off its players: the most
+    games any one of them has played. That equals the team's count only while
+    somebody on the team has played every game. Cleveland, Indiana and Orlando
+    had nobody who had, so each read one game short, its newest game looked
+    unpublished, and the merge folded that game in a SECOND time. 32 players
+    came out a game over both the stat feed and Basketball-Reference (Mitchell
+    30 against 29, Siakam 29 against 28, Wesley 5 against 4), and the board
+    before had done the same to 29. scripts/check_board_gp.py reads a team the
+    same way and fails only a team ABOVE its schedule, so it passed. A game is
+    one event with two teams in it: the opponent's count settles it whenever
+    the opponent has an every-game player, and once a game is settled, every
+    earlier game of both teams is settled too.
+
+    What this still cannot settle, and so folds in as before: a game between
+    two teams that BOTH lack an every-game player, when no later game of
+    either team is settled. That is rare in December (3 teams of 30 lacked one
+    on 2026-12-22) and common by spring (13 of 30 by the end of 2025-26, 22 of
+    30 in 2024-25). A night run cannot use tonight's games to settle last
+    night's, since tonight's are unpublished.
+
+    A count that reads HIGH is the opposite failure. The NBA feed lists a
+    player traded mid-season under his new team with games from both, which
+    can put that team's count above its published games (Buddy Hield read 84
+    for PHI in 2023-24). The team's own unpublished game then reads as
+    published, as it always did, and now so does the opponent's side of the
+    same game; with the feed several days behind, "later game" carries that
+    back through earlier games. Both teams sit a game short until the feed
+    publishes it. Basketball-Reference frames file such a player under 2TM,
+    so they cannot read high this way.
+
+    A team_gp_after of 0 or blank (the fetcher writes 0 when ESPN gives no
+    record) never settles the other team's block.
+
+    Counts are read off the frame as the feed delivered it, before anything is
+    folded in, because the question is what the FEED has.
+    """
+    codes = stats["TEAM_ABBREVIATION"].dropna().unique()
+    feed_max = (pd.to_numeric(stats["GP"], errors="coerce")
+                .groupby(stats["TEAM_ABBREVIATION"]).max().to_dict())
+    blocks: dict = {}
+    for (team, gdate), grp in by_team.items():
+        try:
+            gp_after = int(float(grp[0].get("team_gp_after") or 0))
+        except ValueError:
+            continue
+        blocks[(team, gdate)] = (gp_after, (grp[0].get("opponent") or "").strip())
+
+    own: dict = {}
+    for team in {t for t, _ in blocks}:
+        c = feed_max.get(resolve_team_code(team, codes))
+        own[team] = float(c) if c is not None and c == c else 0.0
+    known = dict(own)            # the most games the feed is known to hold, by team
+
+    why: dict = {}
+    changed = True
+    while changed:
+        changed = False
+        for key, (gp_after, opp) in blocks.items():
+            if key in why:
+                continue
+            team, gdate = key
+            mirror = blocks.get((opp, gdate))
+            if own[team] >= gp_after:
+                reason = "own"
+            elif known[team] >= gp_after:
+                reason = "later game"
+            elif (mirror is not None and mirror[1] == team and mirror[0] > 0
+                  and known.get(opp, 0.0) >= mirror[0]):
+                reason = "opponent"
+            else:
+                continue
+            why[key] = reason
+            known[team] = max(known[team], float(gp_after))
+            changed = True
+    return why
+
+
 def _merge_provisional_box_scores(stats: "pd.DataFrame", season: str) -> "pd.DataFrame":
     """Fold hand-entered games into a per-game stat frame, where the real feed
     has not caught up yet. Returns the frame unchanged when it has."""
@@ -10050,23 +10140,36 @@ def _merge_provisional_box_scores(stats: "pd.DataFrame", season: str) -> "pd.Dat
     # minutes floor dropped far enough to show them.
     pending: dict = {}
     added = []
-    # Oldest block first, so a team's blocks apply in the order they were played
-    # and each one's threshold is judged against the games already folded in.
+    # Settled once, against the feed as delivered, before anything is folded
+    # in. See _provisional_blocks_in_feed for why a team's own count is not
+    # enough on its own.
+    in_feed = _provisional_blocks_in_feed(stats, by_team)
+    # A team's games played after a game identify that game. Two blocks of one
+    # team with the same count are one game filed under two dates, and must
+    # fold in once. Until 2026-12-22 the threshold was re-read from the frame
+    # after each block, which caught a repeat only when the team had an
+    # every-game player who played in it.
+    folded: set = set()
+    # Oldest block first, so a team's blocks apply in the order they were played.
     for (team, gdate), grp in sorted(by_team.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         try:
             gp_after = int(float(grp[0].get("team_gp_after") or 0))
         except ValueError:
             continue
+        block = (team, gdate)
         # The provisional file is written in BBRef codes; this frame may be in
         # either dialect. Resolve before looking up, or the three mismatched
         # teams silently double count. See resolve_team_code.
         team = resolve_team_code(team, stats["TEAM_ABBREVIATION"].dropna().unique())
-        have = stats[stats["TEAM_ABBREVIATION"] == team]
-        src_gp = float(pd.to_numeric(have["GP"], errors="coerce").max()) if len(have) else 0.0
-        if src_gp == src_gp and src_gp >= gp_after:
-            logger.info("provisional: %s %s superseded by the feed (GP %s >= %s)",
-                        team, gdate, src_gp, gp_after)
+        if block in in_feed:
+            logger.info("provisional: %s %s superseded by the feed (%s count, game %s)",
+                        team, gdate, in_feed[block], gp_after)
             continue                      # the real feed has this game already
+        if (team, gp_after) in folded:
+            logger.warning("provisional: %s %s repeats game %s of a block already "
+                           "folded in; skipped", team, gdate, gp_after)
+            continue
+        folded.add((team, gp_after))
         for r in grp:
             name = (r.get("player") or "").strip()
             # player=TEAM is the published-totals checksum row that
@@ -10379,7 +10482,16 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     # Hand-entered games the feed has not published yet. Folded in BEFORE the
     # salary join so a player entering the pool this way is priced like any
     # other. Self-superseding; see _merge_provisional_box_scores.
-    stats = _merge_provisional_box_scores(stats, season)
+    #
+    # REGULAR SEASON ONLY. The file holds regular-season games (its fetcher
+    # keeps regular_season_event games only) filed under the season's name,
+    # with no column for the season type. A playoff frame's counts run to a
+    # couple of dozen games against the file's 82, so nearly every block would
+    # read as unpublished and the regular season would fold into the playoff
+    # board, the first time a playoff build ran with this file in place
+    # (April 2027). Found 2026-12-22, before it could happen.
+    if not playoffs:
+        stats = _merge_provisional_box_scores(stats, season)
 
     # Keyed through the spelling decisions on both sides (salary_name_key):
     # ESPN's "Steve Smith" and "Nene Hilario" are the feed's Steven Smith and

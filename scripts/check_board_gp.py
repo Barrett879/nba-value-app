@@ -14,6 +14,15 @@ check passed, because the frame was perfectly consistent with itself. The only
 thing that could catch it was comparing against a source that counts games a
 different way, which is what this does: the board comes from the stat feed, the
 truth comes from the schedule.
+
+WHAT IT CANNOT SEE. A team's board GP here is its busiest player's, so a game
+counted twice for a team where nobody has played every game stays within the
+schedule and passes. That happened (2026-12-22: 32 Cleveland, Indiana and
+Orlando players a game over the feed); the merge now settles such games by
+the other team's count (utils._provisional_blocks_in_feed), and the nightly's
+verify step prints how many players carry a game the feed has not published.
+On a morning run any count there is a game counted twice, including the case
+the merge still cannot settle: two teams that both lack an every-game player.
 """
 from __future__ import annotations
 import logging, sys

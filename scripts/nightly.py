@@ -202,6 +202,46 @@ def board_summary(path: Path) -> dict | None:
                          if b is not None and b == b}}
 
 
+def provisional_report(board: Path, season: str) -> str:
+    """How many board players carry a game the stat feed has not published.
+
+    Informational, never a gate. Late at night the feed really is behind, and
+    this counts the night's provisional games. On a morning run, with the feed
+    caught up, every player it counts has a game counted twice: either a new
+    fault, or a game between two teams that both lack an every-game player,
+    which the merge cannot settle (utils._provisional_blocks_in_feed; rare in
+    December, common by spring). On 2026-12-22 it would have read 32 (CLE, IND
+    and ORL, each player a game over a feed that had every one of those games):
+    the double count that function fixed, which no check could see because
+    every check read a team's games the way the merge did.
+
+    It reads the feed's parquet from disk, never fetch_league_stats: that is
+    memoised for an hour in this process, and step 2's call can hand back the
+    copy from before the refresh the build itself read, which would count
+    every player in the newly published games as unpublished.
+    """
+    import pandas as pd
+    import utils
+    path = utils._dc_path(f"league_stats_{season.replace('-', '_')}.parquet")
+    feed = pd.read_parquet(path) if path.exists() else None
+    if feed is None or feed.empty or "GP" not in feed.columns:
+        return "not measured: no stat feed to compare against"
+    have = dict(zip(feed["PLAYER_ID"], pd.to_numeric(feed["GP"], errors="coerce")))
+    b = pd.read_parquet(board)
+    teams: dict = {}
+    for pid, team, gp in zip(b["PLAYER_ID"], b["Team"],
+                             pd.to_numeric(b["GP"], errors="coerce")):
+        h = have.get(pid)
+        extra = gp - h if h is not None and h == h else gp   # unknown to the feed: all of them
+        if extra == extra and extra > 0:
+            teams[team] = teams.get(team, 0) + 1
+    n = sum(teams.values())
+    if not n:
+        return "0 players carry a game the stat feed has not published"
+    return (f"{n} player(s) carry a game the stat feed has not published: "
+            + ", ".join(f"{t} {c}" for t, c in sorted(teams.items())))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--commit", action="store_true", help="stage and commit when every check passes")
@@ -261,6 +301,11 @@ def main() -> int:
     # Only the dates where the stat feed is actually behind. The merge is
     # self-superseding, so an extra date is harmless, but a missed one means a
     # team's players sit a game short of every other surface on the page.
+    # Extra dates are the norm, not the exception: feed_gp is a team's busiest
+    # player, so a team where nobody has played every game always looks a game
+    # behind. The merge settles those games by the other team's count
+    # (utils._provisional_blocks_in_feed); until 2026-12-22 it did not, and
+    # folded each such team's newest game in twice.
     import pandas as pd
     src = utils.fetch_league_stats(season)
     feed_gp = (src.groupby("TEAM_ABBREVIATION")["GP"].max().to_dict()
@@ -567,6 +612,12 @@ def main() -> int:
         if moved:
             for n, a, b in sorted(moved, key=lambda x: -abs(x[1] - x[2]))[:5]:
                 print(f"            {n}: {a:,.0f} -> {b:,.0f}")
+    # Read it on a morning run: the feed is caught up then, so anything but 0
+    # is a game counted twice, new or the known case. See provisional_report.
+    try:
+        print(f"  provisional  {provisional_report(new_files[0], season)}")
+    except Exception as e:                                           # noqa: BLE001
+        print(f"  provisional  not measured ({type(e).__name__}: {e})")
 
     # ---- 5a ROSTER SPINE -----------------------------------------------
     # cache/team_rosters_2627.json is the roster every team page and trade card
