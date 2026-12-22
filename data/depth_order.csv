@@ -15,7 +15,12 @@
 # model value stay untouched, so nothing here can flatter a player's numbers.
 # It moves where he is LISTED, never what he is WORTH.
 #
-#   team,player,rank,note   -- player must match the master-roster spelling
+#   team,player,rank,note,when_out,when_active
+#     player must match the master-roster spelling. when_out and when_active
+#     are optional, at most one per row, and name a TEAMMATE: the row applies
+#     only while he is (when_out) or is not (when_active) listed OUT, and while
+#     it applies it replaces the player's plain row (utils.depth_pins). A plain
+#     row leaves both empty. scripts/check_roster_invariants.py resolves both.
 #
 #
 # 2026-10-24 batch at Barrett's direction: 26 new pins, 2 revisions.
@@ -168,7 +173,41 @@
 # SG1, Tyus Jones PG2, Brazile PF2, Bagley C2), and their position_overrides
 # rows travel with them. Ingram's note still names Dunn as the man he moved
 # down; that is history.
-team,player,rank,note
+# 2026-12-21, West batch at Barrett's direction: 6 new pins (3 conditional),
+# 9 removals, 3 renumbers. His words:
+#   "start Cam Johnson"            DEN SF  Cameron Johnson SF1.
+#   "start Isaiah Hartenstein"     OKC C   Isaiah Hartenstein C1.
+#   "if Lillard is out move Sidy   POR SG  Sidy Cissoko SG1 while Damian
+#    Cissoko to SG/SF and start             Lillard is OUT (when_out); his
+#    him over Jrue Holiday"                 position swaps on the same test.
+#                                          With Lillard back, POR has no pin.
+#   "when Steph Curry is active    GSW C   Draymond Green C1 while Curry is
+#    make Draymond Green a C/PF             NOT out (when_active). With Curry
+#    and start him"                        out he is PF/C and unpinned.
+#   "Dejounte Murray a PG/SG and   PHX PG  Dejounte Murray PG1; while he is
+#    start him"                            OUT the pin waits, as any pin does.
+#   "start Scotty Pippen Jr. when  MEM PG  Pippen PG1 while Ty Jerome is OUT
+#    Ty Jerome is out"                     (when_out); his plain PG2 row
+#                                          behind Jerome's PG1 stands otherwise.
+#                                          A plain row could not say it: with
+#                                          Jerome's pin set aside for the
+#                                          injury, slot 1 went to the best
+#                                          unpinned guard, not to Pippen.
+#   "reset Clippers PGs"           LAC PG  Keaton Wagler's PG2 pin removed,
+#                                          the column's only one.
+#   "reset all Pelicans"           NOP     all seven NOP pins removed (Missi,
+#                                          Zion, Watford, Matkovic, Reese, Dia,
+#                                          Bey): every NOP column is automatic.
+#                                          Position overrides are untouched.
+#   "make Ace Bailey a SG/SF"      UTA     his PF1 pin removed: it would have
+#                                          followed him to SG and shared slot
+#                                          1 with Darryn Peterson's pin. UTA PF
+#                                          renumbered 1-3 in the 11-23
+#                                          snapshot's order: Jaren Jackson Jr.,
+#                                          Brice Sensabaugh, Kyle Filipowski.
+# Kris Dunn, Julian Strawther, Devin Booker and Kris Murray change position only
+# (position_overrides.csv) and fill in on score around the pins already there.
+team,player,rank,note,when_out,when_active
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so orderD places him at the end meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
 MEM,Cedric Coward,1,starting shooting guard
@@ -182,7 +221,6 @@ DEN,Christian Braun,1,starting shooting guard; DeRozan is the scorer off the ben
 PHX,Ryan Dunn,2,"PF2 as of 2026-11-30 (5.0); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. position_overrides moved him back SF -> PF the same round, and the Suns PF resort independently puts him second, so the rank he has carried since 10/20 is confirmed rather than merely inherited"
 GSW,Yaxel Lendeborg,1,"force start at SF, 2026-10-24, promoted from the second slot he held since 2026-10-20"
 WAS,Alex Sarr,1,force start 2026-10-20
-LAC,Keaton Wagler,2,"second PG as of 2026-10-24, revised from the 10/20 force start; position_overrides moves him SG -> PG in the same round and the pin follows"
 MEM,Ty Jerome,1,"force start 2026-10-20, ahead of Pippen who moves to 2"
 MEM,Jaylen Wells,1,"force start 2026-10-20, ahead of Jerami Grant, who has no pin and so falls to 2 on score"
 SAS,Devin Vassell,1,"force start 2026-10-20, in the PF column per position_overrides"
@@ -205,7 +243,6 @@ LAL,Matisse Thybulle,1,"force start at SF, 2026-10-24; moved SG -> SF in the sam
 PHX,Khaman Maluach,2,"second C as of 2026-11-30, moved down from the 10/24 force start because Barrett asked for Oso Ighodaro to start there"
 PHX,Drew Timme,3,"PF3 as of 2026-11-30 (3.8 (25-26)); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. OVERWRITES the 10/24 force-LAST, because a resort is an instruction about the whole column. TWO THINGS A READER SHOULD KNOW: 3.8 is a 2025-26 score, so this slot compares a prior season against current ones; and he has NO 2026-27 games, so orderD sends him to the end anyway until he plays one. The rank is what he gets when he does"
 MEM,G.G. Jackson,3,"PF3 as of 2026-11-30 (4.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was second from 10/24; Taylor Hendricks passed him. Barrett wrote GG Jackson, the roster spells it G.G. He is OUT, so orderD places him at the end meanwhile"
-NOP,Yves Missi,1,"force start at C, 2026-10-24"
 SAS,Dylan Harper,1,"force start at SF, 2026-10-24; moved SG -> SF in the same round"
 UTA,Josh Green,1,"force start at SF, 2026-11-23"
 ORL,Wendell Carter Jr.,1,"C1 as of 2026-11-23, set by printed Barrett Score (23.7); the column is frozen in score order because cmpD sorts on ord, not on the printed score"
@@ -222,10 +259,9 @@ CLE,Craig Porter Jr.,3,"PG3 as of 2026-11-23, set by printed Barrett Score (3.6)
 TOR,Kawhi Leonard,1,"SF1 as of 2026-11-23, set by printed Barrett Score (12.8); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 TOR,Jamison Battle,2,"SF2 as of 2026-11-23, set by printed Barrett Score (8.3); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 TOR,Kyle Anderson,3,"SF3 as of 2026-11-23, set by printed Barrett Score (1.7); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-UTA,Ace Bailey,1,"PF1 as of 2026-11-23, set by printed Barrett Score (17.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-UTA,Jaren Jackson Jr.,2,"PF2 as of 2026-11-23, set by printed Barrett Score (12.1); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-UTA,Brice Sensabaugh,3,"PF3 as of 2026-11-23, set by printed Barrett Score (10.9); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-UTA,Kyle Filipowski,4,"PF4 as of 2026-11-23, set by printed Barrett Score (-2.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
+UTA,Jaren Jackson Jr.,1,"PF1 since 2026-12-21, when Ace Bailey moved to SG; PF2 as of 2026-11-23, set by printed Barrett Score (12.1); the column is frozen in score order because cmpD sorts on ord, not the printed score"
+UTA,Brice Sensabaugh,2,"PF2 since 2026-12-21, when Ace Bailey moved to SG; PF3 as of 2026-11-23, set by printed Barrett Score (10.9); the column is frozen in score order because cmpD sorts on ord, not the printed score"
+UTA,Kyle Filipowski,3,"PF3 since 2026-12-21, when Ace Bailey moved to SG; PF4 as of 2026-11-23, set by printed Barrett Score (-2.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIN,Jonathan Kuminga,1,"PF1 as of 2026-11-23, set by printed Barrett Score (22.1); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIN,Trey Lyles,2,"PF2 as of 2026-11-23, set by printed Barrett Score (7.0); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIN,Cody Williams,3,"PF3 as of 2026-11-23, set by printed Barrett Score (-1.9); the column is frozen in score order because cmpD sorts on ord, not the printed score"
@@ -250,11 +286,6 @@ HOU,Alperen Sengun,1,"C1 as of 2026-11-23, set by printed Barrett Score (38.7); 
 HOU,Clint Capela,2,"C2 as of 2026-11-23, set by printed Barrett Score (6.2); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 HOU,Steven Adams,3,"C3 as of 2026-11-23, set by printed Barrett Score (4.1); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 HOU,Oscar Tshiebwe,4,"C4 as of 2026-11-23, set by printed Barrett Score (1.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-NOP,Zion Williamson,1,"PF1 as of 2026-11-23, set by printed Barrett Score (33.4); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-NOP,Trendon Watford,2,"PF2 as of 2026-11-23, set by printed Barrett Score (8.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-NOP,Karlo Matkovic,3,"PF3 as of 2026-11-23, set by printed Barrett Score (6.6); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-NOP,Julian Reese,4,"PF4 as of 2026-11-23, set by printed Barrett Score (0.0); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-NOP,Malik Dia,5,"PF5 as of 2026-11-23, set by printed Barrett Score (-2.1); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIL,Tyler Herro,1,"SG1 as of 2026-11-23, set by printed Barrett Score (28.0); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIL,Kasparas Jakucionis,2,"SG2 as of 2026-11-23, set by printed Barrett Score (10.8); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 MIL,Cormac Ryan,3,"SG3 as of 2026-11-23, set by printed Barrett Score (10.4 (25-26)); the column is frozen in score order because cmpD sorts on ord, not the printed score. NOTE: 10.4 is a 25-26 score, so this slot compares a prior season against current ones"
@@ -346,4 +377,9 @@ BOS,Neemias Queta,1,"C1, 2026-12-10 at Barrett's direction ('Queta over Mitch').
 NYK,Josh Hart,1,"SF1, 2026-12-10 at Barrett's direction ('Hart over Shamet'); Landry Shamet fills SF2 on score"
 LAL,Jake LaRavia,1,"start at PF, 2026-12-10 at Barrett's direction ('start Jake over Mamu'); Sandro Mamukelashvili fills PF2"
 MEM,Zach Edey,1,"C1, 2026-12-10 at Barrett's direction ('EDEY OVER STEWART'); Isaiah Stewart fills C2. New pin: the 11-23 round had removed an earlier Edey C pin at Barrett's request"
-NOP,Saddiq Bey,2,"SF2, 2026-12-10 at Barrett's direction ('Bey over Mathurin'): Trey Murphy III keeps SF1 on score and Bennedict Mathurin falls to SF3"
+DEN,Cameron Johnson,1,"force start at SF, 2026-12-21 at Barrett's request"
+OKC,Isaiah Hartenstein,1,"force start at C, 2026-12-21 at Barrett's request"
+POR,Sidy Cissoko,1,"starts at SG over Jrue Holiday while Damian Lillard is out, 2026-12-21 at Barrett's request",Damian Lillard,
+GSW,Draymond Green,1,"starts at C while Stephen Curry is active, 2026-12-21 at Barrett's request",,Stephen Curry
+PHX,Dejounte Murray,1,"force start at PG, 2026-12-21 at Barrett's request"
+MEM,Scotty Pippen Jr.,1,"starts at PG while Ty Jerome is out, 2026-12-21 at Barrett's request",Ty Jerome,

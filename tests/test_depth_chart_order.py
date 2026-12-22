@@ -265,9 +265,25 @@ def posov():
     return {r["player"]: r["pos"] for r in _commented(POSOV)}
 
 
+def _conditional(r) -> bool:
+    return bool((r.get("when_out") or "").strip() or (r.get("when_active") or "").strip())
+
+
 @pytest.fixture(scope="module")
 def pins():
-    return {(r["team"], r["player"]): int(r["rank"]) for r in _commented(PINS)}
+    """PLAIN pins only. A conditional row (when_out / when_active, since
+    2026-12-21) can hold a second rank for a player who also has a plain one,
+    so one dict would let it shadow the plain rank. Conditional rows have their
+    own fixture and are judged through utils.depth_pins."""
+    return {(r["team"], r["player"]): int(r["rank"]) for r in _commented(PINS)
+            if not _conditional(r)}
+
+
+@pytest.fixture(scope="module")
+def cond_pins():
+    return {(r["team"], r["player"]): (int(r["rank"]), (r.get("when_out") or "").strip(),
+                                       (r.get("when_active") or "").strip())
+            for r in _commented(PINS) if _conditional(r)}
 
 
 def test_the_two_guards_swap_columns(posov):
@@ -440,11 +456,13 @@ def test_the_cissoko_pin_is_gone(pins, posov, tmp_path):
     into a column he does not lead, putting him above Deni Avdija at 38.2
     against his 12.0.
 
-    The position change STAYS. Only the pin went."""
+    The position change STAYS. Only the pin went. On 2026-12-21 Barrett asked
+    for a CONDITIONAL start instead, SG1 only while Damian Lillard is out (the
+    West batch below); `pins` reads plain rows, so this still holds."""
     assert posov.get("Sidy Cissoko") == "SF/SG"
     assert pins.get(("POR", "Sidy Cissoko")) is None
     assert not [k for k in pins if k[0] == "POR"], (
-        "POR has a pin again; the column is meant to be automatic")
+        "POR has a PLAIN pin again; only the Lillard-out row is meant to be there")
     # and automatic order really does put Avdija first
     out = run_order([
         P("Deni Avdija", bs=38.2, ord=38.2, gp=19),
@@ -477,7 +495,8 @@ def test_every_pinned_player_is_on_that_roster(pins):
     ("MIL", "Ousmane Dieng", 3, "Dieng above Nance"),
     ("LAL", "Jake LaRavia", 1, "start Jake over Mamu"),
     ("MEM", "Zach Edey", 1, "EDEY OVER STEWART"),
-    ("NOP", "Saddiq Bey", 2, "Bey over Mathurin, still below Trey Murphy III"),
+    # ("NOP", "Saddiq Bey", 2, "Bey over Mathurin"): removed 2026-12-21 with every
+    # other NOP pin, "reset all Pelicans" (test_the_west_batch_removals)
 ])
 def test_the_december_10_pins(pins, team, player, rank, said):
     assert pins.get((team, player)) == rank, (
@@ -512,8 +531,7 @@ DEC10 = [
      ["Jake LaRavia", "Sandro Mamukelashvili", "Adou Thiero", "Arthur Kaluma"]),
     ("MEM", [("Isaiah Stewart", 12.0), ("Zach Edey", 9.0), ("Quinten Post", -0.3)],
      ["Zach Edey", "Isaiah Stewart", "Quinten Post"]),
-    ("NOP", [("Trey Murphy III", 22.1), ("Bennedict Mathurin", 9.0), ("Saddiq Bey", 5.0)],
-     ["Trey Murphy III", "Saddiq Bey", "Bennedict Mathurin"]),
+    # NOP SF left this list on 2026-12-21: "reset all Pelicans" made it automatic
 ]
 
 
@@ -539,3 +557,152 @@ def test_keegan_murray_shows_this_season():
     shows the current season like everyone else's."""
     rows = list(_commented(ROOT / "data" / "score_season_override.csv"))
     assert not [r for r in rows if (r.get("player") or "").strip() == "Keegan Murray"]
+
+
+# ── the 2026-12-21 West batch ────────────────────────────────────────────────
+
+@pytest.mark.parametrize("player,pos", [
+    ("Kris Dunn", "PG/SG"), ("Julian Strawther", "SG/SF"), ("Ace Bailey", "SG/SF"),
+    ("Devin Booker", "SG/PG"), ("Dejounte Murray", "PG/SG"), ("Kris Murray", "PF/SF"),
+])
+def test_the_west_batch_positions(posov, player, pos):
+    assert posov.get(player) == pos, (player, posov.get(player))
+
+
+@pytest.mark.parametrize("player,row", [
+    # "if Lillard is out move Sidy Cissoko to SG/SF"
+    ("Sidy Cissoko", ("SF/SG", "SG/SF", "Damian Lillard")),
+    # "when Steph Curry is active make Draymond Green a C/PF": the file keys a
+    # swap to an ABSENCE, so C/PF is his normal position and PF/C the alt
+    ("Draymond Green", ("C/PF", "PF/C", "Stephen Curry")),
+])
+def test_the_west_batch_conditional_positions(player, row):
+    r = {x["player"]: x for x in _commented(POSOV)}[player]
+    assert (r["pos"], r["alt_pos"], r["alt_when_out"]) == row
+
+
+@pytest.mark.parametrize("team,player,rank,said", [
+    ("DEN", "Cameron Johnson", 1, "start Cam Johnson"),
+    ("OKC", "Isaiah Hartenstein", 1, "start Isaiah Hartenstein"),
+    ("PHX", "Dejounte Murray", 1, "Dejounte Murray a PG/SG and start him"),
+    ("MEM", "Ty Jerome", 1, "unchanged: his force start of 2026-10-20"),
+    ("MEM", "Scotty Pippen Jr.", 2, "unchanged plain row, behind Jerome"),
+    ("UTA", "Jaren Jackson Jr.", 1, "UTA PF closes up behind Ace Bailey's move"),
+    ("UTA", "Brice Sensabaugh", 2, "UTA PF closes up"),
+    ("UTA", "Kyle Filipowski", 3, "UTA PF closes up"),
+    ("UTA", "Darryn Peterson", 1, "the SG1 pin Bailey's would have collided with"),
+])
+def test_the_west_batch_pins(pins, team, player, rank, said):
+    assert pins.get((team, player)) == rank, (
+        f"{team} {player} ({said}): {pins.get((team, player))}")
+
+
+def test_the_west_batch_removals(pins, cond_pins):
+    """"reset Clippers PGs" (Keaton Wagler's PG2 was the column's only pin),
+    "reset all Pelicans", and Ace Bailey's PF1 pin, which would have followed
+    him to SG and shared slot 1 with Darryn Peterson's."""
+    assert ("UTA", "Ace Bailey") not in pins
+    assert ("LAC", "Keaton Wagler") not in pins
+    assert not [k for k in list(pins) + list(cond_pins) if k[0] == "NOP"], "a NOP pin is back"
+
+
+@pytest.mark.parametrize("team,player,want", [
+    ("POR", "Sidy Cissoko", (1, "Damian Lillard", "")),
+    ("GSW", "Draymond Green", (1, "", "Stephen Curry")),
+    ("MEM", "Scotty Pippen Jr.", (1, "Ty Jerome", "")),
+])
+def test_the_west_batch_conditional_pins(cond_pins, team, player, want):
+    assert cond_pins.get((team, player)) == want
+
+
+def _real_pins(out_names):
+    """utils.depth_pins over the REAL file, with who is OUT planted rather than
+    read from the injury feed, which would make these assertions change with
+    the news."""
+    from utils import depth_pins
+    return depth_pins(list(_commented(PINS)), lambda n: n in out_names)
+
+
+def _rank_of(out_names, team, player):
+    from utils import NameIndex
+    hit = (_real_pins(out_names).get(team) or NameIndex()).get(player)
+    return hit[0] if hit else None
+
+
+@pytest.mark.parametrize("out,team,player,rank", [
+    (set(), "MEM", "Scotty Pippen Jr.", 2),
+    ({"Ty Jerome"}, "MEM", "Scotty Pippen Jr.", 1),
+    (set(), "POR", "Sidy Cissoko", None),
+    ({"Damian Lillard"}, "POR", "Sidy Cissoko", 1),
+    (set(), "GSW", "Draymond Green", 1),
+    ({"Stephen Curry"}, "GSW", "Draymond Green", None),
+    ({"Stephen Curry", "Ty Jerome", "Damian Lillard"}, "DEN", "Cameron Johnson", 1),
+])
+def test_a_conditional_pin_follows_its_teammate(out, team, player, rank):
+    assert _rank_of(out, team, player) == rank, (team, player, sorted(out))
+
+
+def test_a_row_naming_both_conditions_is_skipped():
+    from utils import depth_pins
+    row = {"team": "AAA", "player": "X", "rank": "1", "note": "",
+           "when_out": "Y", "when_active": "Z"}
+    assert depth_pins([row], lambda n: True) == {}
+    assert depth_pins([row], lambda n: False) == {}
+
+
+def test_the_page_reads_its_pins_through_depth_pins():
+    src = (ROOT / "pages" / "Rosters.py").read_text(encoding="utf-8")
+    assert "_pin = depth_pins(" in src, (
+        "pages/Rosters.py reads depth_order.csv without its conditions again")
+
+
+def _mem_pg(out_names):
+    from utils import NameIndex
+    pins = _real_pins(out_names).get("MEM") or NameIndex()
+
+    def d(n):
+        hit = pins.get(n)
+        return hit[0] if hit else None
+    return [P("Ty Jerome", bs=24.6, ord=24.6, dord=d("Ty Jerome"),
+              iout="Ty Jerome" in out_names, gp=20),
+            P("Javon Small", bs=10.6, ord=10.6, dord=d("Javon Small"), gp=20),
+            P("Scotty Pippen Jr.", bs=5.3, ord=5.3, dord=d("Scotty Pippen Jr."), gp=20)]
+
+
+def test_pippen_starts_only_while_jerome_is_out(tmp_path):
+    """"start Scotty Pippen Jr. when Ty Jerome is out", through the page's own
+    orderD and the real file's rows."""
+    assert run_order(_mem_pg(set()), tmp_path) == [
+        "Ty Jerome", "Scotty Pippen Jr.", "Javon Small"]
+    assert run_order(_mem_pg({"Ty Jerome"}), tmp_path) == [
+        "Scotty Pippen Jr.", "Javon Small", "Ty Jerome"]
+    # why a plain row could not say it: Jerome's pin is set aside while he is
+    # out, and a plain PG2 leaves slot 1 to the best unpinned guard
+    plain = [P("Ty Jerome", ord=24.6, dord=1, iout=True, gp=20),
+             P("Javon Small", ord=10.6, gp=20),
+             P("Scotty Pippen Jr.", ord=5.3, dord=2, gp=20)]
+    assert run_order(plain, tmp_path) == ["Javon Small", "Scotty Pippen Jr.", "Ty Jerome"]
+
+
+def test_cissoko_starts_over_holiday_while_lillard_is_out(tmp_path):
+    from utils import NameIndex
+    pins = _real_pins({"Damian Lillard"}).get("POR") or NameIndex()
+    hit = pins.get("Sidy Cissoko")
+    col = [P("Jrue Holiday", ord=20.5, gp=20),
+           P("Sidy Cissoko", ord=11.3, dord=hit[0] if hit else None, gp=20),
+           P("John Tonje", ord=-1.1, gp=5),
+           P("Damian Lillard", ord=24.5, iout=True, gp=10)]
+    assert run_order(col, tmp_path) == [
+        "Sidy Cissoko", "Jrue Holiday", "John Tonje", "Damian Lillard"]
+
+
+def test_draymond_starts_at_center_while_curry_is_active(tmp_path):
+    from utils import NameIndex
+    pins = _real_pins(set()).get("GSW") or NameIndex()
+    hit = pins.get("Draymond Green")
+    col = [P("Charles Bassey", ord=13.3, gp=20),
+           P("Draymond Green", ord=10.3, dord=hit[0] if hit else None, gp=20),
+           P("Al Horford", ord=4.4, gp=20),
+           P("Kristaps Porzingis", ord=15.3, iout=True, gp=3)]
+    assert run_order(col, tmp_path) == [
+        "Draymond Green", "Charles Bassey", "Al Horford", "Kristaps Porzingis"]

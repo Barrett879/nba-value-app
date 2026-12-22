@@ -8405,6 +8405,48 @@ def position_override_index() -> "NameIndex":
     return NameIndex(position_overrides())
 
 
+def depth_pins(rows, is_out) -> dict:
+    """{team: NameIndex(player -> (rank, note))} from data/depth_order.csv rows.
+
+    A row may name a teammate in `when_out` or `when_active`. It then applies
+    only while he is (when_out) or is not (when_active) listed OUT, and while
+    it applies it REPLACES the player's plain row; while it does not, the plain
+    row (if any) stands. So "start Scotty Pippen Jr. when Ty Jerome is out"
+    (Barrett, 2026-12-21) is a plain PG2 row and a when_out PG1 row: the
+    column's pins are absolute slots, and with Jerome's PG1 pin set aside for
+    the injury, a plain PG2 would have left Pippen second behind whoever
+    scored best. A row naming BOTH conditions is ambiguous and skipped.
+
+    `is_out(name) -> bool` must answer from the injury feed the column itself
+    reads (pages/Rosters.py's iout), so a pin and the OUT partition can never
+    disagree about who is in the rotation.
+    """
+    plain, cond = {}, {}
+    for r in rows:
+        tm = (r.get("team") or "").strip()
+        nm = (r.get("player") or "").strip()
+        try:
+            rk = int((r.get("rank") or "").strip())
+        except ValueError:
+            continue
+        if not (tm and nm):
+            continue
+        wo = (r.get("when_out") or "").strip()
+        wa = (r.get("when_active") or "").strip()
+        val = (rk, (r.get("note") or "").strip())
+        if wo and wa:
+            continue
+        if wo or wa:
+            if (is_out(wo) if wo else not is_out(wa)):
+                cond[(tm, nm)] = val
+            continue
+        plain[(tm, nm)] = val
+    out: dict = {}
+    for (tm, nm), val in {**plain, **cond}.items():
+        out.setdefault(tm, NameIndex()).add(nm, val)
+    return out
+
+
 _CURRENT_NAMES: tuple = ((None, None, None), None)
 
 

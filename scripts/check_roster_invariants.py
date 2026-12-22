@@ -211,7 +211,7 @@ for fname, poscol, must_have in (("position_overrides.csv", "pos", ("player", "p
                f"field would read blank and this check would skip all of them and "
                f"still report PASS, so the header is checked before the rows.")
         continue
-    unresolved, badpos, checked = [], [], 0
+    unresolved, badpos, badcond, checked = [], [], [], 0
     for r in rows_of(fp):
         nm = (r.get("player") or "").strip()
         if not nm:
@@ -229,7 +229,24 @@ for fname, poscol, must_have in (("position_overrides.csv", "pos", ("player", "p
             dep = (r.get("alt_when_out") or "").strip()
             if dep and roster_idx.get(dep) is None:
                 unresolved.append(f"{dep} (alt_when_out for {nm})")
+        # A conditional pin (since 2026-12-21) names a TEAMMATE. Misspelled, the
+        # condition never holds and the pin silently never fires, which is this
+        # check's whole reason to exist; on another team it means nothing.
+        wo = (r.get("when_out") or "").strip()
+        wa = (r.get("when_active") or "").strip()
+        if wo and wa:
+            badcond.append(f"{nm} names both when_out and when_active")
+        for cond, col in ((wo, "when_out"), (wa, "when_active")):
+            if not cond:
+                continue
+            hit = roster_idx.get(cond)
+            if hit is None:
+                unresolved.append(f"{cond} ({col} for {nm})")
+            elif (hit.get("team") or "").strip() != (r.get("team") or "").strip():
+                badcond.append(f"{cond} ({col} for {nm}) is not on {r.get('team')}")
     detail = []
+    if badcond:
+        detail.append("bad conditions: " + ", ".join(badcond[:5]))
     if unresolved:
         detail.append("unresolved names: " + ", ".join(unresolved[:5]))
     if badpos:

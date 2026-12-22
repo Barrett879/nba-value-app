@@ -19,8 +19,9 @@
 # player is missing: Draymond Green slid to centre only while Porzingis was
 # out, and Derrick Jones Jr. to small forward only while Ingram was out. Keying
 # it to the injury feed rather than a date means it reverts on its own the day
-# they are back, with nothing to remember. Both pairs are gone (Green's
-# 2026-11-23, Jones's 2026-11-30, both below); the mechanism stays.
+# they are back, with nothing to remember. Both of those pairs are gone
+# (Green's 2026-11-23, Jones's 2026-11-30, both below); the rows that use
+# the mechanism today are the ones with alt_pos and alt_when_out filled in.
 #
 # Set 2026-10-20 at Barrett's direction.
 #
@@ -54,6 +55,16 @@
 # is injured make Barlow a SF/PF": Dominick Barlow plays SF/PF (the SF column)
 # only while Jaylen Brown is listed OUT, and returns to his scraped PF/C the day
 # Brown is back. Brown is OUT today (hamstring), so it takes effect now.
+# 2026-12-21, West batch at Barrett's direction: 2 new rows, 6 revisions, two
+# of them conditional. Kris Dunn PG/SG (DEN now; the PG column again), Julian
+# Strawther SG/SF (new), Ace Bailey SG/SF (from PF), Devin Booker SG/PG (from
+# PG), Dejounte Murray PG/SG (from SG), Kris Murray PF/SF (new). Sidy Cissoko
+# keeps SF/SG but plays SG/SF while Damian Lillard is OUT ("if Lillard is out
+# move Sidy Cissoko to SG/SF and start him over Jrue Holiday"). Draymond Green
+# is C/PF, and PF/C only while Stephen Curry is OUT ("when Steph Curry is
+# active make Draymond Green a C/PF and start him"): a swap can only key to
+# an ABSENCE, so the active case is his normal position and the absence the
+# alt. Both starts are depth_order.csv rows on the same conditions.
 player,pos,alt_pos,alt_when_out,note
 Collin Murray-Boyles,C/PF,,,moves from the PF column to C
 Corey Kispert,SG/SF,,,was SF/SG
@@ -61,11 +72,11 @@ Joan Beringer,C/PF,,,moves from the PF column to C
 Damian Lillard,SG/PG,,,"revised 2026-11-30 at Barrett's direction back to the SG column, which is where the 10/20 row had him; the 11-23 row had moved him to PG"
 Jaren Jackson Jr.,PF/C,,,moves from the C column to PF
 Lauri Markkanen,SF/PF,,,moves from the PF column to SF
-Draymond Green,PF/C,,,"revised 2026-11-23: the Porzingis conditional is DROPPED at Barrett's direction, so he reads PF/C whatever the injury feed says. Porzingis announced on 11/6 that he is stepping away from basketball, so an alt keyed to a temporary absence no longer describes anything temporary"
+Draymond Green,C/PF,PF/C,Stephen Curry,"revised 2026-12-21 at Barrett's direction: ""when Steph Curry is active make Draymond Green a C/PF and start him"". C/PF is his normal position and PF/C applies only while Curry is listed OUT, since a swap can only key to an absence; the start is a when_active row in depth_order.csv. Before that: revised 2026-11-23: the Porzingis conditional is DROPPED at Barrett's direction, so he reads PF/C whatever the injury feed says. Porzingis announced on 11/6 that he is stepping away from basketball, so an alt keyed to a temporary absence no longer describes anything temporary"
 Derrick Jones Jr.,SF/PF,,,"2026-11-30 at Barrett's direction: small forward unconditionally. THE CONDITIONAL IS GONE. This row was PF/SF with an SF/PF alt while Brandon Ingram was out, and Ingram is NOT out, so the effect today is PF -> SF. Ingram also moves SF -> SG the same round, which is what made the condition moot"
 Keaton Wagler,PG/SG,,,revised 2026-10-24 back to the PG column; the 10/20 row had moved him to SG
 Sandro Mamukelashvili,PF/C,,,moves from the C column to PF
-Devin Booker,PG/SG,,,moves from the SG column to PG
+Devin Booker,SG/PG,,,"revised 2026-12-21 at Barrett's direction: SG/PG, the SG column again. Before that: moves from the SG column to PG"
 Jordan Goodwin,SF/SG,,,"revised 2026-11-30 at Barrett's direction back to the SF column, reversing the 10/24 move to SG"
 Ryan Dunn,PF/SF,,,"revised 2026-11-30 at Barrett's direction back to the PF column, reversing the 10/24 move to SF. His pin is keyed by team and name, so it follows him, and the Suns PF resort the same round sets his rank"
 Zaccharie Risacher,SF/SG,,,revised 2026-11-23 to the SF column; was SG/SF on 10/24. His two DAL SG pins were removed in the same round
@@ -89,7 +100,7 @@ Isaac Okoro,SF/SG,,,moves from the SG column to SF
 Simone Fontecchio,PF/SF,,,moves from the SF column to PF
 De'Anthony Melton,PG/SG,,,"revised 2026-11-23 back to the PG column, restoring his scraped PG/SG; the 10/20 row had moved him to SG. His GSW pin was removed in the same round"
 Gary Payton II,SF/SG,,,moves from the SG column to SF
-Kris Dunn,SG/PG,,,moves from the PG column to SG. The OTHER Dunn: Ryan Dunn is PHX
+Kris Dunn,PG/SG,,,"revised 2026-12-21 at Barrett's direction: PG/SG, the PG column, for DEN. Before that: moves from the PG column to SG. The OTHER Dunn: Ryan Dunn is PHX"
 Matisse Thybulle,SF/SG,,,moves from the SG column to SF
 Quentin Grimes,SG/SF,,,moves from the SF column to SG
 Drew Timme,PF,,,was PF/C; stays in the PF column and is pinned last there
@@ -97,7 +108,7 @@ Kevin Durant,PF/SF,,,moves from the SG column to PF
 Amen Thompson,SG/SF,,,moves from the SF column to SG; his scraped position reads SF/PG
 Jabari Smith Jr.,SF/PF,,,moves from the PF column to SF
 Cam Spencer,SG/PG,,,moves from the PG column to SG
-Dejounte Murray,SG/PG,,,moves from the PG column to SG
+Dejounte Murray,PG/SG,,,"revised 2026-12-21 at Barrett's direction: PG/SG, the PG column, with a PHX PG1 pin in depth_order.csv. Before that: moves from the PG column to SG"
 Jordan Poole,PG/SG,,,moves from the SG column to PG
 Luka Doncic,PG,,,PG only; was PG/SG
 Tyrese Haliburton,PG,,,"PG only; already his scraped position, and the row makes it survive a re-scrape"
@@ -122,7 +133,7 @@ Kyshawn George,SG/SF,,,moves from the SF column to SG
 Bilal Coulibaly,SF/SG,,,moves from the SG column to SF
 Spencer Jones,SF/PF,,,moves from the PF column to SF
 Cody Williams,PF/SF,,,moves from the SF column to PF
-Sidy Cissoko,SF/SG,,,"revised 2026-11-30 at Barrett's direction back to the SF column, reversing the 11-23 move to SG. His 11-23 POR force start was DROPPED on 2026-12-01: a pin follows the player and not the column, so it had carried a start set at SG into SF and put him ahead of Deni Avdija, who prints 38.2 against his 12.0. POR SF is automatic again"
+Sidy Cissoko,SF/SG,SG/SF,Damian Lillard,"revised 2026-12-21 at Barrett's direction: SG/SF while Damian Lillard is listed OUT, with a when_out start at POR SG1 over Jrue Holiday in depth_order.csv; SF/SG otherwise. Before that: revised 2026-11-30 at Barrett's direction back to the SF column, reversing the 11-23 move to SG. His 11-23 POR force start was DROPPED on 2026-12-01: a pin follows the player and not the column, so it had carried a start set at SG into SF and put him ahead of Deni Avdija, who prints 38.2 against his 12.0. POR SF is automatic again"
 Jarred Vanderbilt,C/PF,,,moves from the PF column to C
 Adou Thiero,PF/SF,,,moves from the SF column to PF
 Daeqwon Plowden,SG/SF,,,moves from the SF column to SG. Barrett wrote Daequon; the roster spells it Daeqwon
@@ -134,7 +145,7 @@ Ja'Kobi Gillespie,SG/PG,,,moves from the PG column to SG; was a bare PG
 Carter Bryant,PF/SF,SG/SF,Dylan Harper,"shooting guard only while Dylan Harper is out; reverts to PF/SF on his return. Harper is out to about Dec 13, so this is active now"
 Aaron Gordon,PF/SF,,,stays in the PF column; SF replaces C as the second position
 Julius Randle,PF/SF,,,stays in the PF column; SF replaces C as the second position
-Ace Bailey,PF/SF,,,moves from the SF column to PF; UTA PF is resorted by Barrett Score in the same round
+Ace Bailey,SG/SF,,,"revised 2026-12-21 at Barrett's direction: SG/SF, the SG column. His UTA PF1 pin went the same day: it would have followed him to SG and shared slot 1 with Darryn Peterson's pin. Before that: moves from the SF column to PF; UTA PF is resorted by Barrett Score in the same round"
 Klay Thompson,SF/SG,,,"moves from the SG column to SF. His MIA pin is keyed by team and name, so it follows him and now means SF1, not SG1"
 Drake Powell,SG/PG,,,"2026-11-30 at Barrett's direction: master_roster has him PG/SG, so this moves him PG -> SG. He swaps columns with Mikel Brown Jr., who moves SG -> PG in the same round. No depth pin, so he fills in on score"
 Franz Wagner,SF/PF,PF/SF,Paolo Banchero,"power forward only while Paolo Banchero is out (2026-11-30, Barrett's direction); reverts to SF/PF on his return. Paolo is listed OUT today, so the swap is live"
@@ -148,3 +159,5 @@ Max Strus,PF/SF,,,"2026-11-30 at Barrett's direction: moves from the SF column t
 Jake LaRavia,PF/SF,,,"2026-11-30 at Barrett's direction: moves from the SF column to PF"
 Ziaire Williams,SF/PF,,,"2026-11-30 at Barrett's direction: moves from the PF column to SF. His LAL force start follows him into a column where Matisse Thybulle is ALREADY force-started first, so it is revised to 2 rather than left to clash"
 Dominick Barlow,PF/C,SF/PF,Jaylen Brown,"small forward only while Jaylen Brown is out (2026-12-10, Barrett's direction: 'when Jaylen Brown is injured make Barlow a SF/PF'); reverts to PF/C on his return. Brown is listed OUT today (hamstring), so this is active now"
+Julian Strawther,SG/SF,,,new 2026-12-21 at Barrett's direction: from the SF column to SG
+Kris Murray,PF/SF,,,new 2026-12-21 at Barrett's direction: from the SF column to PF

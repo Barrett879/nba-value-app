@@ -26,7 +26,7 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    TEAM_HEX, TEAM_HEX_2,
                    _headshot_id_map, fetch_dlebron, fetch_injuries, injury_is_out,
                    render_footer, render_nav,
-                   display_position, position_override_index,
+                   display_position, position_override_index, depth_pins,
                    render_page_chrome, script_json, _bootstrap_warm,
                    unavailable_players, today_et, trade_exception_live, season_line,
                    free_agent_value, display_name, respell_own_name)
@@ -194,10 +194,10 @@ def _payload(today: str) -> str:
     #
     # A row may carry alt_pos + alt_when_out, which swaps the position only
     # while the named player is listed OUT. Keyed to the injury feed rather
-    # than a date so it reverts by itself the day he is back: Draymond Green
-    # was a centre only while Porzingis was out, Derrick Jones Jr. a small
-    # forward only while Ingram was out. Both pairs are gone (2026-11-23 and
-    # 2026-11-30); the mechanism stays for the next one.
+    # than a date so it reverts by itself the day he is back: Dominick Barlow
+    # plays SF/PF only while Jaylen Brown is out, and since 2026-12-21 Draymond
+    # Green is a C/PF except while Stephen Curry is out (data/position_
+    # overrides.csv lists every such row).
     # utils.position_overrides() is the single copy of this loader, shared with
     # the board and, since 2026-11-13, with Rankings / Free Agent Class / Team
     # Analysis, which had not been applying the file at all. It resolves the
@@ -206,15 +206,14 @@ def _payload(today: str) -> str:
     # spelling variants before the swap.
     _posov = position_override_index()
 
-    _pin = {}
-    for _row in _read_csv(_ROOT / "data" / "depth_order.csv"):
-        _tm, _nm = (_row.get("team") or "").strip(), (_row.get("player") or "").strip()
-        try:
-            _rk = int((_row.get("rank") or "").strip())
-        except ValueError:
-            continue
-        if _tm and _nm:
-            _pin.setdefault(_tm, NameIndex()).add(_nm, (_rk, (_row.get("note") or "").strip()))
+    # A pin may be CONDITIONAL on a teammate (when_out / when_active), judged
+    # by the same injury feed and the same test as `iout` below, so a pin and
+    # the OUT partition never disagree. utils.depth_pins holds the rule.
+    def _is_out(_who):
+        _d = _inj_idx.get(_who)
+        return bool(_d and injury_is_out(_d["status"]))
+
+    _pin = depth_pins(_read_csv(_ROOT / "data" / "depth_order.csv"), _is_out)
 
     # Hand-picked season overrides (data/score_season_override.csv). The minutes
     # floor cannot catch a player who kept a starter's MINUTES across a fraction
