@@ -244,6 +244,53 @@ def test_a_playoff_build_never_folds_in_the_provisional_file(monkeypatch):
     assert calls == ["2022-23"]
 
 
+# ── a team's games, for the availability denominator ──────────────────────
+
+def _team_games(monkeypatch, tmp_path, frame, rows):
+    """utils.team_games_played on planted rows, writing only under tmp_path."""
+    monkeypatch.setattr(utils, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(utils, "_provisional_rows", lambda season: tuple(rows))
+    return utils.team_games_played(SEASON, frame)
+
+
+def test_a_teams_games_are_not_its_busiest_players(monkeypatch, tmp_path):
+    """Cleveland has played 30 and nobody has played all 30. The file's
+    newest Cleveland game is number 30, which is the floor; New York's
+    every-game player already says 29, and the file cannot lower it."""
+    feed = _feed([("Cle Star", "CLE", 29), ("Cle Bench", "CLE", 27),
+                  ("Nyk Iron", "NYK", 29)])
+    rows = (_game("2026-12-20", "CLE", "NYK", 29, 28, ["Cle Star"], ["Nyk Iron"])
+            + _game("2026-12-21", "CLE", "NYK", 30, 29, ["Cle Star"], ["Nyk Iron"]))
+    assert _team_games(monkeypatch, tmp_path, feed, rows) == {"CLE": 30, "NYK": 29}
+    assert (tmp_path / f"team_games_{SEASON}.json").exists()
+
+
+@pytest.mark.parametrize("record", ["0", "", "n/a"])
+def test_a_block_without_a_count_raises_nothing(monkeypatch, tmp_path, record):
+    feed = _feed([("Cle Star", "CLE", 29)])
+    rows = _block("2026-12-21", "CLE", "NYK", record, ["Cle Star"])
+    assert _team_games(monkeypatch, tmp_path, feed, rows) == {"CLE": 29}
+
+
+def test_the_file_is_read_in_the_frames_dialect(monkeypatch, tmp_path):
+    feed = _feed([("Cha Star", "CHA", 26), ("Bkn Iron", "BKN", 27)])
+    rows = _game("2026-12-21", "CHO", "BRK", 27, 27, ["Cha Star"], ["Bkn Iron"])
+    assert _team_games(monkeypatch, tmp_path, feed, rows) == {"CHA": 27, "BKN": 27}
+
+
+def test_the_2026_12_22_team_games_match_the_lineup_feed(monkeypatch, tmp_path):
+    """On the frozen feed, after the merge, every team's count equals the
+    lineup feed's count of its games that morning (ESPN's 434 games, frozen in
+    lineup_team_games.json). The busiest player alone read Cleveland 29,
+    Indiana 28 and Orlando 27."""
+    feed, rows = _fixture()
+    merged = _merge(monkeypatch, feed, rows)
+    busiest = merged.groupby("TEAM_ABBREVIATION")["GP"].max()
+    assert (busiest["CLE"], busiest["IND"], busiest["ORL"]) == (29, 28, 27)
+    lineup = __import__("json").loads((FIXTURE / "lineup_team_games.json").read_text())
+    assert _team_games(monkeypatch, tmp_path, merged, rows) == lineup
+
+
 # ── the nightly says how many players carry an unpublished game ───────────
 
 def _nightly():

@@ -4087,9 +4087,20 @@ def team_games_played(season: str, stats: "pd.DataFrame | None" = None) -> dict:
     The count comes from the stat frame being scored rather than a separate
     feed, which keeps it consistent by construction: whatever the source says
     (including a provisional box score folded in by hand) defines both the
-    numerator and the denominator, so they can never disagree. At least one
-    player appears in every game a team plays, so the maximum GP on a roster
-    IS that team's games played.
+    numerator and the denominator, so they can never disagree.
+
+    It is the busiest player's GP, raised to the newest game number in the
+    provisional file. The busiest player alone is NOT the team's count: at
+    least one player appears in every game, but not always the same one. On
+    2026-12-22 Cleveland, Indiana and Orlando had nobody who had played every
+    game and read 29, 28 and 27 against 30, 29 and 28, so every player on them
+    was judged against a game too few. A double count had hidden it until that
+    day (see _provisional_blocks_in_feed). Every block in the provisional file
+    is a game the team has played that the frame reflects, because the feed
+    has it or the merge folded it in, and its team_gp_after is ESPN's count
+    after that game, so the newest one is a floor. A team whose latest games
+    are not in the file still reads its busiest player; the nightly fetches
+    every recent date where a team reads short, so that is rarely for long.
 
     It is cached to disk as its own small artifact so the number is
     inspectable rather than implied, which is what you want when a score moves
@@ -4103,6 +4114,15 @@ def team_games_played(season: str, stats: "pd.DataFrame | None" = None) -> dict:
     gp = pd.to_numeric(stats["GP"], errors="coerce")
     out = {str(t): int(v) for t, v in
            gp.groupby(stats["TEAM_ABBREVIATION"]).max().dropna().items()}
+    codes = stats["TEAM_ABBREVIATION"].dropna().unique()
+    for r in _provisional_rows(season):
+        try:
+            g = int(float(r.get("team_gp_after") or 0))
+        except ValueError:
+            continue
+        t = resolve_team_code((r.get("team") or "").strip(), codes)
+        if t in out and g > out[t]:
+            out[t] = g
     try:
         _dc_path(f"team_games_{season}.json").write_text(
             json.dumps(dict(sorted(out.items())), indent=1))
