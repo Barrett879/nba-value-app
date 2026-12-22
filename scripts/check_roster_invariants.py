@@ -226,9 +226,11 @@ for fname, poscol, must_have in (("position_overrides.csv", "pos", ("player", "p
             alt = ((r.get("alt_pos") or "").split("/")[0] or "").strip().upper()
             if (r.get("alt_pos") or "").strip() and alt not in SLOT_FIRST:
                 badpos.append(f"{nm} alt={r.get('alt_pos')!r}")
-            dep = (r.get("alt_when_out") or "").strip()
-            if dep and roster_idx.get(dep) is None:
-                unresolved.append(f"{dep} (alt_when_out for {nm})")
+            # one name, or several joined by ";" (utils.alt_condition_holds):
+            # each must resolve, or that condition can never hold
+            for dep in (d.strip() for d in (r.get("alt_when_out") or "").split(";")):
+                if dep and roster_idx.get(dep) is None:
+                    unresolved.append(f"{dep} (alt_when_out for {nm})")
         # A conditional pin (since 2026-12-21) names a TEAMMATE. Misspelled, the
         # condition never holds and the pin silently never fires, which is this
         # check's whole reason to exist; on another team it means nothing.

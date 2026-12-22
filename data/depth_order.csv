@@ -207,6 +207,31 @@
 #                                          Brice Sensabaugh, Kyle Filipowski.
 # Kris Dunn, Julian Strawther, Devin Booker and Kris Murray change position only
 # (position_overrides.csv) and fill in on score around the pins already there.
+# 2026-12-21, East batch at Barrett's direction: 2 new conditional pins, 1
+# removal. His words:
+#   "Egor Demin over Jordan Poole" BKN PG  Demin PG1 while Mikel Brown Jr. is
+#                                          OUT (when_out); his plain PG2 behind
+#                                          Brown stands otherwise. With Brown
+#                                          out, the slot 1 he left had gone to
+#                                          the best UNPINNED guard, Poole. Poole
+#                                          gets no pin.
+#   "TJ McConnell should be above   IND PG  McConnell PG2 while Quenton Jackson
+#    Blake"                                 is OUT (when_out). Jackson's PG2 pin
+#                                          is set aside while he is out, and
+#                                          Blake Wesley (unpinned) had filled
+#                                          that slot above McConnell's PG3. With
+#                                          Jackson back: Haliburton, Jackson,
+#                                          McConnell. Wesley gets no pin.
+#   "Joshua Jefferson a C/PF"      BKN     his PF5 pin removed: last place in
+#                                          the 11-30 score snapshot of BKN PF,
+#                                          which would otherwise have followed
+#                                          him to C.
+#   "reset Celtics PGs"            BOS PG  nothing to remove: the column has
+#                                          no pins, so its order is already the
+#                                          automatic one (each player's last
+#                                          full season, which puts Devin Carter
+#                                          above Mike Conley). Left as is.
+# The rest of the batch is positions (position_overrides.csv).
 team,player,rank,note,when_out,when_active
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so orderD places him at the end meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
@@ -308,7 +333,6 @@ BKN,Julius Randle,1,"PF1 as of 2026-11-30 (29.1); set by printed Barrett Score a
 BKN,Danny Wolf,2,"PF2 as of 2026-11-30 (10.0); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches"
 BKN,Noah Clowney,3,"PF3 as of 2026-11-30 (9.1); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The automatic rule had him above Wolf, because it sorts on ord (10.9 against 9.7) and not on the printed score"
 BKN,Grant Nelson,4,"PF4 as of 2026-11-30 (2.9); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; two-way"
-BKN,Joshua Jefferson,5,"PF5 as of 2026-11-30 (-5.1); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches"
 CHI,Josh Giddey,1,"force start at PG, 2026-11-30 at Barrett's request. The automatic rule had Tre Jones first, on ord 20.9 against 17.7; Giddey prints 17.7 against Jones 18.1, so this is a role call and not a score resort"
 IND,Tyrese Haliburton,1,"PG1 as of 2026-11-30 (26.6); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. He is OUT, so orderD places him at the end meanwhile and this asserts itself on his return"
 IND,Quenton Jackson,2,"PG2 as of 2026-11-30 (14.0); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The automatic rule had him below McConnell, because it sorts on ord (8.4 against 12.1) and not on the printed score"
@@ -383,3 +407,5 @@ POR,Sidy Cissoko,1,"starts at SG over Jrue Holiday while Damian Lillard is out, 
 GSW,Draymond Green,1,"starts at C while Stephen Curry is active, 2026-12-21 at Barrett's request",,Stephen Curry
 PHX,Dejounte Murray,1,"force start at PG, 2026-12-21 at Barrett's request"
 MEM,Scotty Pippen Jr.,1,"starts at PG while Ty Jerome is out, 2026-12-21 at Barrett's request",Ty Jerome,
+BKN,Egor Demin,1,"starts at PG over Jordan Poole while Mikel Brown Jr. is out, 2026-12-21 at Barrett's request",Mikel Brown Jr.,
+IND,T.J. McConnell,2,"second at PG, above Blake Wesley, while Quenton Jackson is out, 2026-12-21 at Barrett's request",Quenton Jackson,

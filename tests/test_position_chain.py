@@ -509,10 +509,18 @@ def test_conditional_override_rows_resolve_against_the_injury_feed():
         for r in rows:
             who, pos, alt, dep = (r["player"].strip(), r["pos"].strip(),
                                   r["alt_pos"].strip(), r["alt_when_out"].strip())
-            utils.fetch_injuries = lambda: {dep: {"status": "Out"}}
+            # one name, or several joined by ";" that must ALL be out
+            # (utils.alt_condition_holds, since 2026-12-21)
+            names = [n.strip() for n in dep.split(";") if n.strip()]
+            utils.fetch_injuries = lambda: {n: {"status": "Out"} for n in names}
             assert raw().get(who) == alt, (
                 f"{who} should be {alt} while {dep} is OUT")
-            utils.fetch_injuries = lambda: {dep: {"status": "Day-To-Day"}}
+            if len(names) > 1:
+                for one in names:
+                    utils.fetch_injuries = lambda one=one: {one: {"status": "Out"}}
+                    assert raw().get(who) == pos, (
+                        f"{who} should stay {pos} with only {one} of {dep} out")
+            utils.fetch_injuries = lambda: {n: {"status": "Day-To-Day"} for n in names}
             assert raw().get(who) == pos, (
                 f"{who} should be {pos} while {dep} is only day-to-day: "
                 f"injury_is_out deliberately does not count day-to-day")

@@ -8349,6 +8349,18 @@ def injury_is_out(status: str) -> bool:
     return s.startswith("out") or "season" in s
 
 
+def alt_condition_holds(dep: str, is_out) -> bool:
+    """Whether a position_overrides row's `alt_when_out` holds today.
+
+    One name, or several joined by ";" that must ALL be listed OUT: "while
+    Scottie and Kawhi are out move Quickley to SG/PG" (Barrett, 2026-12-21) is
+    `Scottie Barnes; Kawhi Leonard`, and with only one of them out the row says
+    nothing. A cell with no name in it never holds. `is_out(name) -> bool`
+    answers from the injury feed."""
+    names = [n.strip() for n in (dep or "").split(";") if n.strip()]
+    return bool(names) and all(is_out(n) for n in names)
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def position_overrides() -> dict:
     """{display spelling: position} from data/position_overrides.csv.
@@ -8366,8 +8378,9 @@ def position_overrides() -> dict:
     rows exist to decide.
 
     A row carrying alt_pos + alt_when_out swaps only while the named player is
-    listed OUT, resolved against the injury feed so it reverts by itself the
-    day he is back. The feed is served from disk here, never scraped in a
+    listed OUT (or, for several names joined by ";", while ALL of them are:
+    alt_condition_holds), resolved against the injury feed so it reverts by
+    itself the day he is back. The feed is served from disk here, never scraped in a
     request, and is resolved through NameIndex because ESPN prints "Jimmy
     Butler III" where the roster says "Jimmy Butler".
 
@@ -8390,10 +8403,10 @@ def position_overrides() -> dict:
                     continue
                 alt = (r.get("alt_pos") or "").strip()
                 dep = (r.get("alt_when_out") or "").strip()
-                if alt and dep:
-                    d = inj.get(dep)
-                    if d and injury_is_out(d.get("status", "")):
-                        pos = alt
+                if alt and dep and alt_condition_holds(
+                        dep, lambda n: bool((d := inj.get(n))
+                                            and injury_is_out(d.get("status", "")))):
+                    pos = alt
                 out.setdefault(nm, pos)
     except Exception:
         pass

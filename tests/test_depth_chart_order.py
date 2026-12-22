@@ -300,7 +300,7 @@ def test_the_two_guards_swap_columns(posov):
     ("BKN", "Danny Wolf", 2),
     ("BKN", "Noah Clowney", 3),
     ("BKN", "Grant Nelson", 4),
-    ("BKN", "Joshua Jefferson", 5),
+    # ("BKN", "Joshua Jefferson", 5): removed 2026-12-21, he plays C now
     ("CHI", "Josh Giddey", 1),          # started
     ("DET", "Isaiah Joe", 2),           # Pistons SGs, Joe passed Green
     ("DET", "Javonte Green", 3),
@@ -706,3 +706,126 @@ def test_draymond_starts_at_center_while_curry_is_active(tmp_path):
            P("Kristaps Porzingis", ord=15.3, iout=True, gp=3)]
     assert run_order(col, tmp_path) == [
         "Draymond Green", "Charles Bassey", "Al Horford", "Kristaps Porzingis"]
+
+
+# ── the 2026-12-21 East batch ────────────────────────────────────────────────
+
+def test_jefferson_plays_center_and_his_pf_pin_is_gone(posov, pins):
+    assert posov.get("Joshua Jefferson") == "C/PF"
+    assert ("BKN", "Joshua Jefferson") not in pins
+
+
+@pytest.mark.parametrize("player,row", [
+    ("Immanuel Quickley", ("PG/SG", "SG/PG", "Scottie Barnes; Kawhi Leonard")),
+    ("RJ Barrett", ("SG/SF", "SF/SG", "Scottie Barnes; Kawhi Leonard")),
+    ("Andrew Nembhard", ("SG/PG", "PG/SG", "Tyrese Haliburton")),
+    ("Aaron Nesmith", ("SF/SG", "SG/SF", "Tyrese Haliburton")),
+    ("Tristan Da Silva", ("SF/PF", "PF/SF", "Franz Wagner; Paolo Banchero")),
+])
+def test_the_east_batch_conditional_positions(player, row):
+    r = {x["player"]: x for x in _commented(POSOV)}[player]
+    assert (r["pos"], r["alt_pos"], r["alt_when_out"]) == row
+
+
+@pytest.mark.parametrize("dep,out,holds", [
+    # "while scottie and kawhi are out": BOTH, so one of them is not enough
+    ("Scottie Barnes; Kawhi Leonard", {"Scottie Barnes", "Kawhi Leonard"}, True),
+    ("Scottie Barnes; Kawhi Leonard", {"Kawhi Leonard"}, False),
+    ("Scottie Barnes; Kawhi Leonard", {"Scottie Barnes"}, False),
+    ("Scottie Barnes; Kawhi Leonard", set(), False),
+    ("Tyrese Haliburton", {"Tyrese Haliburton"}, True),
+    ("Tyrese Haliburton", set(), False),
+    (" ; ", {"anyone"}, False),
+    ("", set(), False),
+])
+def test_a_two_player_condition_needs_every_name_out(dep, out, holds):
+    from utils import alt_condition_holds
+    assert alt_condition_holds(dep, lambda n: n in out) is holds
+
+
+def test_the_position_loader_uses_that_rule():
+    src = (ROOT / "utils.py").read_text(encoding="utf-8")
+    body = src.split("def position_overrides(", 1)[1].split("\ndef ", 1)[0]
+    assert "alt_condition_holds(" in body, (
+        "utils.position_overrides reads alt_when_out as one name again")
+
+
+@pytest.mark.parametrize("team,player,want", [
+    ("BKN", "Egor Demin", (1, "Mikel Brown Jr.", "")),
+    ("IND", "T.J. McConnell", (2, "Quenton Jackson", "")),
+])
+def test_the_east_batch_conditional_pins(cond_pins, team, player, want):
+    assert cond_pins.get((team, player)) == want
+
+
+@pytest.mark.parametrize("team,player,rank", [
+    ("BKN", "Mikel Brown Jr.", 1), ("BKN", "Egor Demin", 2),
+    ("IND", "Tyrese Haliburton", 1), ("IND", "Quenton Jackson", 2),
+    ("IND", "T.J. McConnell", 3), ("IND", "Aaron Nesmith", 1),
+])
+def test_the_east_batch_leaves_the_plain_pins(pins, team, player, rank):
+    assert pins.get((team, player)) == rank
+
+
+def test_the_men_they_pass_get_no_pin(pins, cond_pins):
+    """"Demin over Poole" and "McConnell above Blake": as on 2026-12-10, the
+    man passed fills in on score, so nobody is frozen who was not asked about."""
+    for key in (("BKN", "Jordan Poole"), ("IND", "Blake Wesley")):
+        assert key not in pins and key not in cond_pins, key
+
+
+def _dord(out_names, team):
+    from utils import NameIndex
+    pins = _real_pins(out_names).get(team) or NameIndex()
+
+    def d(n):
+        hit = pins.get(n)
+        return hit[0] if hit else None
+    return d
+
+
+def test_demin_starts_over_poole_while_brown_is_out(tmp_path):
+    def col(out):
+        d = _dord(out, "BKN")
+        return [P("Jordan Poole", ord=14.4, dord=d("Jordan Poole"), gp=20),
+                P("Egor Demin", ord=10.6, dord=d("Egor Demin"), gp=20),
+                P("Mikel Brown Jr.", ord=14.8, dord=d("Mikel Brown Jr."),
+                  iout="Mikel Brown Jr." in out, gp=20),
+                P("Nolan Traore", ord=13.2, dord=d("Nolan Traore"),
+                  iout="Nolan Traore" in out, gp=20)]
+    both_out = {"Mikel Brown Jr.", "Nolan Traore"}
+    assert run_order(col(both_out), tmp_path) == [
+        "Egor Demin", "Jordan Poole", "Mikel Brown Jr.", "Nolan Traore"]
+    assert run_order(col({"Nolan Traore"}), tmp_path) == [
+        "Mikel Brown Jr.", "Egor Demin", "Jordan Poole", "Nolan Traore"]
+
+
+@pytest.mark.parametrize("out,want", [
+    # Haliburton, Jackson and Smith out (2026-12-21), McConnell back: Nembhard
+    # plays PG on the Haliburton conditional and starts there on score
+    ({"Tyrese Haliburton", "Quenton Jackson", "Braden Smith"},
+     ["Andrew Nembhard", "T.J. McConnell", "Blake Wesley",
+      "Tyrese Haliburton", "Quenton Jackson", "Braden Smith"]),
+    # Haliburton back, Jackson still out
+    ({"Quenton Jackson"},
+     ["Tyrese Haliburton", "T.J. McConnell", "Blake Wesley", "Braden Smith",
+      "Quenton Jackson"]),
+    # everyone healthy
+    (set(),
+     ["Tyrese Haliburton", "Quenton Jackson", "T.J. McConnell", "Braden Smith",
+      "Blake Wesley"]),
+])
+def test_mcconnell_stays_above_wesley(tmp_path, out, want):
+    d = _dord(out, "IND")
+    col = [P("Tyrese Haliburton", ord=23.3, dord=d("Tyrese Haliburton"),
+             iout="Tyrese Haliburton" in out, gp=10),
+           P("Quenton Jackson", ord=13.5, dord=d("Quenton Jackson"),
+             iout="Quenton Jackson" in out, gp=10),
+           P("T.J. McConnell", ord=10.2, dord=d("T.J. McConnell"), gp=20),
+           P("Braden Smith", ord=3.7, dord=d("Braden Smith"),
+             iout="Braden Smith" in out, gp=10),
+           P("Blake Wesley", ord=-4.3, dord=d("Blake Wesley"), gp=2)]
+    if "Tyrese Haliburton" in out:
+        col.append(P("Andrew Nembhard", ord=19.8, dord=d("Andrew Nembhard"), gp=25))
+    got = run_order(col, tmp_path)
+    assert got == want, got

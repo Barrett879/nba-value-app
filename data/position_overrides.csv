@@ -13,7 +13,9 @@
 #   player         = must resolve through NameIndex against master_roster
 #   pos            = the normal position, primary first
 #   alt_pos        = position to use INSTEAD while alt_when_out is listed OUT
-#   alt_when_out   = the player whose absence activates alt_pos
+#   alt_when_out   = the player whose absence activates alt_pos; several
+#                    joined by ";" activate it only while ALL are out
+#                    (utils.alt_condition_holds)
 #
 # The conditional pair exists because a rotation changes shape when a specific
 # player is missing: Draymond Green slid to centre only while Porzingis was
@@ -65,6 +67,15 @@
 # active make Draymond Green a C/PF and start him"): a swap can only key to
 # an ABSENCE, so the active case is his normal position and the absence the
 # alt. Both starts are depth_order.csv rows on the same conditions.
+# 2026-12-21, East batch at Barrett's direction: 6 new rows, 5 of them
+# conditional. Joshua Jefferson C/PF (from PF). While Scottie Barnes AND Kawhi
+# Leonard are both OUT, Immanuel Quickley plays SG/PG and RJ Barrett SF/SG.
+# While Tyrese Haliburton is OUT, Andrew Nembhard plays PG/SG and Aaron Nesmith
+# SG/SF (his IND SF1 pin follows him, so he starts at SG then). While Franz
+# Wagner AND Paolo Banchero are both OUT, Tristan Da Silva plays PF/SF. A
+# two-player condition is the names joined by ";" and holds only while EVERY
+# one is out. Each row's base pos is his scraped one, so nothing moves until
+# its condition holds.
 player,pos,alt_pos,alt_when_out,note
 Collin Murray-Boyles,C/PF,,,moves from the PF column to C
 Corey Kispert,SG/SF,,,was SF/SG
@@ -161,3 +172,9 @@ Ziaire Williams,SF/PF,,,"2026-11-30 at Barrett's direction: moves from the PF co
 Dominick Barlow,PF/C,SF/PF,Jaylen Brown,"small forward only while Jaylen Brown is out (2026-12-10, Barrett's direction: 'when Jaylen Brown is injured make Barlow a SF/PF'); reverts to PF/C on his return. Brown is listed OUT today (hamstring), so this is active now"
 Julian Strawther,SG/SF,,,new 2026-12-21 at Barrett's direction: from the SF column to SG
 Kris Murray,PF/SF,,,new 2026-12-21 at Barrett's direction: from the SF column to PF
+Joshua Jefferson,C/PF,,,"new 2026-12-21 at Barrett's direction: from the PF column to C. His BKN PF5 pin, from the 2026-11-30 score snapshot of the PF column, went the same day"
+Immanuel Quickley,PG/SG,SG/PG,Scottie Barnes; Kawhi Leonard,new 2026-12-21 at Barrett's direction: SG/PG while Scottie Barnes and Kawhi Leonard are BOTH listed OUT; his scraped PG/SG otherwise
+RJ Barrett,SG/SF,SF/SG,Scottie Barnes; Kawhi Leonard,new 2026-12-21 at Barrett's direction: SF/SG while Scottie Barnes and Kawhi Leonard are BOTH listed OUT; his scraped SG/SF otherwise
+Andrew Nembhard,SG/PG,PG/SG,Tyrese Haliburton,new 2026-12-21 at Barrett's direction: PG/SG while Tyrese Haliburton is listed OUT; his scraped SG/PG otherwise
+Aaron Nesmith,SF/SG,SG/SF,Tyrese Haliburton,"new 2026-12-21 at Barrett's direction: SG/SF while Tyrese Haliburton is listed OUT; his scraped SF/SG otherwise. His IND SF1 pin follows him, so he starts at SG then"
+Tristan Da Silva,SF/PF,PF/SF,Franz Wagner; Paolo Banchero,new 2026-12-21 at Barrett's direction: PF/SF while Franz Wagner and Paolo Banchero are BOTH listed OUT; his scraped SF/PF otherwise
