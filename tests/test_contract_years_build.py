@@ -179,6 +179,10 @@ ADJUDICATED = [
     ("Scotty Pippen Jr.", "MEM", "2", "team_option", "2026:G|2027:T"),
     ("Quinten Post", "MEM", "3", "team_option", "2026:G|2027:N|2028:T"),
     ("Kobe Sanders", "LAC", "4", "team_option", "2026:G|2027:G|2028:N|2029:T"),
+    # Barrett 2026-12-22, with Hoops Rumors: Phoenix EXERCISED the 2027-28 team
+    # option when he signed three years and $29M from 2028-29. BBRef still marks
+    # the cell salary-tm, which listed him on the 2027 free-agent class.
+    ("Oso Ighodaro", "PHX", "5", "guaranteed", "2026:G|2027:G|2028:G|2029:G|2030:G"),
 ]
 
 
@@ -488,6 +492,36 @@ def test_a_hand_verified_override_outranks_the_scrape(bcy, tmp_path, monkeypatch
     assert rep["overridden"], "the override was applied but not reported"
 
 
+def test_an_override_for_an_earlier_season_is_reported_not_applied(bcy, tmp_path,
+                                                                  monkeypatch):
+    """An override pins the season it was written in. After the flip, Oso
+    Ighodaro's 2026:G..2030:G would write five seasons into 2027-28's file, so
+    the builder lists it instead (review, 2026-12-23). A row written for the
+    season being built still applies."""
+    ov = tmp_path / "ov.csv"
+    ov.write_text("team,player,years_left,guaranteed_years,last_year_type,"
+                  "end_season,seasons,source\n"
+                  "PHX,Oso Ighodaro,5,5,guaranteed,2030-31,"
+                  "2026:G|2027:G|2028:G|2029:G|2030:G,written for 2026-27\n"
+                  "HOU,Isaiah Crawford,3,0,team_option,2029-30,"
+                  "2027:N|2028:N|2029:T,written for 2027-28\n")
+    monkeypatch.setattr(bcy, "OVERRIDES", ov)
+    monkeypatch.setattr(bcy, "START", 2027)
+    existing = [
+        {"team": "PHX", "player": "Oso Ighodaro", "years_left": "4",
+         "guaranteed_years": "4", "last_year_type": "guaranteed",
+         "end_season": "2030-31", "seasons": "2027:G|2028:G|2029:G|2030:G",
+         "spotrac_player": ""},
+        {"team": "HOU", "player": "Isaiah Crawford", "years_left": "1",
+         "guaranteed_years": "1", "last_year_type": "guaranteed",
+         "end_season": "2027-28", "seasons": "2027:G", "spotrac_player": ""}]
+    out, rep = bcy.merge({}, existing, {})
+    by = {r["player"]: r for r in out}
+    assert by["Oso Ighodaro"]["seasons"] == "2027:G|2028:G|2029:G|2030:G"
+    assert [o["player"] for _row, o in rep["stale_override"]] == ["Oso Ighodaro"]
+    assert by["Isaiah Crawford"]["seasons"] == "2027:N|2028:N|2029:T"
+
+
 def test_a_row_the_scrape_lacks_is_carried_not_dropped(bcy):
     """Kevin Porter Jr. appears on the source only as Milwaukee dead money
     although Orlando employs him, so a wholesale rebuild would delete him."""
@@ -655,3 +689,34 @@ def test_every_override_row_is_in_the_committed_file(committed, bcy):
         if diff:
             bad.append((o["player"], diff))
     assert not bad, f"override rows missing from the committed file: {bad}"
+
+
+def test_no_option_sits_before_more_money(committed, bcy):
+    """An option followed by paid seasons is one of two things. Either it was
+    EXERCISED, early, to make room for an extension (settle it on Hoops Rumors
+    and add an override row), or it is a rookie-scale third-year option whose
+    fourth-year option mark the source dropped (mark that year T). A rookie
+    deal's third-year option followed by its fourth-year option (T, T) passes.
+    Under Spotrac the file carried the second kind for months: Ben Saraf (BKN),
+    Christian Anderson (CHA) and Cameron Boozer (MEM), fourth years read N or G.
+
+    Phoenix picked up Oso Ighodaro's $2,486,995 2027-28 team option when he
+    signed three years and $29M from 2028-29 (Hoops Rumors, 2026-10). Basketball
+    Reference kept the salary-tm class on that cell while counting the money in
+    his remaining guarantee, the nightly copied the mark, and the 2027 free-agent
+    class listed him as a "Team Option" until Barrett caught it on 2026-12-22.
+
+    The nightly cannot fail on this (a failed data check rolls the whole refresh
+    back), so it is caught here instead."""
+    bad = []
+    for r in committed.values():
+        marks = [m.split(":", 1)[1].strip()
+                 for m in (r.get("seasons") or "").split("|") if ":" in m]
+        for i, m in enumerate(marks):
+            if m in ("T", "P", "M") and set(marks[i + 1:]) & {"G", "N", "Q"}:
+                bad.append((r["team"], r["player"], r["seasons"]))
+                break
+    assert not bad, ("an option with paid seasons after it: either exercised "
+                     "(settle it on Hoops Rumors and add an override row) or a "
+                     "rookie-scale year whose next option mark was dropped (mark "
+                     f"that year T): {bad}")

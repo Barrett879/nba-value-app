@@ -173,6 +173,32 @@ else:
            f"all {len(books)} present; after the flip they are the CURRENT season's "
            f"books, and {NEW_NEXT} equivalents become the forward-looking set")
 
+# ── 6b. contract-year overrides pin the season they were written in ──────────
+# Each row of data/contract_years_overrides.csv carries a seasons list that
+# starts in the season it was adjudicated for. scripts/build_contract_years.py
+# skips a row that starts before the season it builds and lists it, so after
+# the flip such a row is inert until someone writes this season's shape for it
+# (or deletes it). Listed here so that happens before the first build.
+def _first_year(seasons: str | None) -> int | None:
+    head = (seasons or "").split("|")[0].split(":")[0].strip()
+    return int(head) if head.isdigit() else None
+
+
+try:
+    _stale = [r["player"]
+              for r in rows(ROOT / "data" / "contract_years_overrides.csv")
+              if (r.get("player") or "").strip()
+              and (_first_year(r.get("seasons")) or int(NEW[:4])) < int(NEW[:4])]
+    if _stale:
+        record("FAIL", "contract-year overrides",
+               f"{len(_stale)} row(s) pin a season before {NEW}. The {NEW} build skips "
+               f"them, so each falls back to the scrape until rewritten with a seasons "
+               f"list from {NEW[:4]} or deleted: " + ", ".join(_stale))
+    else:
+        record("PASS", "contract-year overrides", f"none pins a season before {NEW}")
+except Exception as e:                                        # noqa: BLE001
+    record("FAIL", "contract-year overrides unreadable", str(e))
+
 # ── 7. the standing per-round check, which has bitten before ─────────────────
 try:
     tracker = json.loads((ROOT / "cache" / "accuracy_tracker_v1.json").read_text())

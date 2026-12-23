@@ -490,11 +490,21 @@ def _derive(seasons: str, fallback_type: str = "guaranteed") -> tuple:
             f"{end}-{str(end + 1)[-2:]}")
 
 
+def _first_season(seasons) -> int | None:
+    """The first season year of a seasons string ("2026:G|2027:T" -> 2026), or
+    None when it has none."""
+    head = (seasons or "").split("|")[0].split(":")[0].strip()
+    try:
+        return int(head) if head else None
+    except ValueError:
+        return None
+
+
 def merge(live: dict, existing: list, two_way: dict) -> tuple:
     """(rows in file order, report). Precedence is explicit and in one place."""
     idx = NameIndex({r["player"]: n for n, r in live.items()})
     rep = {"changed": [], "added": [], "carried": [], "two_way": [], "kept_vocab": [],
-           "shrunk": [], "overridden": [], "kept_guarantee": []}
+           "shrunk": [], "overridden": [], "kept_guarantee": [], "stale_override": []}
     out, claimed = [], set()
 
     def _tw(team, player, old):
@@ -580,6 +590,15 @@ def merge(live: dict, existing: list, two_way: dict) -> tuple:
             if hit is None:
                 continue
             o = ov[hit]
+            # An override pins the shape of the season it was written in: its
+            # seasons list starts there. After a season flip that shape is a
+            # year stale (Oso Ighodaro's 2026:G..2030:G would write five
+            # seasons into 2027-28's file), so it is reported, never applied,
+            # until someone re-adjudicates it (review, 2026-12-23).
+            first = _first_season(o.get("seasons"))
+            if first is not None and first < START:
+                rep["stale_override"].append((row, o))
+                continue
             new = dict(row)
             for f in FIELDS:
                 if f in o and (o.get(f) or "").strip():
@@ -762,6 +781,14 @@ def main(write: bool, from_dir: Path | None) -> int:
         for old, new, src in rep["overridden"]:
             print(f"   {new['player']:24s} {new['team']:4s} {new['years_left']}y "
                   f"{new['seasons']}\n      {src}...")
+    if rep["stale_override"]:
+        print(f"\n-- OVERRIDE FOR AN EARLIER SEASON, NOT APPLIED "
+              f"({len(rep['stale_override'])}) --")
+        print(f"   data/contract_years_overrides.csv pins these to a season before "
+              f"{CUR_SEASON}. Re-adjudicate each for this season (a seasons list "
+              f"from {START}) or delete it:")
+        for row, o in rep["stale_override"]:
+            print(f"   {row['player']:24s} {row['team']:4s} override {o.get('seasons')}")
     if rep["kept_vocab"]:
         print(f"\n-- RICHER LABEL KEPT, the source cannot spell it ({len(rep['kept_vocab'])}) --")
         for old, new in rep["kept_vocab"]:
