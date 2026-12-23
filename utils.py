@@ -162,6 +162,12 @@ _RENDER_DISK = Path("/data/cache")
 CACHE_DIR = _RENDER_DISK if _RENDER_DISK.parent.exists() else Path(__file__).parent / "cache"
 
 
+def _on_render() -> bool:
+    """True on the host whose cache is Render's disk, which cannot reach
+    stats.nba.com (see _league_stats_live)."""
+    return CACHE_DIR == _RENDER_DISK
+
+
 def _seed_disk_cache_from_repo() -> None:
     """Copy the cache committed in the repo (./cache, shipped in the deploy image)
     into the persistent disk for any files the disk doesn't already have.
@@ -4074,6 +4080,101 @@ def base_score(row) -> float:
     )
 
 
+# ── A team's games, as the stat frame's own source counts them ───────────────
+# A stat frame has no row for a team, so for years a team's games were read off
+# its players: the most games any one of them had played. That is the team's
+# count only while somebody on it has played every game, and on 2026-12-22
+# Cleveland, Indiana and Orlando had nobody who had (_provisional_blocks_in_feed
+# tells the rest). Both sources can say the count outright, and the code that
+# fetches each frame now writes it onto every row as TEAM_GP:
+#   the NBA feed (_league_stats_live): the stats site's own team totals, read
+#     just before and just after the player table and kept only when the two
+#     reads agree (_attach_team_gp);
+#   Basketball-Reference (_bref_per_game_by_name): games started over five.
+#     Five men start every game, and a traded player's per-team rows carry his
+#     starts for each team, so the figure is exact and comes off the same page
+#     as everything else in the frame (_bref_team_games).
+# A frame without the column (an old cache, totals left off) is read off its
+# players: by the merge and the nightly through _team_gp_floor, which leaves the
+# NBA feed's traded players out; by the availability denominator
+# (team_games_played) off its busiest row, traded players included, as always.
+TEAM_GP_COL = "TEAM_GP"
+
+
+def _team_gp_floor(rows: "pd.DataFrame") -> float:
+    """A team's games read off its own players, for a frame that carries no
+    TEAM_GP: the most games any one of them has played. Short whenever nobody
+    on the team has played every game, which is why TEAM_GP exists.
+
+    A player the NBA feed lists as having played for more than one team
+    (TEAM_COUNT 2 or more) is left out: it files him under his newest team
+    with his games for all of them, which put Philadelphia at 84 through
+    Buddy Hield in 2023-24. Basketball-Reference files such a player under
+    2TM, which is not a team.
+
+    IT CAN STILL READ HIGH, as it always could. The NBA feed also files a
+    player under a team he has not played for yet, with TEAM_COUNT 1 and his
+    old team's games: Zeke Nnaji under the Clippers on 2026-12-22 (7 games,
+    2-5, all for Denver), Kentavious Caldwell-Pope under Memphis (77 games,
+    Orlando's 38-39) and Brandon Ingram under Toronto (18, New Orleans's 5-13)
+    in 2024-25. Nothing in the frame tells such a row apart, so this is only
+    a fallback, and nothing here is allowed to overrule a team's TEAM_GP or
+    to judge it. For the same reason W and L are not read: they would add one
+    team's wins to another team's losses (review, 2026-12-22).
+    """
+    if "TEAM_COUNT" in rows.columns:
+        tc = pd.to_numeric(rows["TEAM_COUNT"], errors="coerce")
+        rows = rows[tc.isna() | (tc <= 1)]
+    if rows.empty or "GP" not in rows.columns:
+        return 0.0
+    best = pd.to_numeric(rows["GP"], errors="coerce").max()
+    return 0.0 if best != best else float(best)
+
+
+def feed_team_games(stats: "pd.DataFrame | None") -> dict:
+    """{team code as the frame spells it: (games, exact)} for every team in a
+    stat frame. `exact` is True when the frame's source said how many games
+    the team has played (TEAM_GP: one whole number, at least 1, for the whole
+    team), and then `games` is that figure. Otherwise `games` is
+    _team_gp_floor and `exact` is False. A combined code (2TM, TOT) is not a
+    team and is left out.
+
+    THE ONE PLACE a team's games are read off a frame. The provisional merge
+    (_provisional_blocks_in_feed) and the nightly's choice of dates to fetch
+    box scores for read it whole. The availability denominator
+    (team_games_played) takes only its exact counts and otherwise keeps its
+    own busiest row, traded players included, as it always has. So without
+    TEAM_GP a team with a traded player can read higher there than here:
+    Philadelphia 31 there, through a traded player's games for two teams,
+    against 29 here (pinned by tests/test_team_games_count.py).
+
+    TEAM_GP IS NEVER CHECKED AGAINST THE PLAYERS. A player above it does not
+    prove it wrong: he can be filed under a team he has not played for yet
+    (see _team_gp_floor), and after the merge every player in a folded game
+    sits a game above it, which is what the merge is for. A first version
+    discarded TEAM_GP whenever a player read above it, and the review that
+    caught it refiled one player that way in the real 2026-12-22 feed:
+    Sacramento then read 33 games against a true 28, an unpublished game was
+    hidden, and every Sacramento player's availability was cut.
+    """
+    out: dict = {}
+    if (stats is None or getattr(stats, "empty", True)
+            or "TEAM_ABBREVIATION" not in stats.columns or "GP" not in stats.columns):
+        return out
+    has_count = TEAM_GP_COL in stats.columns
+    for team, rows in stats.groupby(stats["TEAM_ABBREVIATION"].astype(str)):
+        if not team or team in ("nan", "None") or re.match(COMBINED_TEAM_RE, team):
+            continue
+        exact = None
+        if has_count:
+            vals = pd.to_numeric(rows[TEAM_GP_COL], errors="coerce").dropna().unique()
+            if len(vals) == 1 and float(vals[0]).is_integer() and vals[0] >= 1:
+                exact = int(vals[0])
+        out[team] = ((exact, True) if exact is not None
+                     else (int(_team_gp_floor(rows)), False))
+    return out
+
+
 def team_games_played(season: str, stats: "pd.DataFrame | None" = None) -> dict:
     """{team abbreviation: games that team has played} for a LIVE season.
 
@@ -4089,18 +4190,23 @@ def team_games_played(season: str, stats: "pd.DataFrame | None" = None) -> dict:
     (including a provisional box score folded in by hand) defines both the
     numerator and the denominator, so they can never disagree.
 
-    It is the busiest player's GP, raised to the newest game number in the
-    provisional file. The busiest player alone is NOT the team's count: at
-    least one player appears in every game, but not always the same one. On
-    2026-12-22 Cleveland, Indiana and Orlando had nobody who had played every
-    game and read 29, 28 and 27 against 30, 29 and 28, so every player on them
-    was judged against a game too few. A double count had hidden it until that
-    day (see _provisional_blocks_in_feed). Every block in the provisional file
-    is a game the team has played that the frame reflects, because the feed
-    has it or the merge folded it in, and its team_gp_after is ESPN's count
-    after that game, so the newest one is a floor. A team whose latest games
-    are not in the file still reads its busiest player; the nightly fetches
-    every recent date where a team reads short, so that is rarely for long.
+    It is the source's own count where the frame carries one (TEAM_GP, via
+    feed_team_games), otherwise the busiest player's GP, either way raised
+    to the newest game number in the provisional file. The busiest player
+    alone is NOT the team's count: at least one player appears in every
+    game, but not always the same one. On 2026-12-22 Cleveland, Indiana and
+    Orlando had nobody who had played every game and read 29, 28 and 27
+    against 30, 29 and 28, so every player on them was judged against a game
+    too few. A double count had hidden it until that day (see
+    _provisional_blocks_in_feed). Every block in the provisional file is a
+    game the team has played that the frame reflects, because the feed has
+    it or the merge folded it in, and its team_gp_after is ESPN's count after
+    that game, so the newest one is a floor: it is what carries a folded
+    game, never the players. Read off the players, a traded player's first
+    game for his new team, folded into the Basketball-Reference row still
+    filed under his OLD team, lifted the old team a game (review,
+    2026-12-22). A combined code (2TM) keeps its busiest player, as it
+    always has.
 
     It is cached to disk as its own small artifact so the number is
     inspectable rather than implied, which is what you want when a score moves
@@ -4114,6 +4220,8 @@ def team_games_played(season: str, stats: "pd.DataFrame | None" = None) -> dict:
     gp = pd.to_numeric(stats["GP"], errors="coerce")
     out = {str(t): int(v) for t, v in
            gp.groupby(stats["TEAM_ABBREVIATION"]).max().dropna().items()}
+    out.update({t: n for t, (n, exact) in feed_team_games(stats).items()
+                if exact and t in out})
     codes = stats["TEAM_ABBREVIATION"].dropna().unique()
     for r in _provisional_rows(season):
         try:
@@ -5628,10 +5736,101 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
 # simply never been wired to it.
 
 
+def _league_team_gp_live(season: str, season_type: str, attempts: int = 2,
+                         timeout: int = 15) -> dict | None:
+    """{TEAM_ID: games played} from the stats site's team totals
+    (LeagueDashTeamStats), or None when it cannot be read."""
+    delay = 1
+    for i in range(attempts):
+        try:
+            from nba_api.stats.endpoints import leaguedashteamstats as _ldts
+            d = _ldts.LeagueDashTeamStats(
+                season=season, season_type_all_star=season_type,
+                per_mode_detailed="PerGame", timeout=timeout).get_data_frames()[0]
+            out = {}
+            for t, g in zip(pd.to_numeric(d["TEAM_ID"], errors="coerce"),
+                            pd.to_numeric(d["GP"], errors="coerce")):
+                if t == t and g == g:
+                    out[int(t)] = int(g)
+            return out or None
+        except Exception:
+            if i + 1 < attempts:
+                time.sleep(delay)
+                delay = min(delay * 2, 8)
+    return None
+
+
+def _attach_team_gp(df: "pd.DataFrame", before: dict | None,
+                    after: dict | None) -> "pd.DataFrame":
+    """The NBA feed's player table with TEAM_GP on every row (its team's
+    games, from the stats site's team totals), or the table untouched, with
+    the reason logged, when the totals were not read twice alike: once just
+    before the player table and once just after it. Two reads that differ
+    mean a game went final while the table was being read, so which side of
+    it the table is on cannot be known. A team the totals do not list gets
+    no figure, and the reader falls back to its players for that team alone.
+
+    NOT CHECKED AGAINST THE PLAYERS. A first version refused the totals for
+    all 30 teams when any team's total sat below one of its own players, on
+    the idea that only stale totals could do that. A player filed under a
+    team he has not played for yet can do it too, carrying his old team's
+    games: Zeke Nnaji, listed under the Clippers with 7 of Denver's games on
+    2026-12-22, shows the filing, though his 7 sat well below the Clippers'
+    28 (see _team_gp_floor). So one such row could switch the totals off
+    league-wide, and the check could not see the stale totals it was for, on
+    a team with no every-game player (review, 2026-12-22).
+
+    What two reads alike cannot rule out is the stats site serving the
+    totals from a different moment than the player table, for example from
+    a cache. Totals a game OLDER fold a published game in a second time,
+    which the nightly's provisional line counts (players carrying a game the
+    feed has not published; 0 on a morning run). Totals a game NEWER are
+    quieter. The game reads as published, so the nightly's step 2 does not
+    fetch its box score, the merge settles both teams' blocks by their own
+    counts if the blocks exist, and the availability denominator counts the
+    game. Both teams' players then sit a game short and are judged against
+    it, in the per-game panel and the defensive blend the nightly commits,
+    until the next nightly, and no VERIFY line shows it (review, 2026-12-23).
+    Neither has been seen. Both need a game to go final around the moment
+    of the fetch. A morning run is usually hours past the last game, but a
+    run on a day with afternoon games (weekends, Christmas) can land near one.
+    """
+    if not before or not after:
+        logger.warning("team games: the stats site's team totals were not read; the "
+                       "provisional merge reads each team's games off its players")
+        return df
+    if before != after:
+        moved = sorted(t for t in set(before) | set(after) if before.get(t) != after.get(t))
+        logger.warning("team games: the team totals changed while the player table was "
+                       "read (%d team(s)); not attached", len(moved))
+        return df
+    if "TEAM_ID" not in df.columns:
+        logger.warning("team games: the player table has no TEAM_ID; not attached")
+        return df
+    out = df.copy()
+    tid = pd.to_numeric(out["TEAM_ID"], errors="coerce")
+    out[TEAM_GP_COL] = pd.to_numeric(
+        tid.map(lambda t: before.get(int(t)) if t == t else None), errors="coerce")
+    return out
+
+
 def _league_stats_live(season: str, season_type: str, path):
     """The blocking NBA-API fetch. Only called with no cache on disk, or from a
-    background thread."""
+    background thread.
+
+    For the live regular season, the one frame the provisional merge reads,
+    the stats site's team totals are read just before and just after the
+    player table and written onto it as TEAM_GP (_attach_team_gp). Never on
+    Render. It cannot reach the stats site, and this runs there on visitor
+    request paths (_bootstrap_warm after a deploy, Search and the Contract
+    Predictor whenever the hour's memo of fetch_league_stats lapses), where
+    an extra read only adds its timeout to the player table's ~52 s of them
+    (review, 2026-12-23). Render's frames are Basketball-Reference's, which
+    carry their own count (_bref_team_games)."""
     time.sleep(0.5)
+    bracket = (season == SEASONS[0] and season_type == "Regular Season"
+               and not _on_render())
+    before = _league_team_gp_live(season, season_type) if bracket else None
     result = None
     delay = 1
     for _ in range(3):
@@ -5649,6 +5848,12 @@ def _league_stats_live(season: str, season_type: str, path):
     if result is None:
         return None
     df = result.get_data_frames()[0]
+    if bracket:
+        try:
+            after = _league_team_gp_live(season, season_type) if before else None
+            df = _attach_team_gp(df, before, after)
+        except Exception as e:                                   # noqa: BLE001
+            logger.warning("team games: not attached (%s: %s)", type(e).__name__, e)
     try:
         _atomic_to_parquet(df, path)
     except Exception:
@@ -6587,6 +6792,14 @@ def _bref_per_game_by_name(html: str) -> pd.DataFrame:
     # For traded players BBRef shows a TOT/2TM row + per-team rows. Keep the
     # combined row (TOT, 2TM, 3TM, ...) when present, otherwise the single row.
     team_col = "Team" if "Team" in df.columns else ("Tm" if "Tm" in df.columns else None)
+    # Each team's games, counted BEFORE the per-team rows go: they carry a
+    # traded player's starts for each team. See TEAM_GP_COL. Never allowed to
+    # cost the table itself: this is Render's only stat source.
+    try:
+        team_games = _bref_team_games(df, team_col)
+    except Exception as e:                                       # noqa: BLE001
+        logger.warning("team games: starts not counted (%s: %s)", type(e).__name__, e)
+        team_games = {}
     keep = []
     for player in df["Player"].dropna().unique():
         rows = df[df["Player"] == player]
@@ -6650,15 +6863,50 @@ def _bref_per_game_by_name(html: str) -> pd.DataFrame:
         df["DREB"] = (df["TRB"] * 0.70).round(2)
 
     df["PLAYER_ID"] = df["PLAYER_NAME"].apply(bref_player_id)
+    if team_games and "TEAM_ABBREVIATION" in df.columns:
+        # A combined row (2TM) is no team's, so it gets no figure.
+        df[TEAM_GP_COL] = pd.to_numeric(
+            df["TEAM_ABBREVIATION"].astype(str).map(team_games), errors="coerce")
 
     # Final column set + dropna on the essentials
     df = df.dropna(subset=["GP", "MIN", "PTS"])
     keep_cols = ["PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION", "GP", "MIN",
                  "PTS", "AST", "OREB", "DREB", "BLK", "STL", "TOV", "PF",
-                 "FGA", "FTA"]
+                 "FGA", "FTA", TEAM_GP_COL]
     df = df[[c for c in keep_cols if c in df.columns]].reset_index(drop=True)
 
     return df
+
+
+def _bref_team_games(df: "pd.DataFrame", team_col: str | None) -> dict:
+    """{team: games played} from a Basketball-Reference per-game table that
+    still holds a traded player's per-team rows: each team's games started,
+    over five. Five men start every game, so the identity is exact, and it
+    comes off the same page as every other figure in the frame, so it
+    describes the same moment. On 2026-12-23 it gave all 30 teams exactly the
+    lineup feed's count, Cleveland, Indiana and Orlando included, whose
+    busiest players read a game short.
+
+    A team is left out (and read off its players instead) unless every one of
+    its rows carries a starts figure, they divide by five, and the result is
+    no lower than the most games any one of its rows shows.
+    """
+    if team_col is None or "GS" not in df.columns or "G" not in df.columns:
+        return {}
+    teams = df[team_col].astype(str).str.strip()
+    single = df[df[team_col].notna() & ~teams.isin(["", "nan", "None"])
+                & ~teams.str.match(COMBINED_TEAM_RE, na=False)]
+    out: dict = {}
+    for team, rows in single.groupby(single[team_col].astype(str).str.strip()):
+        gs = pd.to_numeric(rows["GS"], errors="coerce")
+        g = pd.to_numeric(rows["G"], errors="coerce")
+        if gs.isna().any() or g.isna().all():
+            continue
+        total = int(round(float(gs.sum())))
+        if total <= 0 or total % 5 or total // 5 < g.max():
+            continue
+        out[team] = total // 5
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -10037,36 +10285,57 @@ def _provisional_blocks_in_feed(stats: "pd.DataFrame", by_team: dict) -> dict:
       "later game"  a later game of the same team is published, and a team's
                     games reach the feed in the order they were played.
 
-    WHY NOT THE TEAM'S OWN COUNT ALONE (2026-12-22). The frame has no column
-    for a team's games, so a team's count is read off its players: the most
-    games any one of them has played. That equals the team's count only while
-    somebody on the team has played every game. Cleveland, Indiana and Orlando
-    had nobody who had, so each read one game short, its newest game looked
-    unpublished, and the merge folded that game in a SECOND time. 32 players
-    came out a game over both the stat feed and Basketball-Reference (Mitchell
-    30 against 29, Siakam 29 against 28, Wesley 5 against 4), and the board
-    before had done the same to 29. scripts/check_board_gp.py reads a team the
-    same way and fails only a team ABOVE its schedule, so it passed. A game is
-    one event with two teams in it: the opponent's count settles it whenever
-    the opponent has an every-game player, and once a game is settled, every
-    earlier game of both teams is settled too.
+    A TEAM'S COUNT comes from feed_team_games: the frame's source's own
+    figure for the team where the frame carries one (TEAM_GP: the stats
+    site's team totals on the NBA feed, games started over five on
+    Basketball-Reference), and otherwise the floor its players show.
 
-    What this still cannot settle, and so folds in as before: a game between
-    two teams that BOTH lack an every-game player, when no later game of
-    either team is settled. That is rare in December (3 teams of 30 lacked one
-    on 2026-12-22) and common by spring (13 of 30 by the end of 2025-26, 22 of
-    30 in 2024-25). A night run cannot use tonight's games to settle last
-    night's, since tonight's are unpublished.
+    WHY THE OPPONENT AND THE LATER GAME (2026-12-22). Until the frames
+    carried TEAM_GP, a team's count was read off its players alone: the most
+    games any one of them had played. That equals the team's count only
+    while somebody on the team has played every game. Cleveland, Indiana and
+    Orlando had nobody who had, so each read one game short, its newest game
+    looked unpublished, and the merge folded that game in a SECOND time. 32
+    players came out a game over both the stat feed and Basketball-Reference
+    (Mitchell 30 against 29, Siakam 29 against 28, Wesley 5 against 4), and
+    the board before had done the same to 29. scripts/check_board_gp.py reads
+    a team the same way and fails only a team ABOVE its schedule, so it
+    passed. A game is one event with two teams in it: the opponent's count
+    settles it, and once a game is settled, every earlier game of both teams
+    is settled too.
 
-    A count that reads HIGH is the opposite failure. The NBA feed lists a
-    player traded mid-season under his new team with games from both, which
-    can put that team's count above its published games (Buddy Hield read 84
-    for PHI in 2023-24). The team's own unpublished game then reads as
-    published, as it always did, and now so does the opponent's side of the
-    same game; with the feed several days behind, "later game" carries that
-    back through earlier games. Both teams sit a game short until the feed
-    publishes it. Basketball-Reference frames file such a player under 2TM,
-    so they cannot read high this way.
+    A TEAM WITH TEAM_GP IS DECIDED BY TEAM_GP: its own, or the other team's
+    when that team has one too. The later-game rule, and an opponent without
+    TEAM_GP, settle only a team without one, for which the other team's count
+    is the best evidence there is. Let a floor overrule an exact count and a
+    floor that reads high (below) would settle a game the source has not
+    got. Two exact counts come from one snapshot of the source, so when the
+    other team's shows the game, only ESPN's numbering of this side can be
+    off, and the game is settled (review, 2026-12-23: the first version
+    folded it in a second time). Against an opponent without TEAM_GP, an
+    exact team still trusts ESPN's numbering of its own side. On 2026-12-22
+    ESPN's numbers matched the lineup feed and Basketball-Reference for all
+    30 teams.
+
+    What still folds in a published game, where a frame has no TEAM_GP (an
+    old cache, the NBA team totals left off, a team whose starts did not
+    add up): a game between two teams whose floors BOTH read short, when no
+    later game of either team is settled. Off players alone that was rare in
+    December (3 teams of 30 lacked an every-game player on 2026-12-22) and
+    common by spring (13 of 30 by the end of 2025-26, 22 of 30 in 2024-25).
+
+    A COUNT THAT READS HIGH is the opposite failure: it settles the team's
+    real, unpublished game, then the opponent's side of it, then earlier
+    games through "later game". TEAM_GP cannot read high off a player. It
+    can if the stats site served its totals newer than the player table
+    (see _attach_team_gp): the team's unpublished game then settles by its
+    own count, and nothing here can tell. Without TEAM_GP, a traded
+    player's games for two teams no longer read high (Buddy Hield read 84
+    for PHI in 2023-24; the floor leaves TEAM_COUNT 2+ out), but a player
+    the NBA feed files under a team he has not played for yet still can, up
+    to his old team's count, as before (Zeke Nnaji under LAC on 2026-12-22;
+    see _team_gp_floor). Basketball-Reference files players by the teams
+    they played for, so its frames do neither.
 
     A team_gp_after of 0 or blank (the fetcher writes 0 when ESPN gives no
     record) never settles the other team's block.
@@ -10075,8 +10344,7 @@ def _provisional_blocks_in_feed(stats: "pd.DataFrame", by_team: dict) -> dict:
     folded in, because the question is what the FEED has.
     """
     codes = stats["TEAM_ABBREVIATION"].dropna().unique()
-    feed_max = (pd.to_numeric(stats["GP"], errors="coerce")
-                .groupby(stats["TEAM_ABBREVIATION"]).max().to_dict())
+    counts = feed_team_games(stats)
     blocks: dict = {}
     for (team, gdate), grp in by_team.items():
         try:
@@ -10086,9 +10354,10 @@ def _provisional_blocks_in_feed(stats: "pd.DataFrame", by_team: dict) -> dict:
         blocks[(team, gdate)] = (gp_after, (grp[0].get("opponent") or "").strip())
 
     own: dict = {}
+    exact: dict = {}
     for team in {t for t, _ in blocks}:
-        c = feed_max.get(resolve_team_code(team, codes))
-        own[team] = float(c) if c is not None and c == c else 0.0
+        n, x = counts.get(resolve_team_code(team, codes), (0, False))
+        own[team], exact[team] = float(n), x
     known = dict(own)            # the most games the feed is known to hold, by team
 
     why: dict = {}
@@ -10102,6 +10371,13 @@ def _provisional_blocks_in_feed(stats: "pd.DataFrame", by_team: dict) -> dict:
             mirror = blocks.get((opp, gdate))
             if own[team] >= gp_after:
                 reason = "own"
+            elif exact[team]:
+                # Its source's own count says not yet. Only the other team's
+                # exact count, from the same snapshot, can say otherwise.
+                if not (mirror is not None and mirror[1] == team and mirror[0] > 0
+                        and exact.get(opp, False) and own.get(opp, 0.0) >= mirror[0]):
+                    continue
+                reason = "opponent"
             elif known[team] >= gp_after:
                 reason = "later game"
             elif (mirror is not None and mirror[1] == team and mirror[0] > 0

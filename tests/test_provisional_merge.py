@@ -131,10 +131,12 @@ def test_a_settled_later_game_settles_the_earlier_ones_for_both_teams(monkeypatc
 
 
 def test_a_game_neither_team_can_settle_is_folded_in(monkeypatch):
-    """The limit named in _provisional_blocks_in_feed's docstring: Cleveland
-    and Indiana both lack an every-game player and neither has a later game
-    to go on, so their game folds in as before. Pinned so a change here is a
-    decision, not an accident."""
+    """The limit named in _provisional_blocks_in_feed's docstring, for a
+    frame WITHOUT the source's own team counts (TEAM_GP): Cleveland and
+    Indiana both lack an every-game player and neither has a later game to
+    go on, so their game folds in as before. Pinned so a change here is a
+    decision, not an accident. With TEAM_GP the same game settles:
+    tests/test_team_games_count.py."""
     feed = _feed([("Cle Star", "CLE", 29), ("Ind Star", "IND", 28)])
     rows = _game("2026-12-21", "CLE", "IND", 30, 29, ["Cle Star"], ["Ind Star"])
     assert _settled(feed, rows) == {}

@@ -202,18 +202,81 @@ def board_summary(path: Path) -> dict | None:
                          if b is not None and b == b}}
 
 
+def team_games_report(season: str) -> str:
+    """Whether the feed the build read carried each team's own games count.
+
+    The provisional merge reads a team's games off the stats site's team
+    totals (TEAM_GP, written by utils._league_stats_live and checked by
+    utils._attach_team_gp). When those totals fail their checks the column is
+    left off, and so it is in a file written before the column existed. The
+    merge then falls back to reading teams off their players, which can fold
+    in a published game a second time between two teams that both lack an
+    every-game player. This says which happened. It describes the file, not
+    why: the fetch that wrote it logs that, and it may be a background
+    refresh rather than the build. Read from the parquet on disk, like
+    provisional_report, and for the same reason.
+    """
+    import pandas as pd
+    import utils
+    path = utils._dc_path(f"league_stats_{season.replace('-', '_')}.parquet")
+    feed = pd.read_parquet(path) if path.exists() else None
+    if feed is None or feed.empty:
+        return "not measured: no stat feed on disk"
+    counts = utils.feed_team_games(feed)
+    exact = sorted(t for t, (_n, x) in counts.items() if x)
+    if len(exact) == len(counts):
+        return f"the stats site's own count for all {len(counts)} teams"
+    if not exact:
+        return (f"read off the players for all {len(counts)} teams: the feed on "
+                f"disk carries no team totals (the fetch that wrote it predates "
+                f"them, or logged why it left them off)")
+    return (f"the stats site's own count for {len(exact)} of {len(counts)} teams; "
+            f"players for " + ", ".join(sorted(set(counts) - set(exact))))
+
+
+def bref_team_games_report(season: str) -> str:
+    """Whether Basketball-Reference's table on disk carries each team's own
+    games count (TEAM_GP: games started over five, utils._bref_team_games).
+
+    Render cannot reach the stats site, so its live board merges against
+    this table, fetched there with the same code, every time it rebuilds. A
+    team without the count falls back to its players' floor and the opponent
+    rule, and nothing else says so: _bref_team_games refuses a team in
+    silence (a blank starts cell, starts that do not divide by five, a page
+    whose layout changed). Read from the file the nightly refreshes and
+    stages.
+    """
+    import pandas as pd
+    import utils
+    path = utils.bref_stats_path(season)
+    table = pd.read_parquet(path) if path.exists() else None
+    if table is None or table.empty:
+        return "not measured: no Basketball-Reference table on disk"
+    counts = utils.feed_team_games(table)
+    exact = sorted(t for t, (_n, x) in counts.items() if x)
+    if len(exact) == len(counts):
+        return f"starts over five for all {len(counts)} teams"
+    if not exact:
+        return (f"read off the players for all {len(counts)} teams: the table on "
+                f"disk carries no starts count (written before it existed, or "
+                f"the page's starts did not add up)")
+    return (f"starts over five for {len(exact)} of {len(counts)} teams; players for "
+            + ", ".join(sorted(set(counts) - set(exact))))
+
+
 def provisional_report(board: Path, season: str) -> str:
     """How many board players carry a game the stat feed has not published.
 
     Informational, never a gate. Late at night the feed really is behind, and
     this counts the night's provisional games. On a morning run, with the feed
-    caught up, every player it counts has a game counted twice: either a new
-    fault, or a game between two teams that both lack an every-game player,
-    which the merge cannot settle (utils._provisional_blocks_in_feed; rare in
-    December, common by spring). On 2026-12-22 it would have read 32 (CLE, IND
-    and ORL, each player a game over a feed that had every one of those games):
-    the double count that function fixed, which no check could see because
-    every check read a team's games the way the merge did.
+    caught up, every player it counts has a game counted twice: a new fault,
+    or, on a night the team totals were not attached (team_games_report), a
+    game between two teams that both lack an every-game player, which the
+    merge cannot settle off players alone (utils._provisional_blocks_in_feed).
+    On 2026-12-22 it would have read 32 (CLE, IND and ORL, each player a game
+    over a feed that had every one of those games): the double count that
+    function fixed, which no check could see because every check read a
+    team's games the way the merge did.
 
     It reads the feed's parquet from disk, never fetch_league_stats: that is
     memoised for an hour in this process, and step 2's call can hand back the
@@ -301,15 +364,14 @@ def main() -> int:
     # Only the dates where the stat feed is actually behind. The merge is
     # self-superseding, so an extra date is harmless, but a missed one means a
     # team's players sit a game short of every other surface on the page.
-    # Extra dates are the norm, not the exception: feed_gp is a team's busiest
-    # player, so a team where nobody has played every game always looks a game
-    # behind. The merge settles those games by the other team's count
-    # (utils._provisional_blocks_in_feed); until 2026-12-22 it did not, and
-    # folded each such team's newest game in twice.
+    # feed_gp comes from utils.feed_team_games, the reader the merge uses: the
+    # stats site's own team count where the feed's parquet carries one. Until
+    # 2026-12-22 this was each team's busiest player, so a team where nobody
+    # had played every game always looked a game behind, and the merge folded
+    # that game in a second time.
     import pandas as pd
     src = utils.fetch_league_stats(season)
-    feed_gp = (src.groupby("TEAM_ABBREVIATION")["GP"].max().to_dict()
-               if len(src) else {})
+    feed_gp = {t: n for t, (n, _exact) in utils.feed_team_games(src).items()}
     played = L.espn_completed(season)
     cutoff = (dt.date.today() - dt.timedelta(days=args.days)).strftime("%Y%m%d")
     behind = sorted({d for (a, h, _k), d in played.items() if d >= cutoff and (
@@ -613,11 +675,23 @@ def main() -> int:
             for n, a, b in sorted(moved, key=lambda x: -abs(x[1] - x[2]))[:5]:
                 print(f"            {n}: {a:,.0f} -> {b:,.0f}")
     # Read it on a morning run: the feed is caught up then, so anything but 0
-    # is a game counted twice, new or the known case. See provisional_report.
+    # is a game counted twice. See provisional_report.
     try:
         print(f"  provisional  {provisional_report(new_files[0], season)}")
     except Exception as e:                                           # noqa: BLE001
         print(f"  provisional  not measured ({type(e).__name__}: {e})")
+    # Anything short of all teams means the merge fell back to reading teams
+    # off their players for this build. See team_games_report. The second
+    # line is the same question for Basketball-Reference's table, the one
+    # Render's live board merges against (bref_team_games_report).
+    try:
+        print(f"  team games   {team_games_report(season)}")
+    except Exception as e:                                           # noqa: BLE001
+        print(f"  team games   not measured ({type(e).__name__}: {e})")
+    try:
+        print(f"  bref games   {bref_team_games_report(season)}")
+    except Exception as e:                                           # noqa: BLE001
+        print(f"  bref games   not measured ({type(e).__name__}: {e})")
 
     # ---- 5a ROSTER SPINE -----------------------------------------------
     # cache/team_rosters_2627.json is the roster every team page and trade card
