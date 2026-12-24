@@ -439,14 +439,16 @@ def test_off_render_the_first_read_gets_its_full_retries(monkeypatch):
     assert kw == [(utils.SEASONS[0], "Regular Season", 2, 15)] * 2
 
 
-def test_render_never_reads_the_team_totals(monkeypatch):
+def test_render_reads_nothing_from_the_stats_site(monkeypatch):
     """Render cannot reach the stats site, and this runs there on visitor
-    request paths, where a team read only adds its timeout (review,
-    2026-12-23). Its frames are Basketball-Reference's, which carry starts."""
+    request paths. A team read only added its timeout (review, 2026-12-23),
+    and since 2026-12-24 the player table is not asked for either: its three
+    tries cost ~52 s for a frame that never came (Barrett: "fix all of
+    those"). Its frames are Basketball-Reference's, which carry starts."""
     monkeypatch.setattr(utils, "_on_render", lambda: True)
     calls, df = _live(monkeypatch, utils.SEASONS[0], "Regular Season", [{1: 1}, {1: 1}])
-    assert calls == ["players"]
-    assert utils.TEAM_GP_COL not in df.columns
+    assert calls == []
+    assert df is None
 
 
 def test_render_is_the_host_whose_cache_is_its_disk(monkeypatch):

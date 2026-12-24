@@ -164,7 +164,16 @@ CACHE_DIR = _RENDER_DISK if _RENDER_DISK.parent.exists() else Path(__file__).par
 
 def _on_render() -> bool:
     """True on the host whose cache is Render's disk, which cannot reach
-    stats.nba.com (see _league_stats_live)."""
+    stats.nba.com. Each reader of that site asks this before its first request
+    and, here, answers at once what it answers after its retries fail, so no
+    visitor waits out timeouts for a frame that cannot come:
+    _league_stats_live (fetch_league_stats, and the team totals with it),
+    fetch_advanced_stats, fetch_monthly_scores and _player_season_splits_raw.
+    Their retry loops cost 52 s, up to about 3 min, 48 s and 48 s, on request
+    paths, once per hour's memo miss (review, 2026-12-23; Barrett: "fix all of
+    those", 2026-12-24). fetch_rookie_scale_players too: its derive waited out
+    a 15 s timeout for every season with no committed set (all but the two
+    newest), once per season and day (second review, 2026-12-24)."""
     return CACHE_DIR == _RENDER_DISK
 
 
@@ -5820,16 +5829,20 @@ def _league_stats_live(season: str, season_type: str, path):
 
     For the live regular season, the one frame the provisional merge reads,
     the stats site's team totals are read just before and just after the
-    player table and written onto it as TEAM_GP (_attach_team_gp). Never on
-    Render. It cannot reach the stats site, and this runs there on visitor
-    request paths (_bootstrap_warm after a deploy, Search and the Contract
-    Predictor whenever the hour's memo of fetch_league_stats lapses), where
-    an extra read only adds its timeout to the player table's ~52 s of them
-    (review, 2026-12-23). Render's frames are Basketball-Reference's, which
-    carry their own count (_bref_team_games)."""
+    player table and written onto it as TEAM_GP (_attach_team_gp).
+
+    NOTHING ON RENDER: None at once, what three failed tries return. It cannot
+    reach the stats site, and this ran there on visitor request paths
+    (_bootstrap_warm after every deploy, Search and the Contract Predictor
+    whenever the hour's memo of fetch_league_stats lapsed) for ~52 s of
+    timeouts and back-off, for a frame that never came (review, 2026-12-23).
+    Every caller already reads the empty frame fetch_league_stats makes of
+    None as "use Basketball-Reference's table", which is what Render's
+    frames are, carrying their own team count (_bref_team_games)."""
+    if _on_render():
+        return None
     time.sleep(0.5)
-    bracket = (season == SEASONS[0] and season_type == "Regular Season"
-               and not _on_render())
+    bracket = season == SEASONS[0] and season_type == "Regular Season"
     before = _league_team_gp_live(season, season_type) if bracket else None
     result = None
     delay = 1
@@ -5926,9 +5939,12 @@ def fetch_league_stats(season: str, season_type: str = "Regular Season") -> pd.D
             str(path), lambda: _league_stats_live(season, season_type, path))
         return stale
     # Nothing on disk at all. This one has to block; there is nothing to serve.
+    # Except on Render, where _league_stats_live answers None at once: there
+    # it is the expected answer, not a failure worth a warning every hour.
     df = _league_stats_live(season, season_type, path)
     if df is None:
-        logger.warning("league stats fetch failed for %s and no cache on disk", season)
+        if not _on_render():
+            logger.warning("league stats fetch failed for %s and no cache on disk", season)
         return pd.DataFrame()
     return df
 
@@ -5958,6 +5974,13 @@ def fetch_advanced_stats(season: str, season_type: str = "Regular Season",
     # exact mistake that made Compare Players crawl earlier today.
     if not _force and stale is not None and _dc_fresh(path, season=season):
         return stale
+    # Render cannot reach the stats site (_on_render): what the loop below ends
+    # in, at once. With nothing on disk, the live season there, that loop is
+    # EIGHT tries at 15 s with back-off, about 3 min, and it ran inside the
+    # Contract Predictor's request (get_player_features) on each hour's memo
+    # miss, to hand back an empty frame (Barrett: "fix all of those", 2026-12-24).
+    if _on_render():
+        return stale if stale is not None else pd.DataFrame()
     if not _force and stale is not None and len(stale):
         _refresh_in_background(str(path), lambda: fetch_advanced_stats.__wrapped__(
             season, season_type, True))
@@ -7219,7 +7242,13 @@ def fetch_monthly_scores(player_id: int, season: str,
     game of that month, so January's score includes Oct + Nov + Dec + Jan.
     Availability multiplier uses team games played through that month (not 82)
     so a player who misses no games in the first 30 gets full credit.
+
+    Empty at once on Render, which cannot reach the stats site (_on_render):
+    the three tries below cost a Rankings visitor ~48 s there for the same
+    empty frame, once per player and hour.
     """
+    if _on_render():
+        return pd.DataFrame()
     from nba_api.stats.endpoints import playergamelog, teamgamelog
 
     # ── Player game log ───────────────────────────────────────────────────────
@@ -8243,6 +8272,10 @@ def _player_season_splits_raw(player_id: int, season: str,
                                d_lebron_val: float = 0.0,
                                league_avg_ts: float = 0.57,
                                season_games: int = 82) -> pd.DataFrame:
+    # Render cannot reach the stats site (_on_render): the empty frame the
+    # tries below end in there, without their ~48 s on the splits panel.
+    if _on_render():
+        return pd.DataFrame()
     career = None
     delay = 1
     # Bounded — see the note on fetch_monthly_scores. The splits panel reaches
@@ -9301,6 +9334,13 @@ def fetch_rookie_scale_players(season: str, cache_v: int = 3) -> set:
             stale = None
     if stale and _dc_fresh(path, ttl=86400):
         return stale
+    # Render cannot reach the stats site (_on_render), so the derive below only
+    # waits out its 15 s timeout there, on the request thread when no set is on
+    # disk: every season but the two whose v3 set is committed, so a Rankings
+    # visitor picking 2024-25 waited for an empty set (second review,
+    # 2026-12-24). Serve what is on disk, or the empty set the derive ends in.
+    if _on_render():
+        return stale or set()
     # Stale but present: serve it now, refresh behind. The derive makes a live
     # PlayerIndex request (up to 15s) and chains into the contract fetch, so it
     # has no business inside a page rerun when yesterday's set is on disk.
@@ -10099,7 +10139,9 @@ def _spawn_raw_refresh(season: str, playoffs: bool = False) -> None:
         outcome, rows, detail = "failed", 0, ""
         t0 = time.time()
         try:
-            out = _build_raw_live(season, playoffs)
+            # background=True: this hourly rebuild is the one build that reads
+            # Basketball-Reference past its memo (_bref_stats_for_build)
+            out = _build_raw_live(season, playoffs, background=True)
             rows = 0 if out is None else len(out)
         except Exception as e:                                       # noqa: BLE001
             detail = f"{type(e).__name__}: {e}"
@@ -10748,10 +10790,68 @@ def traded_stint_teams(season: str) -> dict:
     return {k: frozenset(v) for k, v in out.items()}
 
 
-def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
+def _bref_stats_for_build(season: str, playoffs: bool = False,
+                          background: bool = False) -> pd.DataFrame:
+    """Basketball-Reference's table, for a raw build that falls back to it.
+
+    A FINISHED season reads fetch_bref_player_stats as before: its table is
+    final, and the 30-day memo may keep it. So does a build on a REQUEST path
+    (`background` False: build_raw with no parquet, as for the live season's
+    playoff board before April, or a script): it runs inside a visitor's
+    request, where the memo's first read answers at once.
+
+    The hourly rebuild (_spawn_raw_refresh, `background` True) reads a season
+    IN PROGRESS past that memo. Render builds its board from this table every
+    hour, since it cannot reach stats.nba.com, and the memo handed every
+    rebuild in a process the process's FIRST read. So between deploys the
+    board missed every new game; from 12-18 00:17 to 12-20 13:39 it sat frozen
+    for about 37 hours (review, 2026-12-23; Barrett: "fix all of those",
+    2026-12-24).
+
+    The function under the memo keeps the table's own freshness: it asks
+    Basketball-Reference only when the copy on disk is over an hour old
+    (_dc_fresh), and writes what it gets. When that leaves this hour's table
+    on disk, the season's memo entries are dropped under both call shapes the
+    memo keys apart, (season,) and (season, playoffs=...), and the return
+    refills the build's shape from disk. So the request paths that read the
+    memo (Search's score breakdown, the career fallback) serve the frame the
+    board was built from, and never fetch it themselves.
+
+    A read that lands nothing never touches the memo and is never repeated in
+    the same build (second review, 2026-12-24: an empty memo would fetch again,
+    and sleep a second minute under a 429). A failed read hands back the table
+    on disk; one that leaves no fresh table (Basketball-Reference answered
+    without a table, or with too few rows to keep) hands back its own rows, or
+    the table on disk when it has none.
+    """
+    if not (background and season_is_live(season)):
+        return fetch_bref_player_stats(season, playoffs=playoffs)
+    raw = getattr(fetch_bref_player_stats, "__wrapped__", None)
+    if raw is None:
+        return fetch_bref_player_stats(season, playoffs=playoffs)
+    try:
+        got = raw(season, playoffs)
+    except Exception as e:                                           # noqa: BLE001
+        logger.warning("Basketball-Reference read for %s failed (%s: %s); the "
+                       "board keeps the table on disk", season, type(e).__name__, e)
+        return bref_box_scores_on_disk(season, playoffs)
+    if _dc_fresh(_bref_table_on_disk(season, playoffs), season=season):
+        fetch_bref_player_stats.clear(season, playoffs=playoffs)
+        if not playoffs:
+            fetch_bref_player_stats.clear(season)
+        return fetch_bref_player_stats(season, playoffs=playoffs)
+    if isinstance(got, pd.DataFrame) and not got.empty:
+        return got
+    return bref_box_scores_on_disk(season, playoffs)
+
+
+def _build_raw_live(season: str, playoffs: bool = False,
+                    background: bool = False) -> pd.DataFrame:
     """Fetch from the APIs, compute the Barrett-score frame, and persist it to
     disk. The expensive path; build_raw only calls this on a true cache miss or
-    from a background refresh."""
+    from a background refresh. `background` is True only from that refresh
+    (_spawn_raw_refresh), the one caller that reads Basketball-Reference past
+    its memo (_bref_stats_for_build)."""
     season_type = "Playoffs" if playoffs else "Regular Season"
 
     # Fetch stats + salaries in parallel — saves ~5s on cold cache misses.
@@ -10766,10 +10866,12 @@ def _build_raw_live(season: str, playoffs: bool = False) -> pd.DataFrame:
     # Pre-1996 fallback: NBA Stats API returns empty for those years, so
     # scrape per-game stats from BBRef instead. This unlocks Magic, Bird,
     # prime Jordan, and full Kareem. Both regular season AND playoffs are
-    # supported (different BBRef URLs).
+    # supported (different BBRef URLs). And the live season on Render, where
+    # this table is the board's only source: the hourly rebuild reads it past
+    # the memo (_bref_stats_for_build).
     if stats.empty:
         try:
-            stats = fetch_bref_player_stats(season, playoffs=playoffs).copy()
+            stats = _bref_stats_for_build(season, playoffs, background).copy()
         except Exception:
             stats = pd.DataFrame()
         if stats.empty:
