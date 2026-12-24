@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-22",
+"built_at": "2026-12-24",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -4007,6 +4007,30 @@
 "kam jones": {
 "player": "Kam Jones",
 "pcv_M": 3.1,
+"low_M": 0.5,
+"high_M": 5.8,
+"is_max": false,
+"max_pct": 0.25
+},
+"julian phillips": {
+"player": "Julian Phillips",
+"pcv_M": 4.4,
+"low_M": 0.6,
+"high_M": 8.2,
+"is_max": false,
+"max_pct": 0.25
+},
+"quadir copeland": {
+"player": "Quadir Copeland",
+"pcv_M": 3.6,
+"low_M": 0.6,
+"high_M": 6.7,
+"is_max": false,
+"max_pct": 0.25
+},
+"tyreke key": {
+"player": "Tyreke Key",
+"pcv_M": 3.2,
 "low_M": 0.5,
 "high_M": 5.8,
 "is_max": false,
