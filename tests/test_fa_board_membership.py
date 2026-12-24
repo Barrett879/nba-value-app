@@ -360,9 +360,9 @@ def _reload_tracker():
 def test_a_failed_read_is_not_cached():
     """One unreadable read must not make the board say "nobody signed" forever.
 
-    The trigger is local and real: scripts/build_accuracy_tracker.py writes this
-    file with a plain write_text (truncate, then write), the season-rollover
-    preflight tells you to rebuild it, and an iCloud-dataless file on this
+    The trigger is local and real: scripts/build_accuracy_tracker.py wrote this
+    file with a plain write_text (truncate, then write) until 2026-12-24, when
+    it moved to a temp file and os.replace, and an iCloud-dataless file on this
     machine raises OSError errno 11 on open.
     """
     _reload_tracker()

@@ -213,7 +213,9 @@ try:
         record("FAIL", "accuracy tracker out of sync",
                f"tracker {n_tracker} vs real_signings {n_file}. It is the TOP-priority "
                f"salary source and the Signed flag, so a gap renders a signed player as "
-               f"an unsigned free agent. Rebuild build_accuracy_tracker.py.")
+               f"an unsigned free agent. Run scripts/build_accuracy_tracker.py, which "
+               f"syncs it to real_signings (never --full in season: that re-projects "
+               f"every signing on today's model and rewrites committed caches).")
 except Exception as e:                                        # noqa: BLE001
     record("FAIL", "accuracy tracker unreadable", str(e))
 

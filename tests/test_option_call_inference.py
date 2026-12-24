@@ -262,3 +262,121 @@ def test_only_retirement_or_this_offseason_counts_as_gone():
     assert got == {"Retired Guy": "Retired", "Two Way Guy": None,
                    "G League Guy": None, "Summer Guy": "Overseas"}, got
     assert ns["_gone_label"]("Nobody") is None
+
+
+# --- the homepage's player panel (app.py) ----------------------------------
+# Second review, 2026-12-24: app.py's _hub_outcome made the same guess with no
+# gate at all. Syncing the tracker added Cam Thomas and Drew Peterson, two-year
+# minimum deals signed in November and December whose 2027-28 year is a team
+# option, and their banners read "TEAM OPTION · TO Declined" for a decision
+# nobody has made; 18 tracked signings already read that way. The panel now
+# asks what the Free Agent page asks: do the signings belong to the offseason
+# whose option `status` names? Lifted out of app.py the same way, and run.
+
+APP = ROOT / "app.py"
+APP_FA_YEAR = int(utils.SEASONS[0][:4]) + 1          # app.py's _FA_YEAR, derived the same way
+
+
+class _NoStreamlit:
+    """st.cache_data as a pass-through, so a lifted decorated def is the def."""
+    @staticmethod
+    def cache_data(*a, **k):
+        return lambda f: f
+
+
+def _lift_app(names, extra_globals):
+    tree = ast.parse(APP.read_text(encoding="utf-8"))
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            found[node.name] = node
+        elif isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id in names for t in node.targets):
+            found[next(t.id for t in node.targets if isinstance(t, ast.Name) and t.id in names)] = node
+    missing = [n for n in names if n not in found]
+    assert not missing, (f"app.py no longer defines {missing} at module level; re-point "
+                         "this test, do not delete it")
+    ns = dict(extra_globals)
+    mod = ast.Module(body=[found[n] for n in names], type_ignores=[])
+    exec(compile(ast.fix_missing_locations(mod), str(APP), "exec"), ns)  # noqa: S102
+    return ns
+
+
+def _hub_ns(tracker_season, signings, decisions=None):
+    return _lift_app(["_OUTCOME_LABEL", "_hub_outcome"], {
+        "_hub_signings": lambda: signings,
+        "_hub_decisions": lambda: decisions or {},
+        "_hub_tracker_season": lambda: tracker_season,
+        "_FA_YEAR": APP_FA_YEAR})
+
+
+THOMAS = {normalize("Cam Thomas"): {"player": "Cam Thomas", "actual_M": 2.2}}
+
+
+def test_the_homepage_does_not_guess_an_option_call_on_a_later_board():
+    season = int(utils.accuracy_tracker(refresh=True)["season"])
+    if season == APP_FA_YEAR:
+        pytest.skip("the tracker has moved to the board's class; the guess is right again")
+    ns = _hub_ns(season, THOMAS)
+    n = normalize("Cam Thomas")
+    assert ns["_hub_outcome"](n, "Team Option") == "Signed $2.2M"
+    assert ns["_hub_outcome"](n, "Player Option") == "Signed $2.2M"
+
+
+def test_the_homepage_still_guesses_on_the_signings_own_board():
+    """POSITIVE CONTROL: a gate hardwired off would pass the test above."""
+    ns = _hub_ns(APP_FA_YEAR, THOMAS)
+    n = normalize("Cam Thomas")
+    assert ns["_hub_outcome"](n, "Team Option") == "TO Declined · Signed $2.2M"
+    assert ns["_hub_outcome"](n, "Player Option") == "PO Opt Out · Signed $2.2M"
+    assert ns["_hub_outcome"](n, "UFA") == "Signed $2.2M"
+
+
+def test_the_homepage_publishes_a_recorded_decision_whatever_the_gate_says():
+    n = normalize("Cam Thomas")
+    for season in (APP_FA_YEAR - 1, APP_FA_YEAR, None):
+        ns = _hub_ns(season, THOMAS, {n: ("to_in", 3.2)})
+        assert ns["_hub_outcome"](n, "Team Option") == "TO Picked Up · $3.2M · Signed $2.2M", season
+    ns = _hub_ns(None, THOMAS)
+    assert ns["_hub_outcome"](n, "Team Option") == "Signed $2.2M", "no season, no guess"
+
+
+def test_no_tracked_signing_reads_as_a_decision_nobody_recorded():
+    """Production values throughout: the real tracker, its season, and the
+    option decisions the panel reads (utils.option_decisions of the scored
+    season's year). Whatever option a tracked signing holds, the banner may
+    say he declined one only where a decision is on file."""
+    acc = utils.accuracy_tracker(refresh=True)
+    signings = {normalize(s["player"]): s for s in acc["signings"]}
+    decisions = utils.option_decisions(int(utils.SEASONS[0][:4]))
+    ns = _hub_ns(int(acc["season"]), signings, decisions)
+    if int(acc["season"]) == APP_FA_YEAR:
+        pytest.skip("the tracker has moved to the board's class")
+    bad = []
+    for n in signings:
+        for status in ("Player Option", "Team Option"):
+            got = ns["_hub_outcome"](n, status) or ""
+            rec = (decisions.get(n) or (None,))[0]
+            if ("Declined" in got or "Opt Out" in got) and rec not in ("po_out", "to_out"):
+                bad.append((n, status, got))
+    assert not bad, bad[:5]
+    assert {"cam thomas", "drew peterson"} <= set(signings), "the two the review named are tracked"
+
+
+def test_the_panel_reads_the_trackers_season(tmp_path):
+    """_hub_tracker_season, lifted and run: the real file gives the tracker's
+    season; a missing or garbled one gives None, and None never guesses."""
+    ns = _lift_app(["_hub_tracker_season"], {"st": _NoStreamlit, "_json": json, "Path": Path,
+                                             "__file__": str(APP)})
+    assert ns["_hub_tracker_season"]() == int(utils.accuracy_tracker(refresh=True)["season"])
+    for content in (None, "{not json", json.dumps({"season": "soon", "signings": []})):
+        fake = tmp_path / "app.py"
+        (tmp_path / "cache").mkdir(exist_ok=True)
+        f = tmp_path / "cache" / "accuracy_tracker_v1.json"
+        if content is None:
+            f.unlink(missing_ok=True)
+        else:
+            f.write_text(content)
+        ns = _lift_app(["_hub_tracker_season"], {"st": _NoStreamlit, "_json": json,
+                                                 "Path": Path, "__file__": str(fake)})
+        assert ns["_hub_tracker_season"]() is None, content

@@ -4553,8 +4553,9 @@ def accuracy_tracker(refresh: bool = False) -> dict:
     A FAILED READ IS NOT CACHED. The global stays None so the next rerun tries
     again, because the alternative is a board that claims nobody signed for the
     life of the process with nothing in the log. `scripts/build_accuracy_tracker.py`
-    writes this file with a non-atomic `write_text`, and the season-rollover
-    preflight tells you to rebuild it, so a torn read is a thing that happens.
+    wrote this file with a non-atomic `write_text` until 2026-12-24 (now a temp
+    file and os.replace), and an iCloud-dataless file on the dev machine still
+    fails a read (errno 11), so a failed read is a thing that happens.
     """
     global _ACCURACY_TRACKER
     if _ACCURACY_TRACKER is not None and not refresh:

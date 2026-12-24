@@ -652,6 +652,17 @@ def _hub_signings() -> dict:
         return {}
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _hub_tracker_season() -> int | None:
+    """The offseason the tracked signings belong to (the tracker's "season"),
+    or None when it is missing or does not parse."""
+    try:
+        d = _json.loads((Path(__file__).parent / "cache" / "accuracy_tracker_v1.json").read_text())
+        return int(d.get("season"))
+    except Exception:
+        return None
+
+
 def _hub_decisions() -> dict:
     """Option decisions {norm: (decision, figure_M)} from the offseason that set
     this season's contracts: utils.option_decisions, the reader fa_market uses."""
@@ -791,10 +802,21 @@ _OUTCOME_LABEL = {"po_in": "PO Opt In", "po_out": "PO Opt Out",
 
 
 def _hub_outcome(norm_name: str, status: str | None) -> str | None:
-    """Compact resolution string ('PO Opt Out · Signed $41.3M') or None."""
+    """Compact resolution string ('PO Opt Out · Signed $41.3M') or None.
+
+    "He signed, so he declined his option" holds only while the option and the
+    signings belong to ONE offseason: `status` is the option on next season
+    (the _FA_YEAR offseason's call), the signings are the tracker's season's.
+    On a later board the signing IS the contract holding that option, and the
+    guess published "TO Declined" for a decision nobody has made: Cam Thomas
+    and Drew Peterson the day their November and December deals were tracked,
+    LeBron James, Mo Bamba and 16 more before them (second review,
+    2026-12-24). The Free Agent page gates the same guess the same way
+    (_INFER_OPTION_CALL, 2026-11-21). A recorded decision is not a guess and
+    is published whatever the gate says."""
     s = _hub_signings().get(norm_name)
     dec, fig = _hub_decisions().get(norm_name, (None, None))
-    if not dec and s:
+    if not dec and s and _hub_tracker_season() == _FA_YEAR:
         if status == "Player Option":
             dec = "po_out"
         elif status == "Team Option":
