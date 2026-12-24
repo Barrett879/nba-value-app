@@ -12702,6 +12702,31 @@ def special_trade_dates(rows) -> dict:
     return out
 
 
+# Players no trade may send in the league year the Trade Machine runs on: a
+# league ruling, not a date (see untradeable_players). Another league-year file.
+UNTRADEABLE_CSV = "untradeable_2026_27.csv"
+
+
+def untradeable_players(rows) -> dict:
+    """{team: NameIndex(player -> cite)} from data/untradeable_2026_27.csv: the
+    players the Trade Machine refuses to send in any trade this season, each
+    with the line printed under the refusal (TradePlayer.untradeable; spec 7.9).
+
+    A league ruling, which no date lifts. The NBA's 2026-12-19 ruling bars
+    Milwaukee from trading Gary Trent Jr.'s amended contract at all, yet he is
+    on the Jan 15 list, so until 2026-12-24 both engines offered him from
+    2027-01-15 (Barrett: "fix all of those"). A row without a team, player or
+    cite is skipped, and tests/test_untradeable.py fails on one.
+    """
+    out: dict = {}
+    for r in rows:
+        team, name = (r.get("team") or "").strip(), (r.get("player") or "").strip()
+        cite = (r.get("cite") or "").strip()
+        if team and name and cite:
+            out.setdefault(team, NameIndex()).add(name, cite)
+    return out
+
+
 def jan15_raises(rule_rows, signing_rows) -> dict:
     """{team: NameIndex(player -> first-year raise in percent)} for every
     player under the CBA's January 15 trade rule (Art. VII 8(d)(iii)).

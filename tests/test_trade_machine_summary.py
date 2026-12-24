@@ -2397,3 +2397,80 @@ def test_a_plan_after_the_deadline_looks_a_year_ahead(tmp_path):
     assert tpe_plan("2027-04-15", "2027-03-30", "2027-07-05") == (
         {"waive": [], "from": "2027-06-30", "day": "2027-06-30", "until": "2027-07-05"},
         ["From June 30th to July 5th."])
+
+
+# ── 2026-12-24: a player no trade may send (spec 7.9) ──────────────────────
+
+def test_a_player_no_trade_may_send_reads_red_with_no_day(tmp_path):
+    """Gary Trent Jr. (Barrett: "fix all of those"): the NBA's 2026-12-19
+    ruling bars Milwaukee from trading him at all, and he is on the Jan 15
+    list. With the ruling on his card the trade is red, "Doesn't work", with
+    no plan and no day it works from, and the refusal carries its cite. The
+    control is the same card without it: amber, "Works from Jan 15, 2027",
+    which is what the page said until today."""
+    cite = "NBA ruling, Dec 19, 2026 (salary-cap circumvention)"
+    trent = dict(_player("Gary Trent Jr.", 15.2), signed_date="2026-07-01",
+                 signed_via="bird_resign", raise_pct=31.4)
+    moves = {"P|AAA|Gary Trent Jr.": {"to": "BBB"}, "P|BBB|Back Fifteen": {"to": "AAA"}}
+    body = ("state.teams=[\"AAA\",\"BBB\"];\nstate.moves=" + json.dumps(moves) + ";\n"
+            "const trade=buildTrade(), res=validateTrade(trade);\n"
+            "const S=tradeSummary(trade,res), plan=softPlan(trade,res);\n"
+            "JSON.stringify({codes:res.violations.map(v=>v.code), plan, later:S.later,"
+            "vio:S.violations.map(v=>[v.message,v.cite,v.fix]),"
+            "soft:res.violations.map(v=>[isWait(v),isSoft(v)]),"
+            "cards:S.teams.map(t=>[t.abbr,t.issues,t.softOnly]),"
+            "status:tradeStatus(res,true,plan)});\n")
+    got = {}
+    for label, extra in (("ruled", {"untradeable": cite}), ("before", {})):
+        data = _league()
+        data["teams"]["AAA"]["players"].append(dict(trent, **extra))
+        data["teams"]["BBB"]["players"].append(_player("Back Fifteen", 15.0))
+        got[label] = _run(data, body, tmp_path, f"untradeable_{label}")
+    r = got["ruled"]
+    assert r["codes"] == ["UNTRADEABLE"]
+    assert r["plan"] is None and r["later"] == []
+    assert r["vio"] == [["Gary Trent Jr. cannot be traded this season.", cite, ""]]
+    assert "Doesn't work: 1 issue<" in r["status"] + "<" and 'class="tstat no"' in r["status"]
+    # a refusal, not a wait and not a roster move: Milwaukee's card counts the
+    # issue with its red chip, where a wait's card carries none
+    assert r["soft"] == [[False, False]]
+    assert r["cards"] == [["AAA", 1, False], ["BBB", 0, False]]
+    b = got["before"]
+    assert b["codes"] == ["RECENTLY_SIGNED"]
+    assert b["plan"]["from"] == "2027-01-15"
+    assert b["status"].endswith("Works from Jan 15, 2027</span>")
+    assert b["soft"] == [[True, True]] and b["cards"][0] == ["AAA", 1, True]
+
+
+def test_no_dated_fix_for_a_trade_no_day_allows(tmp_path):
+    """Second review, 2026-12-24: the fix hint's dated sentence ("From Feb 10,
+    when Frozen Forty's salary can be combined ...") was dropped only while
+    the trade still WAITS on that day, and a player no trade may send is no
+    wait. So once Gary Trent Jr.'s refusal replaced his Jan 15 wait, a trade
+    sending him read "From Jan 8, 2027 ... OKC could take back $4.1M less",
+    for a trade no day allows. The same freeze case as the test above, with
+    Jones barred: the undated sentence stays (the rule it sizes is real), the
+    dated one goes. The control is that test's case, Jones free."""
+    cite = "NBA ruling, Dec 19, 2026 (salary-cap circumvention)"
+    data = _league()
+    data["today"] = "2026-12-20"
+    frozen = _player("Frozen Forty", 40.81)
+    frozen["acquired_date"] = "2026-12-11"
+    moves = {"P|AAA|Frozen Forty": {"to": "BBB"}, "P|AAA|Jones": {"to": "BBB"},
+             "P|BBB|Big Salary": {"to": "AAA"}}
+    got = {}
+    for label, extra in (("ruled", {"untradeable": cite}), ("free", {})):
+        data["teams"]["AAA"] = _team("Alpha City Aces",
+                                     [dict(frozen), dict(_player("Jones", 14.9), **extra)],
+                                     committed=175.0)
+        data["teams"]["BBB"] = _team("Bravo Town Bears", [_player("Big Salary", 75.0)],
+                                     committed=190.0)
+        out = _summary(tmp_path, data, ["AAA", "BBB"], moves)
+        got[label] = (sorted(v["code"] for v in out["res"]["violations"]),
+                      [v["fix"] for v in out["S"]["violations"] if v["code"] == "MATCH_BELOW_APRON"])
+    assert got["ruled"] == (["MATCH_BELOW_APRON", "UNTRADEABLE"],
+                            ["To clear this, AAA takes back $23.8M less salary or sends out $29.1M more."])
+    assert got["free"] == (["MATCH_BELOW_APRON"],
+                           ["To clear this, AAA takes back $23.8M less salary or sends out $29.1M more. "
+                            "From Feb 10, 2027, when Frozen Forty's salary can be combined, AAA could "
+                            "take back $5.2M less or send out $4.1M more instead."])

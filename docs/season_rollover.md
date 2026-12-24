@@ -60,8 +60,8 @@ When it reports READY:
    `hard_caps_2026_27.csv`, `trade_exceptions_2026_27.csv`,
    `contract_years_2026_27.csv`, `salary_supplement_2026_27.csv`,
    `jan15_trade_rule_2026_27.csv`, `trade_acquisitions_2026_27.csv`,
-   `trade_cash_2026_27.csv`, `special_trade_dates_2026_27.csv` and
-   `cba_config_2026_27.json` do not move,
+   `trade_cash_2026_27.csv`, `special_trade_dates_2026_27.csv`,
+   `untradeable_2026_27.csv` and `cba_config_2026_27.json` do not move,
    but their MEANING changes from "next season's books" to "this season's
    books". The Trade Machine and Rosters want the current season, which is what
    they will now get.
@@ -125,6 +125,16 @@ When it reports READY:
    2027. One signed after March 31 whose three months run past June 30 needs
    the floor taken from its own cap year first. tests/test_special_trade_dates.py
    pins the 2026-27 rows and their days, and must move with the file.
+
+   So does the list of players no trade may send (spec 7.9):
+   `untradeable_2027_28.csv`, with `utils.UNTRADEABLE_CSV` pointed at it.
+   Its rows are league rulings, not dates, so carry one over only if the
+   ruling still bars a contract that runs into the new league year. Gary
+   Trent Jr.'s does not: his amended deal ends with 2026-27 and he is a free
+   agent. Milwaukee may never re-sign or reacquire him, and neither engine
+   models a bar on reacquiring (nor do the free-agent tools, which may list
+   Milwaukee among his suitors). tests/test_untradeable.py pins Trent's row
+   and must move with the file.
 5. Warm the new season before the first user does. `serve.py`'s boot warm and
    `_bootstrap_warm()` both reference `SEASONS[0]`, so they pick it up, but the
    first cold start after the flip has no disk cache to serve and the
@@ -216,7 +226,7 @@ verified data and some from reporting.
 | 2026-12-15 | most July signings become trade-eligible; the Trade Machine already applies this | engine rule |
 | 2027-01-06 | Neemias Queta (BOS) becomes trade-eligible, and Donovan Mitchell (CLE) on 2027-01-08: six months from extensions over the extend-and-trade limits (spec 7.7(c); `data/special_trade_dates_2026_27.csv`, both engines since 2026-12-21) | engine rule, official dates, Hoops Rumors |
 | 2027-01-08 | Nique Clifford's salary can be combined in a trade again: two months from his 2026-11-08 trade to Oklahoma City (spec 1.11; `data/trade_acquisitions_2026_27.csv`) | engine rule, official date |
-| 2027-01-15 | twelve of the thirteen re-signings on the Jan 15 list (`data/jan15_trade_rule_2026_27.csv`) become trade-eligible; the Trade Machine applies this since 2026-12-07. The thirteenth, Gary Trent Jr. (MIL), never does: the NBA's 2026-12-19 ruling bars Milwaukee from trading his amended contract, and neither engine knows it yet, so the page would offer him from this day | engine rule, Hoops Rumors' list; the ruling, Hoops Rumors and CBS 2026-12-19 |
+| 2027-01-15 | twelve of the thirteen re-signings on the Jan 15 list (`data/jan15_trade_rule_2026_27.csv`) become trade-eligible; the Trade Machine applies this since 2026-12-07. The thirteenth, Gary Trent Jr. (MIL), never does: the NBA's 2026-12-19 ruling bars Milwaukee from trading his amended contract, and both engines refuse him on every day since 2026-12-24 (`data/untradeable_2026_27.csv`, spec 7.9) | engine rule, Hoops Rumors' list; the ruling, Hoops Rumors and CBS 2026-12-19 |
 | 2027-01-10 | league-wide date non-guaranteed deals become guaranteed; Jamal Cain's row turns on it | our own row, verified |
 | 2027-01-27 | Bouyea's contract-specific guarantee date (Highsmith's fell away when PHX waived him 2026-10-17) | reported 2026-10 |
 | 2027-02-03 | Dejounte Murray's and Jalen Green's salaries can be combined again (their 2026-12-03 trade) | engine rule, official date |

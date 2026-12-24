@@ -895,3 +895,90 @@ def test_the_cash_already_moved_this_season_reaches_the_page(tm):
     assert (teams["BKN"]["cash_sent"], teams["BKN"]["cash_received"]) == (0.0, 0.0)
     assert round(sum(t["cash_sent"] for t in teams.values()), 6) == 18.91
     assert round(sum(t["cash_received"] for t in teams.values()), 6) == 18.91
+
+
+# ── 2026-12-24: a player no trade may send (spec 7.9) ──────────────────────
+# Barrett: "fix all of those". The NBA's 2026-12-19 ruling bars Milwaukee from
+# trading Gary Trent Jr.'s amended contract; he is on the Jan 15 list too, and
+# the page let him go from that day. The file's own checks and the Python
+# engine are in tests/test_untradeable.py.
+TRENT_CITE = "NBA ruling, Dec 19, 2026 (salary-cap circumvention)"
+TRENT_REFUSED = "Gary Trent Jr. cannot be traded this season."
+TRENT_JAN15 = "Gary Trent Jr. signed recently and cannot be traded until 2027-01-15."
+
+
+def test_a_player_no_trade_may_send_carries_the_ruling_to_his_card(tm):
+    """Every row of data/untradeable_2026_27.csv reaches its card on its team
+    with the cite the refusal prints, and no other card carries one. Trent's
+    card keeps his Jan 15 facts too: the engine decides which one is told."""
+    rows = _rows(f"data/{utils.UNTRADEABLE_CSV}")
+    teams = tm["2026-12-20"]["teams"]
+    for r in rows:
+        p = next((x for x in teams[r["team"]]["players"]
+                  if NameIndex({x["n"]: 1}).get(r["player"])), None)
+        assert p is not None, f"{r['player']} is not on {r['team']}'s trade card list"
+        assert p.get("untradeable") == r["cite"], (r["player"], p.get("untradeable"))
+    carried = sorted((p["n"], abbr) for abbr, t in teams.items() for p in t["players"]
+                     if "untradeable" in p)
+    assert len(carried) == len(rows), carried
+    trent = next(p for p in teams["MIL"]["players"] if p["n"] == "Gary Trent Jr.")
+    assert trent["untradeable"] == TRENT_CITE
+    assert trent["signed_via"] == "bird_resign" and trent["raise_pct"] > 20.0
+
+
+def test_a_missing_untradeable_file_costs_the_rule_not_the_page(tmp_path):
+    """Optional like the other season files: the page still builds and no card
+    carries a ruling. Being tracked in git (tests/test_untradeable.py) is what
+    keeps it from going missing."""
+    root = _planted_root(tmp_path)
+    (root / "data" / utils.UNTRADEABLE_CSV).unlink()
+    out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, root), ["2026-12-20"])
+    assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+    teams = out["2026-12-20"]["teams"]
+    assert not [p["n"] for t in teams.values() for p in t["players"] if "untradeable" in p]
+
+
+def test_build_trade_sends_the_ruling_and_the_engine_refuses_him(tmp_path):
+    """End to end in JavaScriptCore: Trent's card as the page builds it goes
+    through the template's own buildTrade() into its validateTrade(). With the
+    ruling he is refused on every day and his Jan 15 wait is not told beside
+    it; without it (the card as it was) he waits for Jan 15 and then goes."""
+    src = TEMPLATE.read_text(encoding="utf-8")
+    engine = _lift(src, "function matchingLimit(out){",
+                   "return {legal:V.length===0,violations:V,notes:N,impact};\n}")
+    build = _lift(src, "function buildTrade(){",
+                  "return {trade_date:DATA.today,teams:picked().map(a=>tt[a])};\n}")
+    committed = _lift(src, "function committedOf(T){", "}")
+    state = _lift(src, "const state={teams:", "};")
+    picked = _lift(src, "const picked=()=>", ";")
+    card = {"n": "Gary Trent Jr.", "salary": 15.2, "two_way": False,
+            "signed_date": "2026-07-01", "signed_via": "bird_resign", "raise_pct": 31.4}
+    cases = {"dec24": ("2026-12-24", dict(card, untradeable=TRENT_CITE)),
+             "jan15": ("2027-01-15", dict(card, untradeable=TRENT_CITE)),
+             "dec24_before": ("2026-12-24", card),
+             "jan15_before": ("2027-01-15", card)}
+    out = {}
+    for label, (today, trent) in cases.items():
+        mil = _team("MIL", [trent])
+        bkn = _team("BKN", [{"n": "Back", "salary": 15.0, "two_way": False}])
+        data = {"cfg": CFG_JSON, "today": today, "fas": {}, "teams": {"MIL": mil, "BKN": bkn}}
+        js = ("const DATA = " + json.dumps(data) + ";\nconst CFG = DATA.cfg;\n"
+              + engine + "\n" + committed + "\n" + state + "\n" + picked + "\n" + build + "\n"
+              + 'state.teams=["MIL","BKN"];\n'
+              + 'state.moves={"P|MIL|Gary Trent Jr.":{to:"BKN"},"P|BKN|Back":{to:"MIL"}};\n'
+              + "const t=buildTrade(), p=t.teams[0].out_players[0];\n"
+              + "JSON.stringify({sent:p.untradeable,"
+              + "v:validateTrade(t).violations.filter(x=>/Trent/.test(x.message))"
+              + ".map(x=>[x.code,x.team,x.message,x.cite])});\n")
+        fp = tmp_path / f"trent_{label}.js"
+        fp.write_text(js, encoding="utf-8")
+        r = subprocess.run(["osascript", "-l", "JavaScript", str(fp)],
+                           capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, f"JavaScriptCore failed:\n{r.stderr[-1500:]}"
+        out[label] = json.loads(r.stdout.strip())
+    refused = [["UNTRADEABLE", "MIL", TRENT_REFUSED, TRENT_CITE]]
+    assert out["dec24"] == {"sent": TRENT_CITE, "v": refused}
+    assert out["jan15"] == {"sent": TRENT_CITE, "v": refused}
+    assert out["dec24_before"]["sent"] == ""
+    assert [m for _c, _t, m, _x in out["dec24_before"]["v"]] == [TRENT_JAN15]
+    assert out["jan15_before"]["v"] == []

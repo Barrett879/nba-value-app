@@ -24,6 +24,7 @@ import streamlit.components.v1 as components
 from utils import (NameIndex, SEASONS, TEAM_CONFERENCE, TEAM_HEX, TEAM_HEX_2,
                    NBA_DIVISIONS, JAN15_RULE_CSV, TRADE_ACQUISITIONS_CSV,
                    SPECIAL_TRADE_DATES_CSV, special_trade_dates, season_line,
+                   UNTRADEABLE_CSV, untradeable_players,
                    _headshot_id_map, fetch_dlebron,
                    display_name, display_position, position_override_index, render_nav,
                    render_page_chrome, script_json, _bootstrap_warm,
@@ -270,6 +271,18 @@ def _payload(today: str) -> str:
         with sp_path.open(encoding="utf-8") as f:
             special = special_trade_dates(csv.DictReader(
                 x for x in f if x.strip() and not x.lstrip().startswith("#")))
+    # Players no trade may send this season (utils.untradeable_players):
+    # {team: NameIndex(player -> cite)}. A league ruling, not a date: Gary
+    # Trent Jr. is on the Jan 15 list, so until 2026-12-24 the page offered
+    # him from Jan 15 although the NBA's 2026-12-19 ruling bars Milwaukee from
+    # trading him at all. Optional like the files above;
+    # tests/test_untradeable.py fails if it ever drops out of git.
+    untradeable = {}
+    un_path = _ROOT / "data" / UNTRADEABLE_CSV
+    if un_path.exists():
+        with un_path.open(encoding="utf-8") as f:
+            untradeable = untradeable_players(csv.DictReader(
+                x for x in f if x.strip() and not x.lstrip().startswith("#")))
     # Years left + option type per contract, joined per team with NameIndex --
     # the roster carries same-surname pairs and a bare name key is how players
     # quietly lose data. On a trade card this is core information: what you
@@ -378,6 +391,9 @@ def _payload(today: str) -> str:
                 **({"raise_pct": raise_pct} if raise_pct is not None else {}),
                 # only on a player acquired by trade this cap year, likewise
                 **({"acquired_date": _acq} if (_acq := (acquired.get(abbr) or NameIndex()).get(p["n"])) else {}),
+                # only on a player no trade may send (a league ruling): the
+                # line printed under the engine's refusal
+                **({"untradeable": _bar} if (_bar := (untradeable.get(abbr) or NameIndex()).get(p["n"])) else {}),
             })
         players.sort(key=lambda x: -x["salary"])
         picks = []

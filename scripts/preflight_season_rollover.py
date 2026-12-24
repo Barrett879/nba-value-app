@@ -155,16 +155,19 @@ else:
 # aggregation freeze's dates, whose successor starts with the rows still frozen,
 # and trade_cash_2026_27.csv, the cash already moved, whose successor starts at
 # $0 for every team (the runbook once named nine where this list had eight; both
-# name ten now). And special_trade_dates_2026_27.csv, the extension and
+# name eleven now). And special_trade_dates_2026_27.csv, the extension and
 # late-signing trade dates, whose successor carries over the `extension` rows
 # whose six months end after June 30, never a `signing` row as it is (the
 # engines floor a signing at the NEW season's Dec 15; docs/season_rollover.md
-# step 4).
+# step 4). And untradeable_2026_27.csv, the players a league ruling bars from
+# any trade (spec 7.9), whose successor carries a row only while its ruling
+# still bars a contract running into the new league year.
 books = ["dead_money_2026_27.csv", "hard_caps_2026_27.csv",
          "trade_exceptions_2026_27.csv", "contract_years_2026_27.csv",
          "salary_supplement_2026_27.csv", "jan15_trade_rule_2026_27.csv",
          "trade_acquisitions_2026_27.csv", "trade_cash_2026_27.csv",
-         "special_trade_dates_2026_27.csv", "cba_config_2026_27.json"]
+         "special_trade_dates_2026_27.csv", "untradeable_2026_27.csv",
+         "cba_config_2026_27.json"]
 absent = [b for b in books if not (ROOT / "data" / b).exists()]
 if absent:
     record("FAIL", "2026-27 books", "missing: " + ", ".join(absent))

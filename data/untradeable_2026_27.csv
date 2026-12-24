@@ -1,0 +1,30 @@
+# HoopsValue - PLAYERS NO TRADE MAY SEND, 2026-27 league year.
+# The Trade Machine refuses every trade that sends one of these players
+# (utils.untradeable_players; trade_rules.check_player_eligibility, code
+# UNTRADEABLE, mirrored in templates/trade_machine.html; spec 7.9). It is NO
+# WAIT: the trade reads red ("Doesn't work"), never "Works from" a day, and
+# the player's signing wait (the Dec 15 or Jan 15 rule) is not reported
+# beside it.
+#
+# A row is a bar no day lifts this season, set by a league ruling. A trade
+# DATE belongs in data/special_trade_dates_2026_27.csv instead. `cite` is
+# printed under the refusal, where the CBA rules print their article.
+#
+# Gary Trent Jr. (MIL): the NBA found Milwaukee guilty of salary-cap
+# circumvention over his July 2026 re-signing (ruling 2026-12-19). His
+# four-year, $64M deal became one year at $15.2M, and Milwaukee may not trade
+# that contract, or ever re-sign or reacquire him (Hoops Rumors, 2026-12-19,
+# reporting Shams Charania; CBS and SI agree; data/master_roster.csv's note).
+# He is still on data/jan15_trade_rule_2026_27.csv, so until this file both
+# engines offered him from 2027-01-15 (Barrett, 2026-12-24: "fix all of
+# those").
+#
+# Not modeled: a bar on a team REACQUIRING a player (Milwaukee may never get
+# Trent back). It cannot arise while he is on Milwaukee's roster.
+#
+# Upkeep: joined per team (NameIndex), so a row acts on that team's card only.
+# If the player leaves the team (a buyout, a waiver), delete his row in the
+# same change. SEASON FILE: the 2027-28 list is a new file, with
+# utils.UNTRADEABLE_CSV pointed at it (docs/season_rollover.md step 4).
+player,team,cite,source
+Gary Trent Jr.,MIL,"NBA ruling, Dec 19, 2026 (salary-cap circumvention)",https://www.hoopsrumors.com/2026/12/bucks-found-guilty-of-salary-cap-circumvention.html

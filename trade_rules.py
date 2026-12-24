@@ -121,6 +121,10 @@ class TradePlayer:
                                      # signed-and-traded (never on its books)
     prior_salary: float | None = None  # last season's salary, for BYC (6.6);
                                        # None = unknown -> conservative BYC
+    untradeable: str = ""            # 7.9: a league ruling bars ANY trade of
+                                     # him this season; the text is the cite
+                                     # printed under the refusal
+                                     # (data/untradeable_2026_27.csv). "" = none
 
 
 @dataclass
@@ -1190,12 +1194,22 @@ def _tradeable_from(p: TradePlayer, cfg: CBAConfig) -> tuple:
 
 
 def check_player_eligibility(trade: Trade, cfg: CBAConfig):
-    """Spec 7.1/7.2/7.3, 5.10, 1.11: signing-date freezes, consent, aggregation wait."""
+    """Spec 7.1/7.2/7.3/7.9, 5.10, 1.11: signing-date freezes, league rulings,
+    consent, aggregation wait."""
     v, n = [], []
     td = _iso(trade.trade_date)
     for t in trade.teams:
         for p in t.out_players:
-            if p.signed_date:
+            if p.untradeable:
+                # 7.9: a league ruling, which no day lifts this season, so no
+                # plan "works from" one; and the signing's wait is not
+                # reported beside it (Gary Trent Jr. is on the Jan 15 list
+                # too, and read "cannot be traded until 2027-01-15")
+                v.append(Violation(
+                    "UNTRADEABLE", t.abbr,
+                    f"{p.name} cannot be traded this season.",
+                    p.untradeable))
+            elif p.signed_date:
                 ok_from, cite = _tradeable_from(p, cfg)
                 # no signing date in the text: most are a reported MONTH, which
                 # printed as a day that never happened (the JS engine matches).

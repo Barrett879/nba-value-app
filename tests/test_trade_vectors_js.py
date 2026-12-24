@@ -128,11 +128,14 @@ OWNED = {"AGGREGATION_WAIT", "APRON2_AGGREGATION", "APRON2_SNT_MATCH",
          "TRADE_AFTER_SEASON", "TRADE_WINDOW",
          # 2026-12-21, the six-month extension wait (spec 7.7(c)): its own
          # sentence, and its day from each engine's month arithmetic
-         "RECENTLY_SIGNED"}
+         "RECENTLY_SIGNED",
+         # 2026-12-24, a league ruling no day lifts (spec 7.9): Gary Trent Jr.
+         "UNTRADEABLE"}
 # and the clauses inside them, each carried by at least one vector
 CLAUSES = ["already hard-capped", "can no longer be used", "contested",
            "'s until 2027-02-10", "signed an extension on 2026-09-17",
-           "cannot be traded until 2027-02-28", "signed recently"]
+           "cannot be traded until 2027-02-28", "signed recently",
+           "Gary Trent Jr. cannot be traded this season."]
 
 
 def test_the_freeze_sentences_match_python_word_for_word(tmp_path):

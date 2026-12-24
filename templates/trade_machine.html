@@ -1321,7 +1321,12 @@ function validateTrade(trade,quick){
   const td=trade.trade_date, dec15=CFG.recently_signed_floor, jan15=CFG.jan15_floor;
   for(const t of teams){
     for(const p of t.out_players){
-      if(p.signed_date){
+      // 7.9: a league ruling, which no day lifts this season (Gary Trent Jr.,
+      // also on the Jan 15 list); his signing's wait is not reported beside it
+      // (trade_rules.check_player_eligibility)
+      if(p.untradeable)
+        vio("UNTRADEABLE",t.abbr,`${p.name} cannot be traded this season.`,p.untradeable);
+      else if(p.signed_date){
         let okFrom=null, cite="";
         if(p.two_way||p.signed_via==="draftee"){
           const [y,m,d]=p.signed_date.split("-").map(Number);
@@ -1674,7 +1679,10 @@ function buildTrade(){
         // the two-month aggregation freeze; it was hardcoded null, so the rule
         // never fired for Murray, Green or Porter Jr.
         acquired_date:p.acquired_date||null,
-        consent_required:false,two_way:!!p.two_way,via_tpe:!!mv.tpe};
+        consent_required:false,two_way:!!p.two_way,via_tpe:!!mv.tpe,
+        // a league ruling's cite (data/untradeable_2026_27.csv), only on
+        // the players no trade may send; "" for every other card
+        untradeable:p.untradeable||""};
       tt[abbr].out_players.push(tp); tt[dest].in_players.push(tp);
     }else if(kind==="F"){
       const fa=(DATA.fas&&DATA.fas[abbr]||[]).find(x=>x.n===id); if(!fa) continue;
@@ -2190,7 +2198,11 @@ function freedFix(v,t,trade,gone,room,hi,less,more,match,res){
   const then={trade_date:day,teams:trade.teams};
   const r2=validateTrade(then,true), base2=teamCodes(r2,t.abbr);
   if(!base2.has(gone[0])) return "";              // the rule itself is gone by then
-  if(r2.violations.some(isWait)) return "";       // the trade still waits that day
+  // the trade still waits that day, or is refused on every day: a player no
+  // trade may send (UNTRADEABLE) is no wait, so the check above let "From Jan
+  // 8 ... could take back $4.1M less" through for Gary Trent Jr.'s trade, a
+  // trade no day allows (second review, 2026-12-24)
+  if(r2.violations.some(x=>isWait(x)||x.code==="UNTRADEABLE")) return "";
   // how many times a team breaks each rule, roster moves aside
   const tally=(r,a)=>r.violations.filter(x=>x.team===a&&!ROSTER_CODES.includes(x.code))
     .reduce((m,x)=>m.set(famKey(x.code),(m.get(famKey(x.code))||0)+1),new Map());

@@ -817,6 +817,40 @@ for label, signed, via, day, want in (
     assert vec["legal"] is want and vec["violation_codes"] == ([] if want else ["RECENTLY_SIGNED"]), vec
     vectors.append(vec)
 
+# ── 2026-12-24: a player no trade may send (spec 7.9) ──────────────────────
+# Barrett: "fix all of those". The NBA's 2026-12-19 ruling bars Milwaukee from
+# trading Gary Trent Jr.'s amended contract, and he is on the Jan 15 list too:
+# both engines read "cannot be traded until 2027-01-15" and then let him go.
+# A refusal on every day, with no signing wait beside it; another player's
+# own wait in the same trade is still told; the same card without the ruling
+# is the control. tests/test_trade_vectors_js.py compares the sentence.
+TRENT_CITE = "NBA ruling, Dec 19, 2026 (salary-cap circumvention)"
+
+
+def _trent(ruled=True):
+    return TradePlayer("Gary Trent Jr.", 15.2, signed_date="2026-07-01",
+                       signed_via="bird_resign", raise_pct=31.4,
+                       untradeable=TRENT_CITE if ruled else "")
+
+
+for label, day, ruled, want in (
+        ("before Jan 15", "2026-12-24", True, ["UNTRADEABLE"]),
+        ("from Jan 15", "2027-01-15", True, ["UNTRADEABLE"]),
+        ("after the season", "2027-04-20", True, ["UNTRADEABLE"]),
+        ("control, no ruling, before Jan 15", "2026-12-24", False, ["RECENTLY_SIGNED"]),
+        ("control, no ruling, from Jan 15", "2027-01-15", False, [])):
+    a, b = team("MIL", 180.0, roster=14), team("BBB", 150.0, roster=14)
+    swap(a, b, [_trent(ruled)], [TradePlayer("Back", 15.0)])
+    vec = V(f"untradeable: {label}", a, b, date=day)
+    assert vec["violation_codes"] == want, (label, vec)
+    vectors.append(vec)
+a, b = team("MIL", 180.0, roster=13), team("BBB", 150.0, roster=14)
+swap(a, b, [_trent(), TradePlayer("Signed In July", 5.0, signed_date="2026-07-10")],
+     [TradePlayer("Back", 20.0)])
+vec = V("untradeable: another player's own wait is still told", a, b, date="2026-12-10")
+assert vec["violation_codes"] == ["RECENTLY_SIGNED", "UNTRADEABLE"], vec
+vectors.append(vec)
+
 out = ROOT / "cache" / "trade_vectors.json"
 out.write_text(json.dumps(vectors, separators=(",", ":")))
 print(f"wrote {out.name}: {len(vectors)} vectors, "
