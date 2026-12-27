@@ -18,8 +18,17 @@ before April), keeps the memo as before.
 A second review the same day: a read that lands nothing must not touch the
 memo or be repeated in the same build. Before, it fell back to the memo,
 which when empty fetched again (two requests, and a second minute asleep
-under a 429). Now a failed read hands back the table on disk, and one that
-leaves no fresh table hands back its own rows, or the table on disk.
+under a 429).
+
+2026-12-27 (Barrett: "update games"): such a read then handed back the table
+on disk, and on Render that is the 68-row table seeded on opening night
+(2026-10-21): no read there has landed a table this season, and a deploy seeds
+a file only when its name is missing. The live board went backwards, 302 of
+its 335 players a game or more short of the board the 12-24 push shipped. Now
+a read that leaves no fresh table hands back its own rows when they are a
+whole table and otherwise nothing (no rebuild: the board keeps its last
+build), and _persist_raw_frame refuses any hourly rebuild that counts fewer
+games than the board it would replace (_games_behind).
 """
 from __future__ import annotations
 
@@ -113,16 +122,17 @@ def test_a_playoff_table_clears_only_its_own_entry(monkeypatch):
     assert RANKINGS_SHAPE in memo, "the regular season's entry is not the playoffs' to drop"
 
 
-@pytest.mark.parametrize("label, kw, want", [
-    ("the read fails", {"raise_on_read": True}, 28),
-    ("it answers rows but keeps no fresh table", {"fresh": False}, 30),
-    ("it answers nothing", {"fresh": False, "read": pd.DataFrame()}, 28)])
+@pytest.mark.parametrize("label, kw", [
+    ("the read fails", {"raise_on_read": True}),
+    ("it answers a fragment and keeps no fresh table", {"fresh": False}),
+    ("it answers nothing", {"fresh": False, "read": pd.DataFrame()})])
 @pytest.mark.parametrize("memo_full", [True, False], ids=["memo full", "memo empty"])
-def test_a_read_that_does_not_land_is_not_repeated(monkeypatch, caplog, label, kw, want, memo_full):
+def test_a_read_that_does_not_land_builds_nothing(monkeypatch, caplog, label, kw, memo_full):
     """ONE read, the memo untouched (neither cleared nor asked: asked empty,
-    it would read again), and the build gets that read's rows (GP 30) or, with
-    none, the table on disk (GP 28). The memo's first read (GP 29) is never
-    the answer: it is older than either."""
+    it would read again), and the build gets NOTHING, so it writes nothing and
+    the board keeps its last build. Never the table on disk (GP 28 here): on
+    Render that is whatever Render last fetched, however old, and it moved the
+    live board backwards (2026-12-27). Never the memo's first read (GP 29)."""
     memo = {BUILD_SHAPE: OLD} if memo_full else {}
     fn = _stub(monkeypatch, memo, NEW, **kw)
     with caplog.at_level("WARNING", logger="hoopsvalue"):
@@ -130,10 +140,22 @@ def test_a_read_that_does_not_land_is_not_repeated(monkeypatch, caplog, label, k
     assert fn.reads == [(LIVE, False)], label
     assert (fn.cleared, fn.computed) == ([], []), label
     assert memo == ({BUILD_SHAPE: OLD} if memo_full else {}), label
-    assert list(got["GP"]) == [want], label
-    assert fn.disk_reads == ([] if want == 30 else [(LIVE, False)]), label
-    if kw.get("raise_on_read"):
-        assert any("Basketball-Reference read" in r.getMessage() for r in caplog.records)
+    assert got.empty, label
+    assert fn.disk_reads == [], f"{label}: the build was handed the table on disk"
+    assert any("keeps its last build" in r.getMessage() for r in caplog.records), label
+
+
+@pytest.mark.parametrize("rows, used", [(51, True), (50, False)])
+def test_a_whole_table_the_read_could_not_keep_is_still_used(monkeypatch, rows, used):
+    """Rows the read got but could not leave on disk (a full disk, say) are
+    this hour's: a whole table is used. 50 rows or fewer is a fragment, the
+    size fetch_bref_player_stats itself declines to keep, and builds nothing."""
+    whole = pd.DataFrame({"PLAYER_NAME": [f"P{i}" for i in range(rows)], "TEAM_ABBREVIATION": "BOS",
+                          "GP": 31, "PTS": 10.0})
+    fn = _stub(monkeypatch, {}, NEW, fresh=False, read=whole)
+    got = utils._bref_stats_for_build(LIVE, background=True)
+    assert len(got) == (rows if used else 0)
+    assert (fn.reads, fn.disk_reads) == ([(LIVE, False)], [])
 
 
 def test_a_finished_season_keeps_the_memo(monkeypatch):
@@ -219,9 +241,11 @@ def test_the_real_memo_is_replaced_by_this_hours_table(real_memo):
     assert real_memo == []
 
 
-def test_an_hour_old_table_and_no_network_leaves_the_memo(real_memo):
-    """The read fails: the build takes the table on disk, the memo keeps its
-    first read for the request paths, and the network was asked once."""
+def test_an_hour_old_table_and_no_network_builds_nothing(real_memo):
+    """Render, as found on 2026-12-27: the read fails and the table on disk is
+    past its hour. The build gets nothing (no rebuild: the board keeps its last
+    build), not that table; the memo keeps its first read for the request
+    paths; the network was asked once."""
     path = utils.bref_stats_path(LIVE)
     OLD.to_parquet(path, index=False)
     utils.fetch_bref_player_stats(LIVE, playoffs=False)
@@ -229,7 +253,7 @@ def test_an_hour_old_table_and_no_network_leaves_the_memo(real_memo):
     old = time.time() - 2 * 3600
     os.utime(path, (old, old))                           # past its hour: a read means the network
     got = utils._bref_stats_for_build(LIVE, background=True)
-    assert list(got["GP"]) == [30], "the failed read must leave the board the table on disk"
+    assert got.empty, "the failed read handed the build the table on disk"
     assert len(real_memo) == 1, f"one read, not {len(real_memo)}"
     assert list(utils.fetch_bref_player_stats(LIVE, playoffs=False)["GP"]) == [29], \
         "a read that landed nothing must leave the memo alone"
@@ -244,7 +268,7 @@ def test_an_empty_memo_is_not_a_second_read(real_memo):
     old = time.time() - 2 * 3600
     os.utime(path, (old, old))
     got = utils._bref_stats_for_build(LIVE, background=True)
-    assert list(got["GP"]) == [30]
+    assert got.empty
     assert len(real_memo) == 1, f"one read, not {len(real_memo)}"
 
 
@@ -281,3 +305,218 @@ def test_only_the_hourly_refresh_reads_past_the_memo():
     assert [(k.arg, ast.unparse(k.value)) for k in c.keywords] == [("background", "True")]
     for c in _calls("build_raw", "_build_raw_live"):
         assert not c.keywords and len(c.args) == 2, ast.unparse(c)
+
+
+def test_the_hourly_build_never_reads_the_table_on_disk():
+    assert _calls("_bref_stats_for_build", "bref_box_scores_on_disk") == []
+
+
+# ── NEVER BACKWARDS: _games_behind and _persist_raw_frame (2026-12-27) ───────
+
+def _board(gp, ids=None, names=None) -> pd.DataFrame:
+    n = len(gp)
+    return pd.DataFrame({
+        "PLAYER_ID": list(range(1, n + 1)) if ids is None else ids,
+        "Player": [f"Player {i}" for i in range(n)] if names is None else names,
+        "Team": [("BOS", "NYK", "LAL")[i % 3] for i in range(n)],
+        "GP": gp, "MPG": 30.0, "salary": 5e6, "barrett_score": 10.0})
+
+
+def test_a_board_may_move_forward_or_stand_still():
+    was = _board([20] * 100)
+    assert utils._games_behind(_board([21] * 50 + [20] * 50), was) is None
+    assert utils._games_behind(was.copy(), was) is None
+
+
+def test_a_few_corrections_are_allowed_and_no_more():
+    """max(3, 1%): 3 of 100 may lose a game, 4 may not; 6 of 600 may, 7 not."""
+    assert utils._games_behind(_board([19] * 3 + [20] * 97), _board([20] * 100)) is None
+    why = utils._games_behind(_board([19] * 4 + [20] * 96), _board([20] * 100))
+    assert why == ("4 of 100 players count fewer games than the board it would "
+                   "replace (4 games in all; up to 3 may)")
+    assert utils._games_behind(_board([19] * 6 + [20] * 594), _board([20] * 600)) is None
+    assert utils._games_behind(_board([19] * 7 + [20] * 593), _board([20] * 600))
+
+
+def test_players_the_ids_miss_are_paired_by_name():
+    """A frame from Basketball-Reference's table numbers the players it cannot
+    match to the league's ids itself (negative ids), and spells them its way."""
+    was = _board([20] * 100, names=[f"Nikola Jokić {i}" for i in range(100)])
+    now = _board([18] * 100, ids=[-i for i in range(1, 101)],
+                 names=[f"NIKOLA JOKIC {i}" for i in range(100)])
+    assert utils._games_behind(now, was).startswith("100 of 100 players")
+
+
+def test_a_key_two_rows_share_pairs_nobody():
+    """Five ids and five names each on two rows of the rebuild: neither row
+    can stand for the player, so none of the ten is compared (kept, either
+    would read as five players a game short, over the three allowed)."""
+    was = _board([20] * 10)
+    now = _board([18] * 10, ids=[1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+                 names=[f"Someone Else {i}" for i in range(10)])
+    assert utils._games_behind(now, was) is None
+    now = _board([18] * 10, ids=[-i for i in range(1, 11)],
+                 names=[f"Player {i // 2}" for i in range(10)])
+    assert utils._games_behind(now, was) is None
+
+
+def test_no_games_column_is_no_verdict():
+    assert utils._games_behind(_board([20] * 10).drop(columns="GP"), _board([20] * 10)) is None
+    assert utils._games_behind(_board([20] * 10), None) is None
+
+
+def test_the_live_board_of_2026_12_27_is_refused():
+    """The board Render served on 2026-12-27 (Rankings, every player over the
+    minutes floor) against the board the 12-24 push shipped
+    (raw_2026_27_v7_r70), both kept in the fixture: 302 of 335 players a
+    game or more short. The other way round is a board moving forward."""
+    fx = pd.read_csv(ROOT / "tests" / "fixtures" / "live_board_2026_12_27.csv")
+    live = fx.rename(columns={"live_gp": "GP"})[["Player", "Team", "GP"]]
+    shipped = fx.rename(columns={"shipped_gp": "GP"})[["Player", "Team", "GP"]]
+    assert utils._games_behind(live, shipped).startswith("302 of 335 players")
+    assert utils._games_behind(shipped, live) is None
+
+
+@pytest.fixture
+def scratch(monkeypatch, tmp_path):
+    """A scratch cache, the live season live. The board visitors are served is
+    the parquet at _raw_disk_path."""
+    monkeypatch.setattr(utils, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(utils, "season_is_live", lambda s: s == LIVE)
+    return tmp_path
+
+
+def _serve(board: pd.DataFrame):
+    path = utils._raw_disk_path(LIVE)
+    board.to_parquet(path, index=False)
+    return path, path.read_bytes()
+
+
+def test_the_hourly_rebuild_never_moves_the_board_back(scratch, caplog):
+    path, before = _serve(_board([29] * 60))
+    with caplog.at_level("ERROR", logger="hoopsvalue"):
+        got = utils._persist_raw_frame(_board([27] * 60), LIVE, background=True)
+    assert path.read_bytes() == before, "an older frame was written over the board"
+    assert list(got["GP"]) == [29] * 60, "the build kept is not the board on disk"
+    assert got.attrs["refused"].startswith("60 of 60 players count fewer games")
+    assert any("REFUSING" in r.getMessage() for r in caplog.records)
+
+
+def test_a_rebuild_with_new_games_is_written(scratch):
+    path, _ = _serve(_board([29] * 60))
+    got = utils._persist_raw_frame(_board([30] * 60), LIVE, background=True)
+    assert list(pd.read_parquet(path)["GP"]) == [30] * 60
+    assert "refused" not in got.attrs
+
+
+def test_the_nightly_and_a_finished_season_are_not_held_to_it(scratch, monkeypatch):
+    """The nightly's own build (background False) is read by a human; a
+    finished season's games do not move."""
+    path, _ = _serve(_board([29] * 60))
+    utils._persist_raw_frame(_board([27] * 60), LIVE)
+    assert list(pd.read_parquet(path)["GP"]) == [27] * 60
+    _serve(_board([29] * 60))
+    monkeypatch.setattr(utils, "season_is_live", lambda s: False)
+    utils._persist_raw_frame(_board([27] * 60), LIVE, background=True)
+    assert list(pd.read_parquet(path)["GP"]) == [27] * 60
+
+
+def test_the_board_compared_is_the_one_served(scratch):
+    """Not the newest file by date: an older revision written later (a
+    process still on the old DATA_REV during a deploy) must not stand in."""
+    path, before = _serve(_board([29] * 60))
+    stale = scratch / path.name.replace(utils.DATA_REV, "r1")
+    _board([25] * 60).to_parquet(stale, index=False)
+    later = time.time() + 60
+    os.utime(stale, (later, later))
+    got = utils._persist_raw_frame(_board([27] * 60), LIVE, background=True)
+    assert path.read_bytes() == before
+    assert got.attrs["refused"].startswith("60 of 60")
+
+
+def test_a_collapse_refusal_is_marked_too(scratch):
+    path, before = _serve(_board([29] * 60))
+    got = utils._persist_raw_frame(_board([29] * 20), LIVE)
+    assert path.read_bytes() == before
+    assert got.attrs["refused"].startswith("rows collapsed to 20")
+
+
+def _spawn_inline(monkeypatch, out):
+    class _Inline:
+        def __init__(self, target, daemon=None):
+            self.target = target
+
+        def start(self):
+            self.target()
+    monkeypatch.setattr(utils.threading, "Thread", _Inline)
+    monkeypatch.setattr(utils, "_build_raw_live", lambda s, p=False, background=False: out)
+    cleared = []
+    monkeypatch.setattr(utils.build_raw, "clear", lambda *a, **k: cleared.append("build_raw"))
+    monkeypatch.setattr(utils.build_ranked_projected, "clear",
+                        lambda *a, **k: cleared.append("projected"))
+    return cleared
+
+
+def test_a_refused_rebuild_is_logged_as_refused(scratch, monkeypatch):
+    """The refresh log is the only trail the hourly rebuild leaves on Render;
+    until 2026-12-27 a refusal went down there as "ok"."""
+    kept = _board([29] * 60)
+    kept.attrs["refused"] = "60 of 60 players count fewer games than the board"
+    cleared = _spawn_inline(monkeypatch, kept)
+    utils._spawn_raw_refresh(LIVE)
+    import json
+    last = json.loads((scratch / "refresh_log.json").read_text())[-1]
+    assert (last["outcome"], last["rows"]) == ("refused", 60)
+    assert last["detail"].startswith("60 of 60 players")
+    assert cleared == [], "nothing on disk changed, so the memos stay"
+
+
+def test_a_written_rebuild_is_logged_ok(scratch, monkeypatch):
+    cleared = _spawn_inline(monkeypatch, _board([30] * 60))
+    utils._spawn_raw_refresh(LIVE)
+    import json
+    assert json.loads((scratch / "refresh_log.json").read_text())[-1]["outcome"] == "ok"
+    assert cleared == ["build_raw", "projected"]
+
+
+def test_an_empty_rebuild_is_logged_empty_and_changes_nothing(scratch, monkeypatch):
+    """Render's hourly outcome while no read there lands a table: no rows, so
+    "empty", and the memos stay (clearing them is the October 2026 freeze the
+    comment in _spawn_raw_refresh describes)."""
+    cleared = _spawn_inline(monkeypatch, pd.DataFrame())
+    utils._spawn_raw_refresh(LIVE)
+    import json
+    last = json.loads((scratch / "refresh_log.json").read_text())[-1]
+    assert (last["outcome"], last["rows"]) == ("empty", 0)
+    assert cleared == []
+
+
+def test_a_real_refusal_reaches_the_refresh_log(scratch, monkeypatch):
+    """The mark set by the real _persist_raw_frame, not a planted one, is what
+    _spawn_raw_refresh logs; the board on disk is untouched."""
+    path, before = _serve(_board([29] * 60))
+    cleared = _spawn_inline(monkeypatch, None)
+    monkeypatch.setattr(utils, "_build_raw_live", lambda s, p=False, background=False:
+                        utils._persist_raw_frame(_board([27] * 60), s, p, background))
+    utils._spawn_raw_refresh(LIVE)
+    import json
+    last = json.loads((scratch / "refresh_log.json").read_text())[-1]
+    assert (last["outcome"], last["rows"]) == ("refused", 60)
+    assert last["detail"].startswith("60 of 60 players count fewer games")
+    assert path.read_bytes() == before
+    assert cleared == []
+
+
+def test_the_raw_build_saves_through_the_guards():
+    """_build_raw_live RETURNS what _persist_raw_frame returns: on a refusal
+    that is the board kept, marked for the refresh log. A bare call followed
+    by `return result` would hand back the refused frame, and log it "ok"
+    (review, 2026-12-27)."""
+    tree = ast.parse((ROOT / "utils.py").read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_build_raw_live")
+    rets = [n for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Call)
+            and getattr(n.value.func, "id", None) == "_persist_raw_frame"]
+    assert len(rets) == 1, "the build must return _persist_raw_frame's result"
+    assert [ast.unparse(a) for a in rets[0].value.args] == ["result", "season", "playoffs", "background"]
+    assert len(_calls("_build_raw_live", "_persist_raw_frame")) == 1
+    assert _calls("_build_raw_live", "_atomic_to_parquet") == []

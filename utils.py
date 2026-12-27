@@ -10137,18 +10137,24 @@ def _spawn_raw_refresh(season: str, playoffs: bool = False) -> None:
         _raw_refresh_inflight.add(key)
 
     def _job() -> None:
-        outcome, rows, detail = "failed", 0, ""
+        outcome, rows, detail, refused = "failed", 0, "", ""
         t0 = time.time()
         try:
             # background=True: this hourly rebuild is the one build that reads
             # Basketball-Reference past its memo (_bref_stats_for_build)
             out = _build_raw_live(season, playoffs, background=True)
             rows = 0 if out is None else len(out)
+            refused = "" if out is None else str(out.attrs.get("refused") or "")
         except Exception as e:                                       # noqa: BLE001
             detail = f"{type(e).__name__}: {e}"
             logger.warning("background raw refresh FAILED for %s", key, exc_info=True)
         else:
-            if rows:
+            if rows and refused:
+                # The build was refused (_persist_raw_frame) and nothing on
+                # disk changed, so the memos are left as they are. Logged as
+                # such: until 2026-12-27 a refusal went down as "ok".
+                outcome, detail = "refused", refused
+            elif rows:
                 outcome = "ok"
                 # Make the fresh parquet visible now: the in-memory memos still
                 # hold the stale frame for up to another hour. Clearing them
@@ -10802,12 +10808,18 @@ def _bref_stats_for_build(season: str, playoffs: bool = False,
     request, where the memo's first read answers at once.
 
     The hourly rebuild (_spawn_raw_refresh, `background` True) reads a season
-    IN PROGRESS past that memo. Render builds its board from this table every
-    hour, since it cannot reach stats.nba.com, and the memo handed every
-    rebuild in a process the process's FIRST read. So between deploys the
-    board missed every new game; from 12-18 00:17 to 12-20 13:39 it sat frozen
-    for about 37 hours (review, 2026-12-23; Barrett: "fix all of those",
-    2026-12-24).
+    IN PROGRESS past that memo, which would hand every rebuild in a process
+    the process's FIRST read (review, 2026-12-23; Barrett: "fix all of those",
+    2026-12-24). Render cannot reach stats.nba.com, so this table is the only
+    source its hourly rebuild has.
+
+    NO READ ON RENDER HAS LANDED A TABLE THIS SEASON (review, 2026-12-27).
+    Its disk still holds the 68-row table seeded on opening night
+    (2026-10-21), which any read of a whole table would have replaced: that
+    table plus the provisional file reproduces, to the game, all 335 players
+    of the board Render rebuilt by 2026-12-27. So on Render the hourly rebuild
+    ends empty and the board moves only with a push; the board the 12-18 to
+    12-20 gap froze was simply the last one pushed.
 
     The function under the memo keeps the table's own freshness: it asks
     Basketball-Reference only when the copy on disk is over an hour old
@@ -10820,10 +10832,18 @@ def _bref_stats_for_build(season: str, playoffs: bool = False,
 
     A read that lands nothing never touches the memo and is never repeated in
     the same build (second review, 2026-12-24: an empty memo would fetch again,
-    and sleep a second minute under a 429). A failed read hands back the table
-    on disk; one that leaves no fresh table (Basketball-Reference answered
-    without a table, or with too few rows to keep) hands back its own rows, or
-    the table on disk when it has none.
+    and sleep a second minute under a 429).
+
+    A READ THAT LEAVES NO FRESH TABLE BUILDS NOTHING. It hands back its own
+    rows when they are a whole table (over 50, the size the function itself
+    keeps on disk), and otherwise an empty frame, which _build_raw_live answers
+    by writing nothing: the board keeps its last build, as it did before
+    2026-12-24. From 12-24 to 12-27 a failed read handed back the table on disk
+    instead. On Render that is the opening-night table above (a deploy seeds a
+    file only when its NAME is missing, so the table the nightly commits never
+    replaces it), and an old table builds an old board: on 2026-12-27 the live
+    board counted fewer games than the one the 12-24 push shipped, for 302 of
+    its 335 players (_games_behind).
     """
     if not (background and season_is_live(season)):
         return fetch_bref_player_stats(season, playoffs=playoffs)
@@ -10833,17 +10853,21 @@ def _bref_stats_for_build(season: str, playoffs: bool = False,
     try:
         got = raw(season, playoffs)
     except Exception as e:                                           # noqa: BLE001
-        logger.warning("Basketball-Reference read for %s failed (%s: %s); the "
-                       "board keeps the table on disk", season, type(e).__name__, e)
-        return bref_box_scores_on_disk(season, playoffs)
+        logger.warning("Basketball-Reference read for %s failed (%s: %s); no "
+                       "rebuild this hour, the board keeps its last build",
+                       season, type(e).__name__, e)
+        return pd.DataFrame()
     if _dc_fresh(_bref_table_on_disk(season, playoffs), season=season):
         fetch_bref_player_stats.clear(season, playoffs=playoffs)
         if not playoffs:
             fetch_bref_player_stats.clear(season)
         return fetch_bref_player_stats(season, playoffs=playoffs)
-    if isinstance(got, pd.DataFrame) and not got.empty:
+    if isinstance(got, pd.DataFrame) and len(got) > 50:
         return got
-    return bref_box_scores_on_disk(season, playoffs)
+    logger.warning("Basketball-Reference left no table for %s (%d rows); no "
+                   "rebuild this hour, the board keeps its last build", season,
+                   len(got) if isinstance(got, pd.DataFrame) else 0)
+    return pd.DataFrame()
 
 
 def _build_raw_live(season: str, playoffs: bool = False,
@@ -11219,6 +11243,80 @@ def _build_raw_live(season: str, playoffs: bool = False,
     # canonical and the read path's pass becomes a no-op for it.
     _apply_name_canon(result)
 
+    return _persist_raw_frame(result, season, playoffs, background)
+
+
+def _games_behind(new: pd.DataFrame, board: pd.DataFrame) -> str | None:
+    """Why `new`, a rebuild of a season in progress, counts fewer games than
+    `board`, the build it would replace; None when it does not.
+
+    A player's games only go up while a season is live: a game once played
+    stays played, and a traded player carries his total. A rebuild from an
+    older table puts many players back at once, and the other guards in
+    _persist_raw_frame cannot see it, since no row, team or salary goes
+    missing. On 2026-12-27 the live board on Render counted fewer games than
+    the board the 12-24 push shipped, for 302 of its 335 players, one to four
+    games each: the hourly rebuild had rebuilt it from a table older than the
+    one that board was built from (_bref_stats_for_build; Barrett: "update
+    games").
+
+    A source does correct a box score now and then, so up to max(3, 1%) of
+    the players in both frames may count fewer. More than that is an older
+    table. A genuine correction of more players (the provisional double count
+    of 2026-12-22 took a game off 32) waits for the next push, which ships the
+    nightly's own board.
+
+    Players are paired by PLAYER_ID, then by name where the ids differ: a frame
+    built from Basketball-Reference's table numbers the players it cannot match
+    to the league's ids itself (78 of 496 on 2026-12-24), so pairing by id
+    alone would leave them out.
+    """
+    if (new is None or board is None
+            or "GP" not in new.columns or "GP" not in board.columns):
+        return None
+
+    def _side(df: pd.DataFrame) -> pd.DataFrame:
+        blank = pd.Series(pd.NA, index=df.index, dtype=object)
+        return pd.DataFrame({
+            "pid": df["PLAYER_ID"] if "PLAYER_ID" in df.columns else blank,
+            "name": (df["Player"].astype(str).map(normalize)
+                     if "Player" in df.columns else blank),
+            "gp": pd.to_numeric(df["GP"], errors="coerce"),
+        }).dropna(subset=["gp"])
+
+    def _once(df: pd.DataFrame, col: str) -> pd.DataFrame:
+        # a key two rows share pairs nobody: it cannot say which is which
+        return df.dropna(subset=[col]).drop_duplicates(col, keep=False)
+
+    was, now = _side(board), _side(new)
+    by_id = _once(was, "pid").merge(_once(now, "pid"), on="pid",
+                                    suffixes=("_was", "_now"))
+    by_name = _once(was[~was["pid"].isin(by_id["pid"])], "name").merge(
+        _once(now[~now["pid"].isin(by_id["pid"])], "name"), on="name",
+        suffixes=("_was", "_now"))
+    gp_was = pd.concat([by_id["gp_was"], by_name["gp_was"]], ignore_index=True)
+    gp_now = pd.concat([by_id["gp_now"], by_name["gp_now"]], ignore_index=True)
+    fewer = gp_now < gp_was
+    allowed = max(3, len(gp_was) // 100)
+    if int(fewer.sum()) <= allowed:
+        return None
+    return (f"{int(fewer.sum())} of {len(gp_was)} players count fewer games than "
+            f"the board it would replace ({int((gp_was - gp_now)[fewer].sum())} "
+            f"games in all; up to {allowed} may)")
+
+
+def _persist_raw_frame(result: pd.DataFrame, season: str, playoffs: bool = False,
+                       background: bool = False) -> pd.DataFrame:
+    """Write a rebuilt raw frame to its parquet unless that would make the board
+    worse, and return what the board holds now: the frame, or on a refusal the
+    build kept, marked attrs["refused"] with the reason (_spawn_raw_refresh
+    logs it). The tail of _build_raw_live until 2026-12-27, a function of its
+    own so the refusals can be tested on real files: a test cannot run the
+    live build itself, which rewrites the committed board.
+
+    The hourly rebuild (`background`) of a season in progress also refuses a
+    frame that counts fewer games than the board on disk (_games_behind). The
+    nightly's own builds are not held to that: a human reads their checks."""
     # ── Persist to disk so future cold-starts skip the API entirely ───────────
     try:
         # A rebuild that collapses must not overwrite a healthy cache. The
@@ -11273,7 +11371,26 @@ def _build_raw_live(season: str, playoffs: bool = False,
             if _why:
                 logger.error("raw rebuild for %s: %s - REFUSING to overwrite; "
                              "serving the existing cache", season, _why)
+                _prev.attrs["refused"] = _why
                 return _prev
+        # NEVER BACKWARDS, for the hourly rebuild of a season in progress:
+        # against the board it would replace, the file at this very path,
+        # which is what visitors are served (_games_behind, 2026-12-27).
+        if background and season_is_live(season):
+            _board = None
+            if _prev_path.exists():
+                try:
+                    _board = pd.read_parquet(_prev_path)
+                except Exception:
+                    _board = None
+            if _board is None:
+                _board = _prev
+            _behind = _games_behind(result, _board) if _board is not None else None
+            if _behind:
+                logger.error("hourly rebuild for %s: %s - REFUSING to overwrite; "
+                             "the board keeps its last build", season, _behind)
+                _board.attrs["refused"] = _behind
+                return _board
         _atomic_to_parquet(result, _prev_path)
     except Exception as e:
         # A failed persist means the parquet never freshens and the hourly
