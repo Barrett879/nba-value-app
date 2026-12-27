@@ -326,3 +326,46 @@ def test_the_aggregate_guard_still_fires_independently(bn, monkeypatch):
                        "salary": 36_620_603.0, **BASE}]})
     league, _ = bn.bref_league()
     assert "split guy" not in league
+
+
+# ── the homepage hub's contract-end map (2026-12-27) ─────────────────────────
+# Basketball Reference kept listing Gary Trent Jr.'s terminated MIL deal to
+# 2029-30 after Portland signed him, so the hub called him signed through it
+# while the free-agent board listed him as a 2027 UFA. The hub builder now
+# drops such rows with the same rule (dead_money_contract_rows).
+
+def test_the_contract_end_map_loses_a_terminated_teams_row(bn):
+    entries = {"gone": {"current_team": "MIL", "end_season": "2029-30"},
+               "kept by his team": {"current_team": "BOS", "end_season": "2028-29"},
+               "never waived": {"current_team": "LAL", "end_season": "2027-28"},
+               "brk code": {"current_team": "BRK", "end_season": "2027-28"}}
+    charges = {("gone", "MIL"): 15.2, ("kept by his team", "BOS"): 5.0, ("brk code", "BKN"): 2.0}
+    roster = {"gone": "POR", "kept by his team": "BOS", "never waived": "LAL", "brk code": "DEN"}
+    assert bn.dead_money_contract_rows(entries, charges, roster) == ["gone", "brk code"]
+
+
+def test_the_real_books_drop_trents_mil_row_and_nothing_on_portland(bn):
+    """On the committed ledger and master_roster: MIL carries his $15.2M as
+    dead money and POR employs him, so a MIL contract-end row is dead money;
+    a POR row would be his contract."""
+    assert bn.dead_money_contract_rows({"gary trent jr.": {"current_team": "MIL"}}) == ["gary trent jr."]
+    assert bn.dead_money_contract_rows({"gary trent jr.": {"current_team": "POR"}}) == []
+
+
+def test_the_hub_builder_drops_those_rows_before_it_writes():
+    src = (ROOT / "scripts" / "build_player_hub.py").read_text(encoding="utf-8")
+    fetch = src.index("contract_end = utils.fetch_contract_end_years()")
+    drop = src.index("dead_money_contract_rows(contract_end)")
+    pop = src.index("contract_end.pop(_k, None)")
+    write = src.index("def _write(")
+    assert fetch < drop < pop < write
+
+
+def test_the_committed_hub_cache_carries_no_dead_money_row(bn):
+    """The committed cache/player_hub_pcv_v2.json (read from the repo by the
+    homepage) must already be what the builder writes: no contract-end row a
+    team has let go of."""
+    import json
+    ce = json.loads((ROOT / "cache" / "player_hub_pcv_v2.json").read_text())["contract_end"]
+    assert len(ce) > 300
+    assert bn.dead_money_contract_rows(ce) == []

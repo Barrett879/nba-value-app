@@ -316,7 +316,6 @@ MIA,Ryan Conwell,3,2,team_option,2028-29,2026:G|2027:G|2028:T,
 MIL,AJ Green,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,AJ Green
 MIL,Bogoljub Marković,4,1,team_option,2029-30,2026:G|2027:Q|2028:N|2029:T,Bogoljub Marković
 MIL,Brayden Burries,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Brayden Burries
-MIL,Gary Trent Jr.,4,4,guaranteed,2029-30,2026:G|2027:G|2028:G|2029:G,Gary Trent Jr.
 MIL,Nate Ament,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Nate Ament
 MIL,Kasparas Jakucionis,3,1,team_option,2028-29,2026:G|2027:T|2028:T,Kasparas Jakucionis
 MIL,Myles Turner,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Myles Turner
@@ -459,6 +458,7 @@ POR,Jrue Holiday,2,1,player_option,2027-28,2026:G|2027:P,Jrue Holiday
 POR,Vit Krejci,2,0,team_option,2027-28,2026:N|2027:T,Vit Krejci
 POR,Branden Carlson,1,1,guaranteed,2026-27,2026:G,Branden Carlson
 POR,Chris Youngblood,1,0,two_way,2026-27,2026:W,Chris Youngblood
+POR,Gary Trent Jr.,1,0,non_guaranteed,2026-27,2026:N,Gary Trent Jr.
 POR,Jayson Kent,1,0,two_way,2026-27,2026:W,Jayson Kent
 POR,Micah Potter,1,0,non_guaranteed,2026-27,2026:N,Micah Potter
 POR,Scoot Henderson,1,1,guaranteed,2026-27,2026:G,Scoot Henderson

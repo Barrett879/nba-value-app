@@ -13,6 +13,15 @@ player's signing wait beside it. The page's half (the card carries the cite,
 the browser's engine refuses him) is in tests/test_trade_machine_dates.py and
 tests/test_trade_machine_summary.py; the parity vectors hold the two engines
 to one sentence (tests/test_trade_vectors_js.py).
+
+2026-12-27 (Barrett: "move trent to portland"): Milwaukee terminated the
+contract on 2026-12-25 and Portland signed him that evening, so the MIL row
+went with it (the file's upkeep rule). A POR row keeps him refused: his
+one-season deal waits until 2027-03-25, after the deadline
+(data/special_trade_dates_2026_27.csv), and CBA Art. VII 8(c) then bars a
+last-season deal, which neither engine models (spec 7.8). Without it his
+trades read "Works after the season", including one back to Milwaukee
+(review, 2026-12-27).
 """
 from __future__ import annotations
 
@@ -51,16 +60,34 @@ def test_the_file_is_tracked_so_it_ships_with_the_code():
     assert tracked == name, f"{name} is not tracked in git; commit it with the code"
 
 
-def test_trent_is_on_it_for_milwaukee():
-    """Pinned: a row dropped by accident would quietly hand the page back the
-    Jan 15 day, which is wrong for him."""
-    assert {(r["player"], r["team"], r["cite"]) for r in _rows()} >= {
-        ("Gary Trent Jr.", "MIL", TRENT_CITE)}
+POR_CITE = ("Signed Dec 25, 2026 for this season only; tradeable Mar 25, after the "
+            "deadline (CBA Art. VII 8(c), 8(d))")
+
+
+def test_trent_is_refused_on_portland_not_milwaukee():
+    """Pinned. Milwaukee terminated the contract the ruling barred it from
+    trading (2026-12-25), so the MIL row went with it. His Portland deal is a
+    December signing whose three-month wait ends after the deadline, where
+    8(c) takes over; a row dropped by accident would let the page call his
+    trades "Works after the season"."""
+    assert [(r["player"], r["team"], r["cite"]) for r in _rows()
+            if NameIndex({r["player"]: 1}).get("Gary Trent Jr.")] == [
+        ("Gary Trent Jr.", "POR", POR_CITE)]
+    special = _rows(ROOT / "data" / utils.SPECIAL_TRADE_DATES_CSV)
+    assert [(r["team"], r["kind"], r["signed"], r["until"]) for r in special
+            if r["player"] == "Gary Trent Jr."] == [("POR", "signing", "2026-12-25", "2027-03-25")]
+    assert "2027-03-25" > CFG.trade_deadline, "his wait no longer passes the deadline"
 
 
 def test_every_row_is_well_formed_and_read():
+    """Empty this season since 2026-12-27; the header must still be the one
+    the reader expects, and any row a new ruling adds must be complete."""
+    with FILE.open(encoding="utf-8") as f:
+        header = next(x for x in f if x.strip() and not x.lstrip().startswith("#"))
+    assert header.strip().split(",") == ["player", "team", "cite", "source"]
     rows = _rows()
-    assert rows, "an empty file is a season with no ruling; delete this test's pin first"
+    if not rows:
+        assert untradeable_players(rows) == {}
     for r in rows:
         assert r["team"] in TEAMS, r
         assert r["player"].strip() and r["cite"].strip(), r
@@ -86,7 +113,7 @@ def test_the_reader_skips_a_row_it_cannot_use():
 def test_every_listed_player_is_on_his_team():
     """The page joins per team: a row naming a team he has left acts on no
     card. The upkeep rule is to delete it in the same change, and this fails
-    until someone does (a buyout is the likely road for Trent)."""
+    until someone does (it did, for Trent, until his row went on 2026-12-27)."""
     roster = _rows(ROOT / "data" / "master_roster.csv")
     for r in _rows():
         assert any(m["team"] == r["team"] and m["kind"] in ("standard", "two_way")
@@ -94,13 +121,12 @@ def test_every_listed_player_is_on_his_team():
                    for m in roster), (r["player"], r["team"])
 
 
-def test_trent_is_still_on_the_jan_15_list():
-    """Why the refusal must outrank the wait: the Jan 15 row is still in the
-    file (it is Hoops Rumors' list), so his card carries both facts. If this
-    fails he has left that list, and the case for the suppression below moves
-    to whatever wait he carries instead."""
+def test_trent_left_the_jan_15_list_with_his_release():
+    """His Jan 15 wait belonged to the terminated Milwaukee contract, and went
+    with it. The case for the refusal outranking a wait (the tests below) is
+    kept on a planted card: a teammate's or a new ruling's."""
     j15 = _rows(ROOT / "data" / JAN15_RULE_CSV)
-    assert any(r["player"] == "Gary Trent Jr." and r["team"] == "MIL" for r in j15)
+    assert not any(r["player"] == "Gary Trent Jr." for r in j15)
 
 
 def _trade(day, out, back_salary=15.0, mil_roster=14):

@@ -1,5 +1,7 @@
 # HoopsValue -- 2026-27 dead money, verified team by team.
-# Verified 2026-10-19 (the newest per-row asof below; this file records its
+# Verified 2026-12-27 for ONE row, Gary Trent Jr.'s; every other row stands as
+# of its own asof, 2026-10-19 the newest. (This line follows the newest per-row
+# asof below: this file records its
 # dates per ROW, so utils.verified_as_of could not date it from a comment
 # and would have fallen back to the file mtime -- which on this machine
 # iCloud re-materialisation can make look fresh, OVERSTATING how current
@@ -63,3 +65,4 @@ asof,team,player,amount_M,status,notes
 2026-10-19,MEM,Walter Clayton Jr.,4.19052,waived,"waived 10/19/26 to finalize the roster; acquired from UTA in the Feb 2026 JJJ trade. His 2027-28 club option was due 10/31/26 and is now moot"
 2026-10-19,MEM,Micah Peavy,2.150917,waived,"waived 10/19/26 to finalize the roster; traded NOP to MEM 9/8/26 and an ankle injury kept him out of the whole preseason"
 2026-10-16,NYK,Drew Eubanks,0.015,waived,"waived 10/16/26 after a torn pectoral in camp. Only $15,000 of the Exhibit 9 camp deal is dead, NOT the $3,506,659 it was worth if he stuck, which is why a camp deal is a $0 cap hit until the player makes the roster. Agbaji and Bruce Brown were cut from the same batch and produced NO dead money at all"
+2026-12-27,MIL,Gary Trent Jr.,15.2,terminated,"contract TERMINATED 12/25/26 by agreement, after the NBA's 12/19 ruling barred Milwaukee from trading it; Portland signed him that evening on a rest-of-season minimum. No buyout was reported: he earns about $17.3M this season (Charania via Hoops Rumors), his $15.2M plus about $2.18M from POR, and Hoops Rumors reports the full $64M stays on Milwaukee's cap through 2029-30. So all $15.2M is this season's charge; the later years ($16.4M, $16.4M, $16.0M) are outside this file"

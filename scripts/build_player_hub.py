@@ -75,7 +75,16 @@ print(f"model stamp {MODEL_STAMP or '(missing artifact)'} ({_model_path.name})",
 # Precomputed here so the homepage's deal line + FA-status cross-check never
 # risk the ~30-page scrape inside a visitor's request.
 contract_end = utils.fetch_contract_end_years()
-print(f"contract_end: {len(contract_end)} players under contract", flush=True)
+# A contract Basketball Reference still lists for a team that has let the
+# player go is that team's dead money, not his contract (the rule the Next $
+# builder applies; Gary Trent Jr., 2026-12-27).
+from build_next_contracts import dead_money_contract_rows  # noqa: E402
+
+_dead_rows = dead_money_contract_rows(contract_end)
+for _k in _dead_rows:
+    contract_end.pop(_k, None)
+print(f"contract_end: {len(contract_end)} players under contract"
+      + (f"; dropped as a team's dead money: {_dead_rows}" if _dead_rows else ""), flush=True)
 
 
 # Fingerprint of the INPUTS the pcv values are derived from. Resuming is only

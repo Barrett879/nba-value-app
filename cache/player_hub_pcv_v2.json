@@ -4151,13 +4151,6 @@
 "years_remaining": 4,
 "current_team": "ATL"
 },
-"devin carter": {
-"end_season": "2026-27",
-"last_year_type": "team_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "ATL"
-},
 "jayson tatum": {
 "end_season": "2029-30",
 "last_year_type": "player_option",
@@ -4466,21 +4459,7 @@
 "years_remaining": 3,
 "current_team": "CHO"
 },
-"rob dillingham": {
-"end_season": "2026-27",
-"last_year_type": "team_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "CHO"
-},
 "pat connaughton": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "CHO"
-},
-"ryan nembhard": {
 "end_season": "2026-27",
 "last_year_type": "guaranteed",
 "signing_season": "2027-28",
@@ -4683,20 +4662,6 @@
 "years_remaining": 4,
 "current_team": "CLE"
 },
-"cam whitmore": {
-"end_season": "2028-29",
-"last_year_type": "team_option",
-"signing_season": "2029-30",
-"years_remaining": 3,
-"current_team": "CLE"
-},
-"ricky rubio": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "CLE"
-},
 "kyrie irving": {
 "end_season": "2027-28",
 "last_year_type": "player_option",
@@ -4808,13 +4773,6 @@
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "MIA"
-},
-"javale mcgee": {
-"end_season": "2027-28",
-"last_year_type": "guaranteed",
-"signing_season": "2028-29",
-"years_remaining": 2,
-"current_team": "DAL"
 },
 "olivier-maxence prosper": {
 "end_season": "2026-27",
@@ -5024,13 +4982,6 @@
 "last_year_type": "team_option",
 "signing_season": "2029-30",
 "years_remaining": 3,
-"current_team": "DET"
-},
-"gary harris": {
-"end_season": "2026-27",
-"last_year_type": "player_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
 "current_team": "DET"
 },
 "stephen curry": {
@@ -5390,13 +5341,6 @@
 "years_remaining": 2,
 "current_team": "LAC"
 },
-"bradley beal": {
-"end_season": "2029-30",
-"last_year_type": "guaranteed",
-"signing_season": "2030-31",
-"years_remaining": 4,
-"current_team": "PHO"
-},
 "nicolas batum": {
 "end_season": "2026-27",
 "last_year_type": "team_option",
@@ -5437,13 +5381,6 @@
 "last_year_type": "team_option",
 "signing_season": "2030-31",
 "years_remaining": 4,
-"current_team": "LAC"
-},
-"johni broome": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
 "current_team": "LAC"
 },
 "luka doncic": {
@@ -5549,13 +5486,6 @@
 "last_year_type": "team_option",
 "signing_season": "2028-29",
 "years_remaining": 2,
-"current_team": "LAL"
-},
-"dalton knecht": {
-"end_season": "2026-27",
-"last_year_type": "team_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
 "current_team": "LAL"
 },
 "jerami grant": {
@@ -5670,48 +5600,6 @@
 "years_remaining": 1,
 "current_team": "PHI"
 },
-"jordan hawkins": {
-"end_season": "2026-27",
-"last_year_type": "team_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "MEM"
-},
-"d'angelo russell": {
-"end_season": "2026-27",
-"last_year_type": "player_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "MEM"
-},
-"walter clayton": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "MEM"
-},
-"cole anthony": {
-"end_season": "2027-28",
-"last_year_type": "guaranteed",
-"signing_season": "2028-29",
-"years_remaining": 2,
-"current_team": "MEM"
-},
-"micah peavy": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "MEM"
-},
-"mamadi diakite": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "MEM"
-},
 "giannis antetokounmpo": {
 "end_season": "2027-28",
 "last_year_type": "player_option",
@@ -5824,13 +5712,6 @@
 "years_remaining": 1,
 "current_team": "MIL"
 },
-"gary trent jr.": {
-"end_season": "2029-30",
-"last_year_type": "guaranteed",
-"signing_season": "2030-31",
-"years_remaining": 4,
-"current_team": "MIL"
-},
 "caris levert": {
 "end_season": "2026-27",
 "last_year_type": "guaranteed",
@@ -5929,13 +5810,6 @@
 "years_remaining": 2,
 "current_team": "ORL"
 },
-"vasilije micic": {
-"end_season": "2027-28",
-"last_year_type": "team_option",
-"signing_season": "2028-29",
-"years_remaining": 2,
-"current_team": "MIL"
-},
 "anthony edwards": {
 "end_season": "2028-29",
 "last_year_type": "guaranteed",
@@ -6032,13 +5906,6 @@
 "last_year_type": "team_option",
 "signing_season": "2030-31",
 "years_remaining": 4,
-"current_team": "MIN"
-},
-"john konchar": {
-"end_season": "2028-29",
-"last_year_type": "guaranteed",
-"signing_season": "2029-30",
-"years_remaining": 3,
 "current_team": "MIN"
 },
 "zion williamson": {
@@ -6142,13 +6009,6 @@
 "karlo matkovic": {
 "end_season": "2026-27",
 "last_year_type": "team_option",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "NOP"
-},
-"taj gibson": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
 "signing_season": "2027-28",
 "years_remaining": 1,
 "current_team": "NOP"
@@ -6643,21 +6503,7 @@
 "years_remaining": 3,
 "current_team": "PHO"
 },
-"nassir little": {
-"end_season": "2028-29",
-"last_year_type": "guaranteed",
-"signing_season": "2029-30",
-"years_remaining": 3,
-"current_team": "PHO"
-},
 "haywood highsmith": {
-"end_season": "2026-27",
-"last_year_type": "guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "PHO"
-},
-"e.j. liddell": {
 "end_season": "2026-27",
 "last_year_type": "guaranteed",
 "signing_season": "2027-28",
@@ -6753,13 +6599,6 @@
 "last_year_type": "guaranteed",
 "signing_season": "2027-28",
 "years_remaining": 1,
-"current_team": "POR"
-},
-"didi louzada": {
-"end_season": "2028-29",
-"last_year_type": "guaranteed",
-"signing_season": "2029-30",
-"years_remaining": 3,
 "current_team": "POR"
 },
 "zach lavine": {

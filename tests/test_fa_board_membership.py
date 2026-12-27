@@ -167,10 +167,30 @@ def test_the_gate_agrees_with_the_roster(flags, tracked, feed):
     through = [n for n in rescue_pool if not _signed_through(n, flags, tracked)]
     unexplained = [tracked[n]["player"] for n in through
                    if flags.get(n, {}).get(str(BOARD_YEAR)) not in ("P", "T", "M")
-                   and int(tracked[n].get("years") or 0) > 1]
+                   and int(tracked[n].get("years") or 0) > 1 and n not in CUT_SHORT]
     assert not unexplained, (
         f"these are on multi-year deals with no option in the board year, yet "
         f"the gate lets them back onto it: {unexplained}")
+    # Stale only if the gate now HOLDS him (signed through the board year) or
+    # the tracker no longer carries him. Basketball Reference catching up, so
+    # the classifier calls him UFA outright and he leaves the rescue pool, is
+    # the expected end, not a failure (review, 2026-12-27).
+    stale = sorted(n for n in CUT_SHORT if n not in tracked or _signed_through(n, flags, tracked))
+    assert not stale, (f"CUT_SHORT names players the gate now holds as signed through "
+                       f"the board year, or the tracker no longer carries; take them "
+                       f"off it: {stale}")
+
+
+# Tracked multi-year deals a LATER transaction cut short, so the board year is
+# open although data/real_signings_2026.csv still records the deal it signed
+# (that file is the July market, which the accuracy tracker scores, not the
+# contract as it stands). Each name carries its reason, and the test above
+# fails the day one stops being let through.
+CUT_SHORT = {
+    "gary trent jr.": "the NBA's 2026-12-19 ruling cut his four-year July deal to "
+                      "2026-27 only, and MIL terminated it 2026-12-25; POR signed him "
+                      "for the rest of the season, so he is a 2027 free agent",
+}
 
 
 def test_a_tracked_signing_with_a_real_option_year_is_labelled_as_one(flags, tracked, feed):

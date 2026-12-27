@@ -68,6 +68,9 @@ HOOPS_RUMORS = {
     ("Cam Thomas", "UTA", "signing", "2026-11-30", "2027-02-28"),
     ("Gabe Vincent", "SAC", "signing", "2026-11-23", "2027-02-23"),
     ("Blake Wesley", "IND", "signing", "2026-12-20", "2027-03-20"),
+    # 2026-12-27: MIL terminated Gary Trent Jr.'s contract 12/25 and POR signed
+    # him that evening. Hoops Rumors' list prints no day for him yet: the CBA's.
+    ("Gary Trent Jr.", "POR", "signing", "2026-12-25", "2027-03-25"),
     ("Neemias Queta", "BOS", "extension", "2026-07-06", "2027-01-06"),
     ("Donovan Mitchell", "CLE", "extension", "2026-07-08", "2027-01-08"),
     ("Dillon Brooks", "PHX", "extension", "2026-08-08", "2027-02-08"),
@@ -83,7 +86,7 @@ HOOPS_RUMORS = {
 # `signed` by the CBA (their source says "CBA from signed"). Pinned, so the set
 # the engine check cannot independently confirm never grows unnoticed.
 COMPUTED_UNTIL = {"Saddiq Bey", "Pelle Larsson", "Stephen Curry", "Payton Pritchard",
-                  "Blake Wesley"}
+                  "Blake Wesley", "Gary Trent Jr."}
 
 # Signed, and on Hoops Rumors' list, but not yet on our roster: such a row
 # waits for its card (the page joins per team). Each must really be missing,

@@ -137,10 +137,13 @@ def test_a_row_the_signings_cannot_price_yields_nothing():
 # Hoops Rumors' list as checked on 2026-12-06. Pinned on purpose: a row
 # dropped from the file by accident would otherwise just quietly unlock a
 # player a month early.
+# Gary Trent Jr. (MIL) left it on 2026-12-27: his Jan 15 wait belonged to the
+# contract Milwaukee terminated on 12-25, and he plays for Portland now on a
+# December signing (data/special_trade_dates_2026_27.csv).
 HOOPS_RUMORS_JAN15 = {
     ("Coby White", "CHA"), ("Spencer Jones", "DEN"), ("Jalen Duren", "DET"),
     ("Tari Eason", "HOU"), ("Jordan Miller", "LAC"), ("Austin Reaves", "LAL"),
-    ("Gary Trent Jr.", "MIL"), ("Jaylen Clark", "MIN"), ("Ayo Dosunmu", "MIN"),
+    ("Jaylen Clark", "MIN"), ("Ayo Dosunmu", "MIN"),
     ("Landry Shamet", "NYK"), ("Collin Gillespie", "PHX"), ("Jordan Goodwin", "PHX"),
     ("Mark Williams", "PHX"),
 }
@@ -909,8 +912,10 @@ TRENT_JAN15 = "Gary Trent Jr. signed recently and cannot be traded until 2027-01
 
 def test_a_player_no_trade_may_send_carries_the_ruling_to_his_card(tm):
     """Every row of data/untradeable_2026_27.csv reaches its card on its team
-    with the cite the refusal prints, and no other card carries one. Trent's
-    card keeps his Jan 15 facts too: the engine decides which one is told."""
+    with the cite the refusal prints, and no other card carries one. Since
+    2026-12-27 Trent's card is on Portland: a December signing that waits until
+    2027-03-25, past the deadline, refused through his POR row (8(c), which
+    neither engine models)."""
     rows = _rows(f"data/{utils.UNTRADEABLE_CSV}")
     teams = tm["2026-12-20"]["teams"]
     for r in rows:
@@ -921,9 +926,37 @@ def test_a_player_no_trade_may_send_carries_the_ruling_to_his_card(tm):
     carried = sorted((p["n"], abbr) for abbr, t in teams.items() for p in t["players"]
                      if "untradeable" in p)
     assert len(carried) == len(rows), carried
-    trent = next(p for p in teams["MIL"]["players"] if p["n"] == "Gary Trent Jr.")
-    assert trent["untradeable"] == TRENT_CITE
-    assert trent["signed_via"] == "bird_resign" and trent["raise_pct"] > 20.0
+    assert not [p for p in teams["MIL"]["players"] if p["n"] == "Gary Trent Jr."]
+    trent = next(p for p in teams["POR"]["players"] if p["n"] == "Gary Trent Jr.")
+    assert trent["untradeable"].endswith("(CBA Art. VII 8(c), 8(d))"), trent.get("untradeable")
+    assert "raise_pct" not in trent
+    assert (trent["signed_date"], trent["signed_via"]) == ("2026-12-25", "standard")
+
+
+def test_a_planted_ruling_reaches_its_card_and_no_other(tmp_path):
+    """The page's half of the rule on a planted file that REPLACES the real one,
+    so a new real row cannot break it (review, 2026-12-27): a row reaches its
+    player's card on its team with its cite; the same player named for another
+    team (DEN) and a player on no card add nothing; and a ruling planted on a
+    Jan 15 player (Reaves) sits on his card beside his raise, both facts sent,
+    the engine left to decide which one is told (the shape of the 12-24 bug)."""
+    root = _planted_root(tmp_path)
+    f = root / "data" / utils.UNTRADEABLE_CSV
+    f.unlink()
+    f.write_text("player,team,cite,source\n"
+                 "Gary Trent Jr.,POR,A planted ruling,https://example.test/\n"
+                 "Gary Trent Jr.,DEN,Wrong team,https://example.test/\n"
+                 "Austin Reaves,LAL,Planted beside a raise,https://example.test/\n"
+                 "Nobody Here,MIL,Acts on no card,https://example.test/\n", encoding="utf-8")
+    out = _tripwired(_lift_payload("Trade_Machine.py", _STUBS, root), ["2026-12-20"])
+    assert out["_tripwire"] == {"net": [], "bg": [], "wrote": []}
+    teams = out["2026-12-20"]["teams"]
+    carried = sorted((p["n"], abbr, p["untradeable"]) for abbr, t in teams.items()
+                     for p in t["players"] if "untradeable" in p)
+    assert carried == [("Austin Reaves", "LAL", "Planted beside a raise"),
+                       ("Gary Trent Jr.", "POR", "A planted ruling")], carried
+    reaves = next(p for p in teams["LAL"]["players"] if p["n"] == "Austin Reaves")
+    assert reaves["signed_via"] == "bird_resign" and reaves["raise_pct"] > 20.0, reaves
 
 
 def test_a_missing_untradeable_file_costs_the_rule_not_the_page(tmp_path):

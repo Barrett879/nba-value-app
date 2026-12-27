@@ -1,4 +1,10 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-27: Gary Trent Jr. moves to POR. Milwaukee terminated his contract
+# by agreement on 12/25 (the 12/19 ruling barred a trade), and Portland confirmed
+# his signing that evening (Hoops Rumors 2026-12-25, reporting Shams Charania): a
+# rest-of-season minimum; he played 12/26 at WAS. Milwaukee keeps his $15.2M as
+# dead money (data/dead_money_2026_27.csv). WHAT THIS LINE DOES NOT CLAIM: no
+# other row was re-checked.
 # Edited 2026-12-21, the December catch-up (every move Dec 1-21 from the Hoops Rumors,
 # CBS and Basketball Reference transaction logs, checked by a second reader). The
 # Nuggets-Clippers trade (official 12/16, Hoops Rumors; BBRef dates it 12/17) sends
@@ -400,7 +406,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIL,Tyler Herro,33,standard,SG/PG,Acquired 7/6/26 from MIA in Giannis Antetokounmpo trade; expiring
 ,MIL,Myles Turner,26.58,standard,C,Signed with MIL as FA in July 2025 (from IND)
 ,MIL,Kyle Kuzma,20.49,standard,PF/SF,Expiring; $19.43M of $20.49M guaranteed
-,MIL,Gary Trent Jr.,15.2,standard,SG/SF,"AMENDED by NBA ruling 2026-12-19 (salary-cap circumvention; Hoops Rumors, CBS, SI): his 4yr/$64M re-signing of 7/2026 now covers 2026-27 ONLY, at $15.2M, so he is a free agent in 2027. MIL may NOT trade the amended contract and may never re-sign or reacquire him. The original deal's later years stay on MIL's cap as charges ($16.4M in 2027-28 and 2028-29, $16.0M in 2029-30) that do not count toward the salary floor. MIL also forfeits its 2031 and 2032 1sts (data/pick_ledger.csv) and was fined $15M. data/contract_years_2026_27.csv still reads the original four years, as BBRef does; see receipts/2026-12-21-hoopsvalue-december-roster-catch-up.md."
+,POR,Gary Trent Jr.,1.52033,standard,SG/SF,"SIGNED POR 2026-12-25 (Portland confirmed it that evening; Hoops Rumors 2026-12-25, reporting Shams Charania): a rest-of-season veteran's minimum, the same day MIL terminated his contract by agreement. $1,520,330 is the CAP HIT, COMPUTED: the $2,449,421 one-year-minimum charge over 108 of 174 days (Blake Wesley's is the same charge over 113, from 12/20); Hoops Rumors put it at $1.52M, with about $2.18M actual pay. One season, so a free agent in 2027. The guarantee was not reported: recorded non-guaranteed in data/contract_years_2026_27.csv like December's other minimum signings, which a roster deal stops being after January 10 anyway. As a December signing he waits three months, so his first eligible day is 2027-03-25, after the deadline (data/special_trade_dates_2026_27.csv). A deal in its last season cannot move after the deadline at all (CBA Art. VII 8(c)), so the engines refuse him this season (data/untradeable_2026_27.csv). HISTORY: his 4yr/$64M MIL re-signing of 7/2026 was cut by the NBA's 2026-12-19 ruling (salary-cap circumvention; Hoops Rumors, CBS, SI) to 2026-27 only at $15.2M. The ruling barred MIL from dealing that contract away or reacquiring him later (Charania, via Hoops Rumors 2026-12-19), and MIL cannot re-sign him in the 2027 offseason (Hoops Rumors 2026-12-25). MIL carries the $15.2M as dead money, and the original deal's later years stay on its cap ($16.4M in 2027-28 and 2028-29, $16.0M in 2029-30) without counting toward the salary floor. MIL also forfeited its 2031 and 2032 1sts (data/pick_ledger.csv) and was fined $15M."
 ,MIL,Caris LeVert,14.81,standard,SF/SG,Acquired 7/8/26 from DET in 6-team trade (MIL sent Gary Harris + Taurean Prince to DET); expiring
 ,MIL,AJ Green,10.04,standard,SF/PF,Veteran extension through 2029-30
 ,MIL,Brayden Burries,6.42,standard,SG,No. 10 pick 2026 draft (Arizona); signed rookie scale

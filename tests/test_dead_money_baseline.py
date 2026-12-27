@@ -309,3 +309,15 @@ def test_the_rounded_rows_really_do_disagree_so_that_test_can_fail(pages):
     assert gaps, (
         "no team's rounded rows differ from its payroll, so the exact-sum "
         "test cannot distinguish the two and proves nothing")
+
+
+def test_a_charge_says_how_it_came_about_as_the_source_does():
+    """The Rosters tab prints a row's status after the name ("Gary Trent Jr.,
+    terminated"). Milwaukee TERMINATED his contract by agreement on 2026-12-25
+    and he passed through no waivers (Hoops Rumors), so his row must not say
+    waived (review, 2026-12-27). Every status is one the file's sources use,
+    or blank."""
+    rows = list(_rows(DEAD))
+    assert {(r.get("status") or "").strip() for r in rows} <= {"", "waived", "terminated"}
+    trent = [r for r in rows if r["player"] == "Gary Trent Jr."]
+    assert [(r["team"], r["status"], r["amount_M"]) for r in trent] == [("MIL", "terminated", "15.2")]

@@ -10,7 +10,10 @@
 #
 # Membership: Hoops Rumors, "Players Who Can't Be Traded Until January 15"
 # (Luke Adams, 2026-08-04, kept current through the season; Jalen Duren, who
-# signed 2026-10-02, is on it). All 13 rows, checked 2026-12-06:
+# signed 2026-10-02, is on it). All 13 rows, checked 2026-12-06; 12 since
+# Milwaukee terminated Gary Trent Jr.'s contract on 2026-12-25 (Portland
+# signed him the same evening; his row went on 2026-12-27; see
+# data/special_trade_dates_2026_27.csv):
 # https://www.hoopsrumors.com/2026/08/players-who-cant-be-traded-until-january-15-10.html
 #
 # prior_M = the player's 2025-26 salary in $M, from Basketball Reference's
@@ -31,7 +34,6 @@ Jalen Duren,DET,6.483144
 Tari Eason,HOU,5.675766
 Jordan Miller,LAC,0.712637
 Austin Reaves,LAL,13.937574
-Gary Trent Jr.,MIL,3.697105
 Jaylen Clark,MIN,2.191897
 Ayo Dosunmu,MIN,7.518518
 Landry Shamet,NYK,2.296274

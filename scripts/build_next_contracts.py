@@ -464,6 +464,29 @@ def classify_row(key: str, team: str, charges: dict, roster: dict) -> tuple:
     return "dead", charges[hit], employer
 
 
+def dead_money_contract_rows(entries: dict, charges: dict | None = None,
+                             roster: dict | None = None) -> list:
+    """Keys of `entries`, {name key: {"current_team": ...}} as
+    utils.fetch_contract_end_years returns it, whose team carries the player
+    as dead money while another team employs him: classify_row's "dead", the
+    rule this builder already applies to the Next $ column.
+
+    For the homepage hub's contract-end map (scripts/build_player_hub.py).
+    Basketball Reference kept listing Gary Trent Jr.'s terminated MIL deal to
+    2029-30 after Portland signed him on 2026-12-25, so the hub's FA-status
+    check called him signed through it while the free-agent board, which reads
+    contract_years, listed him as a 2027 UFA (review, 2026-12-27). A team that
+    waived and re-signed its own player is "resigned" and stays."""
+    charges = dead_money_charges() if charges is None else charges
+    roster = employers() if roster is None else roster
+    out = []
+    for k, ci in entries.items():
+        team = utils.resolve_team_code(str((ci or {}).get("current_team") or ""), SLUG)
+        if team and classify_row(k, team, charges, roster)[0] == "dead":
+            out.append(k)
+    return out
+
+
 def bref_league():
     """(league, {key: option type}) from Basketball Reference, or None.
 
