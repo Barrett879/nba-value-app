@@ -53,6 +53,11 @@ ARTIFACTS = [
     # of the seven profile rows were missing in production and present locally.
     ("per_game", "app.py", r'per_game_\{_HUB_SEASON\.replace[^}]*\}_(v\d+)\.json',
      "scripts/build_per_game.py"),
+    # Third: utils.live_per_game_table, Search's 2026-27 row and its Score
+    # Breakdown (2026-12-27; they read the feed, empty on Render, and then the
+    # opening-night Basketball-Reference table on Render's disk).
+    ("per_game", "utils.py", r'per_game_\{season\.replace[^}]*\}_(v\d+)\.json',
+     "scripts/build_per_game.py"),
     ("defense_blend", "utils.py", r'defense_blend_\{season\.replace[^}]*\}_(v\d+)\.json',
      "scripts/build_defense_blend.py"),
 ]

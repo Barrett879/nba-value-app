@@ -103,7 +103,13 @@ VERSIONED = {
                  # The Redraft board's "Today" per-game line. Added 2026-12-10
                  # WITH that reader, for the same reason as the rest.
                  ("pages/Redraft.py",
-                  r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json")],
+                  r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json"),
+                 # utils.live_per_game_table: Search's 2026-27 row and its
+                 # Score Breakdown. Added 2026-12-27 WITH that reader, for the
+                 # same reason as the rest; missed, the next bump would send
+                 # Search back to the feed, which is empty on Render.
+                 ("utils.py",
+                  r"per_game_\{season\.replace\('-', '_'\)\}_v(\d+)\.json")],
     "defense_blend": [("scripts/build_defense_blend.py", r'^VERSION = "v(\d+)"'),
                       ("utils.py",
                        r"defense_blend_\{season\.replace\('-', '_'\)\}_v(\d+)\.json")],

@@ -249,7 +249,8 @@ def test_every_per_game_reader_is_on_the_same_version():
              ("pages/Rankings.py", r"per_game_\{season_key\.replace\('-', '_'\)\}_v(\d+)\.json"),
              ("app.py", r"per_game_\{_HUB_SEASON\.replace\('-', '_'\)\}_v(\d+)\.json"),
              ("pages/Trade_Machine.py", r"per_game_\{SEASONS\[0\]\.replace\('-', '_'\)\}_v(\d+)\.json"),
-             ("pages/Rosters.py", r"per_game_\{_CUR\.replace\('-', '_'\)\}_v(\d+)\.json")]
+             ("pages/Rosters.py", r"per_game_\{_CUR\.replace\('-', '_'\)\}_v(\d+)\.json"),
+             ("utils.py", r"per_game_\{season\.replace\('-', '_'\)\}_v(\d+)\.json")]
     vals = set()
     for rel, pat in sites:
         hits = re.findall(pat, (ROOT / rel).read_text(), re.M)

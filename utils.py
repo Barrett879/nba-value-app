@@ -7141,6 +7141,35 @@ def bref_box_scores_on_disk(season: str, playoffs: bool = False) -> pd.DataFrame
         return pd.DataFrame()
 
 
+def live_per_game_table(season: str) -> pd.DataFrame:
+    """The season in progress, per game, from the COMMITTED per_game artifact
+    (scripts/build_per_game.py, rebuilt by every nightly): one row per player
+    under the feed's own column names (PLAYER_NAME, GP, MIN, PTS, AST, REB,
+    OREB, DREB, STL, BLK, TOV, PF and the shooting columns), spelled as the
+    feed spells them. Empty for any other season, or when the file is missing
+    or unreadable.
+
+    Request paths read the live season from here first. On Render the feed is
+    always empty for it (stats.nba.com is unreachable) and the
+    Basketball-Reference table on its disk is the opening-night seed of
+    2026-10-21 (_bref_stats_for_build), so Search's 2026-27 row showed that
+    night's line for six teams' players and 0.0 points, assists and rebounds
+    for everyone else, and its career averages counted those zeros (review,
+    2026-12-27). The artifact ships with every push and is built from the same
+    merged frame as the board, so its games agree with the board's; the hub,
+    Rankings, Rosters, the Trade Machine and Redraft read it already.
+    """
+    if season != SEASONS[0]:
+        return pd.DataFrame()
+    art = _dc_path(f"per_game_{season.replace('-', '_')}_v62.json")
+    try:
+        values = json.loads(art.read_text(encoding="utf-8")).get("values") or {}
+    except Exception:
+        return pd.DataFrame()
+    return pd.DataFrame([{"PLAYER_NAME": n, **row} for n, row in values.items()
+                         if isinstance(row, dict)])
+
+
 @st.cache_data(ttl=30 * 86_400, show_spinner=False)
 def fetch_bref_player_stats(season: str, playoffs: bool = False) -> pd.DataFrame:
     """Per-game player stats from BBRef. Returns DataFrame with the same
@@ -7900,12 +7929,21 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                         # The feed is NOT canonicalised; the name it is matched against is (Bobby
                         # Portis Jr., Terrence Shannon Jr.: data/name_canon.csv), so the decisions
                         # go on this copy too, or a respelled player loses every earlier season.
-                        stats = fetch_league_stats(season, season_type)
+                        # The season in progress reads the committed artifact
+                        # first (live_per_game_table): its feed is empty on
+                        # Render.
+                        stats = (live_per_game_table(season) if not playoffs
+                                 else pd.DataFrame())
                         if stats.empty or "PLAYER_NAME" not in stats.columns:
+                            stats = fetch_league_stats(season, season_type)
+                        if ((stats.empty or "PLAYER_NAME" not in stats.columns)
+                                and season != SEASONS[0]):
                             # Before 1996-97 the feed is empty: Basketball-
                             # Reference's table, from disk only. Search read
                             # 0.0 points for every such season (Gary Payton's
-                            # career, 10.4 PPG) until 2026-12-11.
+                            # career, 10.4 PPG) until 2026-12-11. Never for
+                            # the season in progress: on Render that table is
+                            # the opening-night seed (2026-12-27).
                             stats = bref_box_scores_on_disk(season, playoffs)
                         stats = _apply_name_canon(stats.copy())
                         if not stats.empty and "PLAYER_NAME" in stats.columns:
@@ -7915,6 +7953,15 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                     except Exception:
                         stat_row = None
                     _g = (lambda k, d=0.0: float(stat_row.get(k, d)) if stat_row is not None else d)
+                    # The source's own REB where it has one (the feed, the
+                    # artifact): its two parts are rounded per game, so their
+                    # sum can miss by 0.1, as it did against the hub for 116
+                    # of 505 players in 2026-27 (Wembanyama 12.6, hub 12.7;
+                    # review, 2026-12-27). Basketball-Reference's tables carry
+                    # no REB, so they keep the sum.
+                    _reb = (float(stat_row["REB"]) if stat_row is not None
+                            and pd.notna(stat_row.get("REB"))
+                            else _g("OREB") + _g("DREB"))
                     barrett_canonical = float(br["barrett_score"])
                     barrett_raw = float(br.get("barrett_score_raw", barrett_canonical))
                     fast_rows.append({
@@ -7924,7 +7971,7 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
                         "MPG":           float(br["MPG"]),
                         "PTS":           _g("PTS"), "AST": _g("AST"),
                         "OREB":          _g("OREB"), "DREB": _g("DREB"),
-                        "REB":           _g("OREB") + _g("DREB"),
+                        "REB":           _reb,
                         "STL":           _g("STL"), "BLK": _g("BLK"),
                         "TOV":           _g("TOV"), "PF": _g("PF"),
                         "TS%":           float(br.get("ts_pct", 0) or 0) * 100,
@@ -7955,10 +8002,17 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
         if not _raw_disk_exists(season, playoffs):
             continue
         try:
-            stats = fetch_league_stats(season, season_type)
+            # the season in progress: the committed artifact first, as above
+            stats = (live_per_game_table(season) if not playoffs
+                     else pd.DataFrame())
+            if stats.empty or "PLAYER_NAME" not in stats.columns:
+                stats = fetch_league_stats(season, season_type)
             # Pre-1996 fallback — pulls per-game stats from BBRef. Same path
             # works for both regular season and playoffs (different URLs).
-            if stats.empty or "PLAYER_NAME" not in stats.columns:
+            # Not for the season in progress: there it is a network read from
+            # a visitor's request, which on Render never lands (2026-12-27).
+            if ((stats.empty or "PLAYER_NAME" not in stats.columns)
+                    and season != SEASONS[0]):
                 try:
                     stats = fetch_bref_player_stats(season, playoffs=playoffs)
                 except Exception:
@@ -7993,14 +8047,19 @@ def fetch_player_full_career(player_name: str, playoffs: bool = False) -> pd.Dat
             barrett_raw = float(br_row.get("barrett_score_raw", barrett_canonical))
             rows.append({
                 "Season":         season,
-                "Team":           raw_row["TEAM_ABBREVIATION"],
+                # the artifact carries no team: the board row's then
+                "Team":           (raw_row["TEAM_ABBREVIATION"]
+                                   if "TEAM_ABBREVIATION" in raw_row.index
+                                   else br_row["Team"]),
                 "GP":             int(raw_row["GP"]),
                 "MPG":            float(raw_row["MIN"]),
                 "PTS":            float(raw_row["PTS"]),
                 "AST":            float(raw_row["AST"]),
                 "OREB":           float(raw_row.get("OREB", 0)),
                 "DREB":           float(raw_row.get("DREB", 0)),
-                "REB":            float(raw_row.get("OREB", 0)) + float(raw_row.get("DREB", 0)),
+                # the source's own REB where it has one, as in the fast path
+                "REB":            (float(raw_row["REB"]) if pd.notna(raw_row.get("REB"))
+                                   else float(raw_row.get("OREB", 0)) + float(raw_row.get("DREB", 0))),
                 "STL":            float(raw_row["STL"]),
                 "BLK":            float(raw_row["BLK"]),
                 "TOV":            float(raw_row["TOV"]),
@@ -8052,10 +8111,18 @@ def fetch_season_component_distribution(season: str, playoffs: bool = False) -> 
     league for that same season.
     """
     season_type = "Playoffs" if playoffs else "Regular Season"
-    raw_stats = fetch_league_stats(season, season_type)
+    # The season in progress reads the committed artifact first
+    # (live_per_game_table). Its feed is empty on Render, and the read below
+    # never lands there, so Search's breakdown for 2026-27 said "No league-wide
+    # component data on disk" for the newest season of all (2026-12-27).
+    raw_stats = live_per_game_table(season) if not playoffs else pd.DataFrame()
     if raw_stats.empty or "PLAYER_NAME" not in raw_stats.columns:
+        raw_stats = fetch_league_stats(season, season_type)
+    if ((raw_stats.empty or "PLAYER_NAME" not in raw_stats.columns)
+            and season != SEASONS[0]):
         # Pre-1996 fallback — BBRef per-game stats (NBA Stats API doesn't
-        # cover these years for some endpoints).
+        # cover these years for some endpoints). Not for the season in
+        # progress: a network read from a visitor's request.
         try:
             raw_stats = fetch_bref_player_stats(season, playoffs=playoffs)
         except Exception:
