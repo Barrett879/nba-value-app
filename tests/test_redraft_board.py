@@ -562,11 +562,20 @@ def test_every_estimate_matches_the_teams_page():
 
 
 def test_money_prints_as_teams_prints_it():
-    rd = RD.read_text(encoding="utf-8")
-    ro = (ROOT / "templates" / "rosters.html").read_text(encoding="utf-8")
-    body = '(v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(1) + "M"'
-    assert body in rd and body in ro
-    assert "Math.round(v * 10)" not in rd
+    """The SAME fmtM in both templates, statement for statement, apart from
+    what each prints for a missing figure (Redraft's sentinel). Since
+    2026-12-27 the sign follows the rounded figure (tests/test_rosters_money.py),
+    so a tiny negative prints "$0.0M" on both pages rather than "-$0.0M"."""
+    def fmtm(path):
+        src = path.read_text(encoding="utf-8")
+        i = src.find("const fmtM = v => {")
+        j = src.find("\n};", i)
+        assert i >= 0 and j > i, f"no block fmtM in {path.name}; repoint this test"
+        return src[i:j + 3]
+    rd, ro = fmtm(RD), fmtm(ROOT / "templates" / "rosters.html")
+    assert 'if (v == null) return "—";' in rd and 'if (v == null) return "";' in ro
+    assert rd.replace('return "—";', 'return "";') == ro, (rd, ro)
+    assert "Math.round(v * 10)" not in RD.read_text(encoding="utf-8")
 
 
 

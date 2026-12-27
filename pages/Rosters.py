@@ -29,7 +29,8 @@ from utils import (BLEND_MIN_MINUTES, NameIndex, NBA_DIVISIONS, SEASONS, TEAM_CO
                    display_position, position_override_index, depth_pins,
                    render_page_chrome, script_json, _bootstrap_warm,
                    unavailable_players, today_et, trade_exception_live, season_line,
-                   free_agent_value, display_name, respell_own_name)
+                   free_agent_value, display_name, respell_own_name, roster_money,
+                   js_tenths)
 
 st.set_page_config(page_title="Rosters", page_icon="static/favicon.svg", layout="wide")
 render_page_chrome()
@@ -450,14 +451,20 @@ def _payload(today: str) -> str:
     # It is not a roster spot but it IS on the cap, so committed salary has to
     # carry it -- Memphis owes Caldwell-Pope $17.7M in 2026-27 not to play, and
     # a payroll that leaves it out reads $17.7M cheaper than the team really is.
-    dead = {}
+    # Each row carries the file's figure, which runs to six places (Taj
+    # Gibson's 0.148828), and the template rounds it once. Rounding rows to two
+    # places first printed Caldwell-Pope's 17.745 as $17.8M and the Clippers'
+    # one row as $2.1M under a $2.2M total. The team total is summed from the
+    # same figures (dead_exact, then utils.roster_money).
+    dead, dead_exact = {}, {}
     for r in _read_csv(_ROOT / "data" / "dead_money_2026_27.csv"):
         if r.get("team") and r.get("amount_M"):
             dead.setdefault(r["team"].strip(), []).append({
                 "n": display_name((r.get("player") or "").strip()),
-                "amt": round(float(r["amount_M"]), 2),
+                "amt": round(float(r["amount_M"]), 6),
                 "why": (r.get("status") or "").strip(),
                 "note": (r.get("notes") or "").strip()})
+            dead_exact.setdefault(r["team"].strip(), []).append(float(r["amount_M"]))
     for v in dead.values():
         v.sort(key=lambda x: -x["amt"])
 
@@ -496,8 +503,10 @@ def _payload(today: str) -> str:
         if not trade_exception_live(exp, today):   # lapsed, not capital any more
             continue
         if r.get("team") and r.get("amount_M"):
+            # the file's figure (up to six places, 27.678571): the league table
+            # SUMS a team's exceptions, so rounding each first rounded twice
             tpes.setdefault(r["team"].strip(), []).append({
-                "amt": round(float(r["amount_M"]), 2),
+                "amt": round(float(r["amount_M"]), 6),
                 "player": display_name((r.get("player") or "").strip()),
                 "expires": exp})
     for v in tpes.values():
@@ -551,6 +560,9 @@ def _payload(today: str) -> str:
     teams = {}
     for abbr, rows in by_team.items():
         players = []
+        # (kind, salary, value) for every row added, BEFORE the card rounds
+        # them: the team totals below are summed from these (utils.roster_money)
+        exact = []
         for r in rows:
             name = (r.get("player") or "").strip()
             kind = (r.get("kind") or "standard").strip()
@@ -638,6 +650,7 @@ def _payload(today: str) -> str:
                 "headshot": (f"https://cdn.nba.com/headshots/nba/latest/260x190/{pid}.png"
                              if pid else None),
             })
+            exact.append((kind, sal, value))
         # a few notable unsigned players ride only on the board's "unsigned"
         # list, not in the master free-agent rows; add the ones this roster does
         # not already carry (NameIndex dedupe: the board says "CJ McCollum"
@@ -669,35 +682,33 @@ def _payload(today: str) -> str:
         tw.sort(key=lambda p: -(p["ord"] if p["ord"] is not None else (p["barrett"] or 0)))
         fas.sort(key=lambda p: -(p["value"] or 0))
         dead_rows = dead.get(abbr, [])
-        dead_tot = round(sum(d["amt"] for d in dead_rows), 1)
-        pay_signed = round(sum(p["salary"] for p in std), 1)
-        payroll = round(pay_signed + dead_tot, 1)
+        # Every total is summed ONCE from unrounded figures and carried to the
+        # dollar; the template rounds once, for display (utils.roster_money).
+        # They used to be rounded to $0.1M and then added: Portland printed
+        # $193.7M against a real $193.63M, and the cap, tax and apron verdicts
+        # compared that rounded figure with lines set to the thousand.
         # Surplus compares like with like: a player the model has no 2026-27
         # value for (he missed all of last season, so there is nothing to price
         # off) is left out of BOTH sides. Counting his salary against a zero
         # value would read as a huge overpay -- Haliburton alone would have put
         # Indiana $49M underwater.
-        priced = [p for p in std if p["value"] is not None]
-        val_tot = round(sum(p["value"] for p in priced), 1)
-        pay_priced = round(sum(p["salary"] for p in priced), 1)
-        unpriced = [p for p in std if p["value"] is None]
+        money = roster_money(exact, dead_exact.get(abbr, ()))
         hc = hard_caps.get(abbr)
         teams[abbr] = {
             "abbr": abbr,
             "name": board["teams"].get(abbr, {}).get("name", abbr),
             "conf": _conf.get(abbr, ""), "div": _div.get(abbr, ""),
             "players": std + tw + fas,
-            "payroll": payroll,
-            "pay_signed": pay_signed,
-            "dead": {"total": dead_tot, "rows": dead_rows},
-            "value_total": val_tot,
-            "pay_priced": pay_priced,
-            "surplus": round(val_tot - pay_priced, 1),
-            "unpriced": {"n": len(unpriced),
-                         "salary": round(sum(p["salary"] for p in unpriced), 1)},
+            "payroll": money["payroll"],
+            "pay_signed": money["pay_signed"],
+            "dead": {"total": money["dead"], "rows": dead_rows},
+            "value_total": money["value_total"],
+            "pay_priced": money["pay_priced"],
+            "surplus": money["surplus"],
+            "unpriced": {"n": money["unpriced_n"], "salary": money["unpriced_salary"]},
             "counts": {"std": len(std), "tw": len(tw), "fa": len(fas)},
             "hard_cap": (cfg["apron1"] if hc["cap"] == "apron1" else cfg["apron2"]) if hc else None,
-            "hard_cap_conflict": bool(hc and payroll > (
+            "hard_cap_conflict": bool(hc and money["payroll"] > (
                 cfg["apron1"] if hc["cap"] == "apron1" else cfg["apron2"])),
             "hard_cap_label": ({"apron1": "1st apron", "apron2": "2nd apron"}[hc["cap"]]
                                if hc else None),
@@ -761,7 +772,9 @@ _cards = "".join(
     f'<a class="rw-card" href="/Rosters?team={t["abbr"]}" target="_top" '
     f'style="--tc:{TEAM_HEX.get(t["abbr"], "#888")}">'
     f'<span class="rw-name">{t["name"]}</span>'
-    f'<span class="rw-meta">&#36;{t["payroll"]:.1f}M &middot; '
+    # js_tenths: rounded as the board above rounds it (toFixed), not by
+    # Python's tie-to-even, so the two never print a payroll $0.1M apart
+    f'<span class="rw-meta">&#36;{js_tenths(t["payroll"])}M &middot; '
     f'{t["counts"]["std"]} signed, {t["counts"]["tw"]} two-way</span></a>'
     for t in _rows)
 st.markdown(

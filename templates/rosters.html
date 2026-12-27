@@ -485,7 +485,29 @@ function hvGo(a){
 }
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmtM = v => (v == null ? "" : (v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(1) + "M");
+// Team totals arrive exact to the dollar (utils.roster_money) and are rounded
+// HERE, once. The sign follows the rounded figure, so a surplus of -$0.03M
+// reads "$0.0M", never "-$0.0M".
+const fmtM = v => {
+  if (v == null) return "";
+  const s = Math.abs(v).toFixed(1);
+  return (v < 0 && s !== "0.0" ? "-" : "") + "$" + s + "M";
+};
+// What a reader sees, decided on the PRINTED figure. Since 2026-12-27 the team
+// totals are exact, so a figure can now print as $0.0M while not being zero.
+const shownZero = v => Math.abs(v).toFixed(1) === "0.0";
+// a margin to a line, for the header chips: "$0.0M" reads like a broken number
+const fmtGap = v => (shownZero(v) ? "less than $0.1M" : fmtM(v));
+// the sign and colour of a surplus: one that prints as $0.0M counts as zero
+const shownSign = v => (shownZero(v) ? 0 : Math.sign(v));
+// Dead money that prints as $0.0M is not shown as a figure (the Knicks owe Drew
+// Eubanks $15K); it is still in the committed salary. The Trade Machine hides
+// its dead-money chip under $0.05M the same way.
+const deadShown = t => !!(t.dead && !shownZero(t.dead.total));
+// "On the roster" as printed: the printed payroll less the printed dead money,
+// so the split under a payroll adds up on screen. Both arrive exact; only this
+// display figure is derived, and it is never $0.1M or more from the exact one.
+const rosterShown = t => Number(t.payroll.toFixed(1)) - Number(t.dead.total.toFixed(1));
 // The filter ignores accents on both sides, now that names carry them
 // (utils.display_name): "jokic" finds Jokić, as on Redraft and the nav search.
 // Letters NFD cannot take apart are spelled out first, the way the roster
@@ -552,9 +574,12 @@ function onColorBg(hex){
   return hx(c);
 }
 
+// OVER a line means past it, as pages/Rosters.py's hard_cap_conflict and the
+// Trade Machine's engine read it. With exact payrolls a team can sit exactly ON
+// a line, which is not over it.
 function capState(pay){
-  if (pay >= CFG.apron2) return "apron";
-  if (pay >= CFG.tax_line) return "tax";
+  if (pay > CFG.apron2) return "apron";
+  if (pay > CFG.tax_line) return "tax";
   return "under";
 }
 
@@ -701,7 +726,7 @@ function capBar(t){
   for (const [, v, lbl] of ticks){
     // a threshold sitting above this team's hard cap is unreachable for them
     const unreachable = t.hard_cap && v > t.hard_cap;
-    bar += `<span class="${pay >= v ? "hit" : unreachable ? "dead" : ""}"${unreachable
+    bar += `<span class="${pay > v ? "hit" : unreachable ? "dead" : ""}"${unreachable
       ? ` title="Above this team's hard cap, so it cannot be reached."` : ""
       }>${esc(lbl)} <b>${fmtM(v)}</b></span>`;
   }
@@ -739,15 +764,15 @@ function headerBlock(t){
   chips.push(room >= 0
     ? `<span class="chip good help" title="Committed salary against the cap. Real spending room
        is lower: cap holds for the team's own free agents and empty-roster charges count too.">Under the cap by
-       <b>${fmtM(room)}</b></span>`
+       <b>${fmtGap(room)}</b></span>`
     : `<span class="chip ${st === "under" ? "" : st === "tax" ? "warn" : "bad"}">Over the cap by
-       <b>${fmtM(-room)}</b></span>`);
-  if (t.payroll >= CFG.tax_line)
-    chips.push(`<span class="chip warn">Over the tax by <b>${fmtM(t.payroll - CFG.tax_line)}</b></span>`);
-  if (t.payroll >= CFG.apron1)
+       <b>${fmtGap(-room)}</b></span>`);
+  if (t.payroll > CFG.tax_line)
+    chips.push(`<span class="chip warn">Over the tax by <b>${fmtGap(t.payroll - CFG.tax_line)}</b></span>`);
+  if (t.payroll > CFG.apron1)
     chips.push(`<span class="chip bad">Over the first apron</span>`);
   const dm = t.dead || {total: 0, rows: []};
-  if (dm.total)
+  if (deadShown(t))
     chips.push(`<span class="chip bad help" title="Salary owed to players who are no longer on
       the roster, and it counts against the cap the same way a player's salary does:
       ${esc(dm.rows.map(d => d.n + " " + fmtM(d.amt)).join(", "))}.">Dead money
@@ -1087,8 +1112,8 @@ function railPanel(t){
   let h = `<div class="panel">
     <div class="secl"><span class="bar"></span>Value check</div>
     <div class="kv"><span class="k">Committed salary</span><span class="v">${fmtM(t.payroll)}</span></div>`;
-  if (dead.total) h += `<div class="kv"><span class="k">On the roster</span>
-      <span class="v">${fmtM(t.pay_signed)}</span></div>
+  if (deadShown(t)) h += `<div class="kv"><span class="k">On the roster</span>
+      <span class="v">${fmtM(rosterShown(t))}</span></div>
     <div class="kv"><span class="k">Dead money</span>
       <span class="v bad">${fmtM(dead.total)}</span></div>`;
   if (up.n) h += `<div class="kv"><span class="k">Priced by the model</span>
@@ -1096,7 +1121,7 @@ function railPanel(t){
   h += `<div class="kv"><span class="k">Model value of that salary</span>
       <span class="v">${fmtM(t.value_total)}</span></div>
     <div class="kv"><span class="k">Surplus</span>
-      <span class="v ${surplus >= 0 ? "good" : "bad"}">${(surplus >= 0 ? "+" : "") + fmtM(surplus)}</span></div>
+      <span class="v ${shownSign(surplus) >= 0 ? "good" : "bad"}">${(shownSign(surplus) >= 0 ? "+" : "") + fmtM(surplus)}</span></div>
     <div class="note">Surplus is what the model says the roster is worth minus what it costs.
       Positive means the team is paying under market for its production.${up.n
         ? ` ${up.n} player${up.n > 1 ? "s" : ""} worth ${fmtM(up.salary)} ${up.n > 1 ? "are" : "is"}
@@ -1104,7 +1129,7 @@ function railPanel(t){
           last season.` : ""}</div>
   </div>`;
 
-  if (dead.total){
+  if (deadShown(t)){
     h += `<div class="panel"><div class="secl"><span class="bar"></span>Dead money
       <span class="cnt">${dead.rows.length}</span></div>`;
     h += dead.rows.map(d => `<div class="tpe"><span class="amt bad">${fmtM(d.amt)}</span>
@@ -1172,9 +1197,9 @@ function leagueSummary(){
   const std = ts.reduce((n, t) => n + t.counts.std, 0);
   const tw = ts.reduce((n, t) => n + t.counts.tw, 0);
   const total = ts.reduce((n, t) => n + t.payroll, 0);
-  const overTax = ts.filter(t => t.payroll >= CFG.tax_line).length;
-  const overAp1 = ts.filter(t => t.payroll >= CFG.apron1).length;
-  const overAp2 = ts.filter(t => t.payroll >= CFG.apron2).length;
+  const overTax = ts.filter(t => t.payroll > CFG.tax_line).length;
+  const overAp1 = ts.filter(t => t.payroll > CFG.apron1).length;
+  const overAp2 = ts.filter(t => t.payroll > CFG.apron2).length;
   const open = ts.reduce((n, t) => n + Math.max(0, CFG.roster_max_inseason - t.counts.std), 0);
   const full = ts.filter(t => t.counts.std >= CFG.roster_max_inseason).length;
   let best = null;
@@ -1220,21 +1245,21 @@ function leagueTable(){
       <td><span class="lteam"><img src="${esc(DATA.logos[t.abbr] || "")}" alt=""
         onerror="this.style.display='none'">
         <b>${esc(t.name)}</b> <span class="ab">${esc(t.abbr)}</span></span></td>
-      <td${(t.dead || {}).total
-        ? ` title="${fmtM(t.pay_signed)} on the roster plus ${fmtM(t.dead.total)} dead money:
+      <td${deadShown(t)
+        ? ` title="${fmtM(rosterShown(t))} on the roster plus ${fmtM(t.dead.total)} dead money:
             ${esc(t.dead.rows.map(d => d.n).join(", "))}."` : ""
-        }>${fmtM(t.payroll)}${(t.dead || {}).total
+        }>${fmtM(t.payroll)}${deadShown(t)
         ? ` <span class="pill bad">+${fmtM(t.dead.total)} dead</span>` : ""} <span class="pill ${st}">${
-        t.payroll >= CFG.apron2 ? "2nd apron"
-        : t.payroll >= CFG.apron1 ? "1st apron"
-        : t.payroll >= CFG.tax_line ? "tax" : "under tax"}</span></td>
+        t.payroll > CFG.apron2 ? "2nd apron"
+        : t.payroll > CFG.apron1 ? "1st apron"
+        : t.payroll > CFG.tax_line ? "tax" : "under tax"}</span></td>
       <td>${t.counts.std}<span style="color:var(--fg5)"> + ${t.counts.tw} TW</span></td>
       <td>${fmtM(t.value_total)}</td>
-      <td class="${t.surplus >= 0 ? "good" : "bad"}"${up
+      <td class="${shownSign(t.surplus) >= 0 ? "good" : "bad"}"${up
         ? ` title="Model value and surplus cover ${fmtM(t.pay_priced)} of this payroll.
             ${up} player${up > 1 ? "s" : ""} worth ${fmtM(t.unpriced.salary)} sit outside both:
             the model has no 2026-27 value for a player with no minutes last season."` : ""
-        }>${(t.surplus >= 0 ? "+" : "") + fmtM(t.surplus)}</td>
+        }>${(shownSign(t.surplus) >= 0 ? "+" : "") + fmtM(t.surplus)}</td>
       <td>${tpe ? fmtM(tpe) : "<span style=\"color:var(--fg5)\">none</span>"}</td>
       <td>${t.picks.filter(p => p.round === 1).length}
         <span style="color:var(--fg5)">/ ${t.picks.filter(p => p.round === 2).length}</span></td></tr>`;

@@ -12826,6 +12826,62 @@ def trade_exception_live(expires, today: str) -> bool:
     return not exp or exp >= today
 
 
+def roster_money(rows, dead=()) -> dict:
+    """A team's money totals for /Rosters, each summed ONCE from unrounded parts.
+
+    `rows` is one (kind, salary_M, value_M or None) per roster row, as read:
+    the master roster's salary and the model value, before any rounding for
+    display. `dead` is the team's dead-money charges in $M, as
+    data/dead_money_<season>.csv writes them. Only standard contracts count
+    toward signed salary and the surplus. A standard contract the model cannot
+    price stays out of BOTH sides of the surplus (pages/Rosters.py says why).
+
+    Nothing is rounded but the results, and those only to six places ($1), the
+    Trade Machine's `committed` convention, so the page rounds once, for
+    display. It used to round each part to $0.1M and then add the rounded
+    parts. Portland's $193.36M on the roster plus $0.27M dead printed $193.7M
+    against a real $193.63M (2026-12-27), and every verdict read off payroll
+    (over the cap, the tax line, an apron, a hard-cap conflict) compared a
+    number rounded to $0.1M with lines the CBA sets to the thousand ($200.428M).
+    """
+    std = [(float(s or 0.0), v) for k, s, v in rows if k == "standard"]
+    signed = sum(s for s, _ in std)
+    dead_total = sum(float(d or 0.0) for d in dead)
+    priced = [(s, float(v)) for s, v in std if v is not None]
+    pay_priced = sum(s for s, _ in priced)
+    value_total = sum(v for _, v in priced)
+    unpriced = [s for s, v in std if v is None]
+
+    def dollar(v):
+        return round(v, 6)
+
+    return {
+        "payroll": dollar(signed + dead_total),
+        "pay_signed": dollar(signed),
+        "dead": dollar(dead_total),
+        "value_total": dollar(value_total),
+        "pay_priced": dollar(pay_priced),
+        "surplus": dollar(value_total - pay_priced),
+        "unpriced_n": len(unpriced),
+        "unpriced_salary": dollar(sum(unpriced)),
+    }
+
+
+def js_tenths(v) -> str:
+    """`v` to one decimal place, exactly as JavaScript's toFixed(1) prints it.
+
+    For server-rendered text that sits beside a component formatting with
+    toFixed, so the two never disagree. Python's own "{:.1f}" rounds a tie to
+    even and toFixed rounds it up, both on the float's exact binary value:
+    a payroll of exactly $165.25M prints 165.2 in Python and 165.3 in the
+    browser. Decimal(v) is that exact binary value, so ROUND_HALF_UP on it is
+    toFixed: a tie goes away from zero, for negatives too, because toFixed
+    rounds the magnitude and then prints the sign.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+    return str(Decimal(float(v)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 # The CBA's January 15 trade rule, for the contract season the Trade Machine
 # runs on (see jan15_raises). A season file: data/real_signings_2026.csv's
 # counterpart.
