@@ -76,9 +76,21 @@
 # two-player condition is the names joined by ";" and holds only while EVERY
 # one is out. Each row's base pos is his scraped one, so nothing moves until
 # its condition holds.
+# 2026-12-27 at Barrett's direction: 7 new rows and 6 revisions, four of them
+# new conditionals on De'Aaron Fox. New: Aaron Wiggins SG/SF and Trey Murphy III
+# SG/SF (both scraped SF/SG), Danny Wolf SF/SG (was PF/C), Jaden Bradley PG/SG
+# (was a bare SG), Jalen Slawson SF/PF (was a bare PF), AJ Johnson PG/SG (was
+# SG/SF) and Karlo Matkovic C/PF (was PF/C). Revised: Corey Kispert back to
+# SF/SG, his scraped position, and Carter Bryant SF/PF (from PF/SF), keeping
+# his SG/SF while Dylan Harper is out. "When De'Aaron Fox is out": Stephon
+# Castle PG/SG, Dylan Harper SG/PG, Julian Champagnie PF/SF and Devin Vassell
+# SF/PF, each an alt_pos row on Fox, so all four revert the day he is back.
+# Harper's and Vassell's depth pins follow them (SG1, SF1); Champagnie's start
+# at PF is a conditional depth_order.csv row on the same test. Fox is listed
+# OUT on 2026-12-27, so the four swaps were live from the start.
 player,pos,alt_pos,alt_when_out,note
 Collin Murray-Boyles,C/PF,,,moves from the PF column to C
-Corey Kispert,SG/SF,,,was SF/SG
+Corey Kispert,SF/SG,,,"revised 2026-12-27 at Barrett's direction back to SF/SG, his scraped position, so he returns to the SF column. The earlier row had moved him to SG; this one is kept so the intent is explicit"
 Joan Beringer,C/PF,,,moves from the PF column to C
 Damian Lillard,SG/PG,,,"revised 2026-11-30 at Barrett's direction back to the SG column, which is where the 10/20 row had him; the 11-23 row had moved him to PG"
 Jaren Jackson Jr.,PF/C,,,moves from the C column to PF
@@ -95,11 +107,11 @@ Marcus Smart,SG/PG,,,"revised 2026-11-23 back to the SG column, restoring his sc
 Reed Sheppard,PG/SG,,,"revised 2026-11-23 back to the PG column, restoring his scraped PG/SG; the 10/20 row had moved him to SG"
 Ty Jerome,PG/SG,,,moves from the SG column to PG
 Jerami Grant,SF/PF,,,moves from the PF column to SF
-Julian Champagnie,SF/PF,,,"stays in the SF column. Was set PF/SF on 2026-10-20 and revised back the same day, which restores his scraped position; the row is kept so the intent is explicit rather than looking like the override was dropped"
-Devin Vassell,PF/SF,,,"moves from the SG column to PF. Was set SF/SG on 2026-10-20 and revised the same day; he and Champagnie effectively swap, Vassell to PF and Champagnie back to SF"
-Dylan Harper,SF/SG,,,"revised 2026-10-24 from SG/PG, so he moves SG -> SF"
+Julian Champagnie,SF/PF,PF/SF,De'Aaron Fox,"PF/SF while De'Aaron Fox is listed OUT (2026-12-27, Barrett's direction), and he starts at PF then (a conditional depth_order.csv row); the SF column otherwise. Was set PF/SF on 2026-10-20 and revised back the same day, which restores his scraped position; the row is kept so the intent is explicit rather than looking like the override was dropped"
+Devin Vassell,PF/SF,SF/PF,De'Aaron Fox,"SF/PF while De'Aaron Fox is listed OUT (2026-12-27, Barrett's direction); his SAS force start follows him, so he starts at SF then. Otherwise PF: moves from the SG column to PF. Was set SF/SG on 2026-10-20 and revised the same day; he and Champagnie effectively swap, Vassell to PF and Champagnie back to SF"
+Dylan Harper,SF/SG,SG/PG,De'Aaron Fox,"SG/PG while De'Aaron Fox is listed OUT (2026-12-27, Barrett's direction); his SAS force start follows him, so he starts at SG then. Otherwise SF: revised 2026-10-24 from SG/PG, so he moves SG -> SF"
 Saddiq Bey,SF/PF,,,"revised 2026-11-23 back to the SF column, restoring his scraped SF/PF; the 10/20 row had moved him to PF"
-Stephon Castle,SG/PG,,,"revised 2026-10-24 from SF/SG, so he moves SF -> SG. He and Harper swap columns again, the mirror of the 10/20 pair"
+Stephon Castle,SG/PG,PG/SG,De'Aaron Fox,"PG/SG while De'Aaron Fox is listed OUT (2026-12-27, Barrett's direction); no depth pin, he leads the PG column on score then. Otherwise SG: revised 2026-10-24 from SF/SG, so he moves SF -> SG. He and Harper swap columns again, the mirror of the 10/20 pair"
 Keldon Johnson,SG/SF,SF/PF,Dylan Harper,"small forward only while Dylan Harper is out (2026-11-23, Barrett's direction); reverts to SG/SF on his return. Harper is out to about Dec 13"
 Derrick White,PG/SG,,,moves from the SG column to PG
 Jordan Walsh,SG/SF,,,moves from the PF column to SG
@@ -153,7 +165,7 @@ Karim Lopez,SG/SF,,,moves from the PF column to SG; was a bare PF. The OTHER Lop
 Taylor Hendricks,PF/C,,,moves from the C column to PF
 David Jones Garcia,SG/SF,,,moves from the SF column to SG; was a bare SF
 Ja'Kobi Gillespie,SG/PG,,,moves from the PG column to SG; was a bare PG
-Carter Bryant,PF/SF,SG/SF,Dylan Harper,"shooting guard only while Dylan Harper is out; reverts to PF/SF on his return. Harper is out to about Dec 13, so this is active now"
+Carter Bryant,SF/PF,SG/SF,Dylan Harper,"revised 2026-12-27 at Barrett's direction from PF/SF to SF/PF, so he moves PF -> SF. Shooting guard only while Dylan Harper is out (the 2026-11-23 conditional, unchanged); reverts to SF/PF on his return"
 Aaron Gordon,PF/SF,,,stays in the PF column; SF replaces C as the second position
 Julius Randle,PF/SF,,,stays in the PF column; SF replaces C as the second position
 Ace Bailey,SG/SF,,,"revised 2026-12-21 at Barrett's direction: SG/SF, the SG column. His UTA PF1 pin went the same day: it would have followed him to SG and shared slot 1 with Darryn Peterson's pin. Before that: moves from the SF column to PF; UTA PF is resorted by Barrett Score in the same round"
@@ -178,3 +190,10 @@ RJ Barrett,SG/SF,SF/SG,Scottie Barnes; Kawhi Leonard,new 2026-12-21 at Barrett's
 Andrew Nembhard,SG/PG,PG/SG,Tyrese Haliburton,new 2026-12-21 at Barrett's direction: PG/SG while Tyrese Haliburton is listed OUT; his scraped SG/PG otherwise
 Aaron Nesmith,SF/SG,SG/SF,Tyrese Haliburton,"new 2026-12-21 at Barrett's direction: SG/SF while Tyrese Haliburton is listed OUT; his scraped SF/SG otherwise. His IND SF1 pin follows him, so he starts at SG then"
 Tristan Da Silva,SF/PF,PF/SF,Franz Wagner; Paolo Banchero,new 2026-12-21 at Barrett's direction: PF/SF while Franz Wagner and Paolo Banchero are BOTH listed OUT; his scraped SF/PF otherwise
+Aaron Wiggins,SG/SF,,,new 2026-12-27 at Barrett's direction: from the SF column to SG (scraped SF/SG)
+Trey Murphy III,SG/SF,,,new 2026-12-27 at Barrett's direction: from the SF column to SG (scraped SF/SG)
+Danny Wolf,SF/SG,,,"new 2026-12-27 at Barrett's direction: from the PF column to SF (scraped PF/C). His BKN PF2 pin, from the 2026-11-30 score snapshot of the PF column, went the same day"
+Jaden Bradley,PG/SG,,,new 2026-12-27 at Barrett's direction: from the SG column to PG (scraped as a bare SG)
+Jalen Slawson,SF/PF,,,new 2026-12-27 at Barrett's direction: from the PF column to SF (scraped as a bare PF)
+AJ Johnson,PG/SG,,,"new 2026-12-27 at Barrett's direction: from the SG column to PG (scraped SG/SF). His NOP pin moves with him, from SG6 to PG2"
+Karlo Matkovic,C/PF,,,"new 2026-12-27 at Barrett's direction: from the PF column to C (scraped PF/C). His NOP pin moves with him, from PF3 to C3"

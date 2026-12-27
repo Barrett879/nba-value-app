@@ -244,6 +244,45 @@
 # the automatic order sorts on `ord` (the last season over the minutes floor), not
 # on the printed score: that is what had put Julian Reese (0.1) second at NOP PF
 # and Devin Carter (-0.2) above Mike Conley (10.2).
+# 2026-12-27 at Barrett's direction: 13 new pins (1 conditional), 1 removal,
+# 12 re-ranks, 3 renotes. His words:
+#   "resort Bulls SFs"             CHI SF  Buzelis, Okoro, Miller, Swain.
+#   "resort Wizards PFs"           WAS PF  Davis, Riley, Middleton, Gill.
+#   "resort Nuggets PGs"           DEN PG  Jamal Murray, Dunn, Nembhard, Tyus
+#                                          Jones. Jones's "force second PG" of
+#                                          2026-10-20 is overwritten: a resort
+#                                          is an instruction about the whole
+#                                          column.
+#   "resort Timberwolves Cs"       MIN C   Gobert, Beringer (OUT, so he takes
+#                                          slot 2 back on his return), Broome,
+#                                          Zikarsky.
+#   "start Yves Missi"             NOP C   Missi C1; Derik Queen moves down to
+#                                          C2, or the two would share slot 1.
+#   "Karlo Matkovic a C/PF"        NOP     his pin moves with him, PF3 to C3:
+#                                          by printed score between Queen and
+#                                          DeAndre Jordan, who goes to C4. NOP
+#                                          PF closes up: Reese 3, Dia 4.
+#   "AJ Johnson a PG/SG"           NOP     his pin moves with him, SG6 to PG2,
+#                                          behind Fears. Every Pelicans player
+#                                          stays pinned, as the 2026-12-21
+#                                          "reset all Pelicans" set it.
+#   "Danny Wolf SF/SG"             BKN     his PF2 pin removed: it would have
+#                                          followed him to SF at slot 2, behind
+#                                          Josh Minott. BKN PF renumbered so the
+#                                          11-30 order holds: Randle, Clowney,
+#                                          Nelson, with Bilodeau after them.
+#   "when De'Aaron Fox is out ...  SAS PF  Champagnie PF1 while Fox is OUT
+#    Julian Champagnie a PF/SF"            (when_out). NOT asked in words: he
+#                                          takes the PF start Devin Vassell
+#                                          leaves for SF, and without the row
+#                                          Tobias Harris (8.7, but 16.7 last
+#                                          season, which the column sorts on)
+#                                          would start over him.
+# Renotes: Dylan Harper's and Devin Vassell's SAS force starts follow them into
+# SG and SF while Fox is out, so their notes no longer name a single column,
+# and Matkovic's names his new one. Aaron Wiggins, Corey Kispert, Trey Murphy
+# III, Jaden Bradley, Jalen Slawson and Carter Bryant change position only
+# (position_overrides.csv) and fill in on score around the pins already there.
 team,player,rank,note,when_out,when_active
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so orderD places him at the end meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
@@ -260,8 +299,7 @@ GSW,Yaxel Lendeborg,1,"force start at SF, 2026-10-24, promoted from the second s
 WAS,Alex Sarr,1,force start 2026-10-20
 MEM,Ty Jerome,1,"force start 2026-10-20, ahead of Pippen who moves to 2"
 MEM,Jaylen Wells,1,"force start 2026-10-20, ahead of Jerami Grant, who has no pin and so falls to 2 on score"
-SAS,Devin Vassell,1,"force start 2026-10-20, in the PF column per position_overrides"
-DEN,Tyus Jones,2,force second PG 2026-10-20
+SAS,Devin Vassell,1,"force start 2026-10-20: at PF per position_overrides, and at SF while De'Aaron Fox is out (since 2026-12-27)"
 MIL,Brayden Burries,2,second PG as of 2026-11-23: position_overrides moves him SG -> PG and the pin follows. Read 'force second SG 2026-10-20' before that
 PHI,Labaron Philon Jr.,3,force third PG 2026-10-20
 BKN,Ben Saraf,3,force third SG 2026-10-20
@@ -280,7 +318,7 @@ LAL,Matisse Thybulle,1,"force start at SF, 2026-10-24; moved SG -> SF in the sam
 PHX,Khaman Maluach,2,"second C as of 2026-11-30, moved down from the 10/24 force start because Barrett asked for Oso Ighodaro to start there"
 PHX,Drew Timme,3,"PF3 as of 2026-11-30 (3.8 (25-26)); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. OVERWRITES the 10/24 force-LAST, because a resort is an instruction about the whole column. TWO THINGS A READER SHOULD KNOW: 3.8 is a 2025-26 score, so this slot compares a prior season against current ones; and he has NO 2026-27 games, so orderD sends him to the end anyway until he plays one. The rank is what he gets when he does"
 MEM,G.G. Jackson,3,"PF3 as of 2026-11-30 (4.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was second from 10/24; Taylor Hendricks passed him. Barrett wrote GG Jackson, the roster spells it G.G. He is OUT, so orderD places him at the end meanwhile"
-SAS,Dylan Harper,1,"force start at SF, 2026-10-24; moved SG -> SF in the same round"
+SAS,Dylan Harper,1,"force start, 2026-10-24: at SF, and at SG while De'Aaron Fox is out (since 2026-12-27); moved SG -> SF in the 2026-10-24 round"
 UTA,Josh Green,1,"force start at SF, 2026-11-23"
 ORL,Wendell Carter Jr.,1,"C1 as of 2026-11-23, set by printed Barrett Score (23.7); the column is frozen in score order because cmpD sorts on ord, not on the printed score"
 ORL,Goga Bitadze,2,"C2 as of 2026-11-23, set by printed Barrett Score (7.0); the column is frozen in score order because cmpD sorts on ord, not on the printed score"
@@ -334,16 +372,12 @@ DET,Duncan Robinson,1,"SG1 as of 2026-11-23, set by printed Barrett Score (21.3)
 DET,Javonte Green,3,"SG3 as of 2026-11-30 (10.5); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was SG2 on 11-23 at 10.3; Isaiah Joe has since passed him"
 DET,Isaiah Joe,2,"SG2 as of 2026-11-30 (11.2); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was SG3 on 11-23 at 7.1"
 DET,Chaz Lanier,4,"SG4 as of 2026-11-23, set by printed Barrett Score (1.8); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-CHI,Isaac Okoro,1,"SF1 as of 2026-11-23, set by printed Barrett Score (4.8); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-CHI,Leonard Miller,2,"SF2 as of 2026-11-23, set by printed Barrett Score (3.8); the column is frozen in score order because cmpD sorts on ord, not the printed score"
-CHI,Dailyn Swain,3,"SF3 as of 2026-11-23, set by printed Barrett Score (-2.7); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 CHI,Jalen Smith,1,"C1 as of 2026-11-23, set by printed Barrett Score (21.2); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 CHI,Nicolas Claxton,2,"C2 as of 2026-11-23, set by printed Barrett Score (11.7); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 CHI,Zach Collins,3,"C3 as of 2026-11-23, set by printed Barrett Score (0.2); the column is frozen in score order because cmpD sorts on ord, not the printed score"
 BKN,Julius Randle,1,"PF1 as of 2026-11-30 (29.1); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches"
-BKN,Danny Wolf,2,"PF2 as of 2026-11-30 (10.0); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches"
-BKN,Noah Clowney,3,"PF3 as of 2026-11-30 (9.1); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The automatic rule had him above Wolf, because it sorts on ord (10.9 against 9.7) and not on the printed score"
-BKN,Grant Nelson,4,"PF4 as of 2026-11-30 (2.9); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches; two-way"
+BKN,Noah Clowney,2,"PF2 as of 2026-12-27, one up when Danny Wolf moved to SF; PF3 in the 2026-11-30 score snapshot (9.1), set by printed Barrett Score as read off the live render that day. The automatic rule had him above Wolf, because it sorts on ord (10.9 against 9.7) and not on the printed score"
+BKN,Grant Nelson,3,"PF3 as of 2026-12-27, one up when Danny Wolf moved to SF; PF4 in the 2026-11-30 score snapshot (2.9), set by printed Barrett Score as read off the live render that day; two-way"
 CHI,Josh Giddey,1,"force start at PG, 2026-11-30 at Barrett's request. The automatic rule had Tre Jones first, on ord 20.9 against 17.7; Giddey prints 17.7 against Jones 18.1, so this is a role call and not a score resort"
 IND,Tyrese Haliburton,1,"PG1 as of 2026-11-30 (26.6); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. He is OUT, so orderD places him at the end meanwhile and this asserts itself on his return"
 IND,Quenton Jackson,2,"PG2 as of 2026-11-30 (14.0); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The automatic rule had him below McConnell, because it sorts on ord (8.4 against 12.1) and not on the printed score"
@@ -424,24 +458,41 @@ LAC,Darius Garland,1,"PG1 as of 2026-12-21 (29.1); set by printed Barrett Score 
 LAC,Keaton Wagler,2,"PG2 as of 2026-12-21 (9.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 LAC,Jalen Pickett,3,"PG3 as of 2026-12-21 (1.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Jeremiah Fears,1,"PG1 as of 2026-12-21 (20.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,AJ Johnson,2,"PG2 as of 2026-12-27, when he moved from SG to PG at Barrett's request: behind Jeremiah Fears on printed Barrett Score (0.0 against 20.1). He was SG6 in the 2026-12-21 score order"
 NOP,Jalen Green,1,"SG1 as of 2026-12-21 (14.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Bryce McGowens,2,"SG2 as of 2026-12-21 (9.4); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Herb Jones,3,"SG3 as of 2026-12-21 (7.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Terance Mann,4,"SG4 as of 2026-12-21 (0.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Jaron Pierre Jr.,5,"SG5 as of 2026-12-21 (0.3); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,AJ Johnson,6,"SG6 as of 2026-12-21 (0.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Michael Porter Jr.,1,"SF1 as of 2026-12-21 (26.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Saddiq Bey,2,"SF2 as of 2026-12-21 (17.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Bennedict Mathurin,3,"SF3 as of 2026-12-21 (-0.6); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Zion Williamson,1,"PF1 as of 2026-12-21 (34.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 NOP,Trendon Watford,2,"PF2 as of 2026-12-21 (8.3); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,Karlo Matkovic,3,"PF3 as of 2026-12-21 (5.4); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,Julian Reese,4,"PF4 as of 2026-12-21 (0.1); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,Malik Dia,5,"PF5 as of 2026-12-21 (-2.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,Derik Queen,1,"C1 as of 2026-12-21 (17.9); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,Yves Missi,2,"C2 as of 2026-12-21 (7.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
-NOP,DeAndre Jordan,3,"C3 as of 2026-12-21 (2.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+NOP,Julian Reese,3,"PF3 as of 2026-12-27, one up when Karlo Matkovic moved to C; PF4 in the 2026-12-21 score order (0.1)"
+NOP,Malik Dia,4,"PF4 as of 2026-12-27, one up when Karlo Matkovic moved to C; PF5 in the 2026-12-21 score order (-2.0)"
+NOP,Yves Missi,1,"force start at C, 2026-12-27 at Barrett's request. He was C2 in the 2026-12-21 score order"
+NOP,Derik Queen,2,"C2 as of 2026-12-27, moved down from C1 because Barrett asked for Yves Missi to start ahead of him. He was C1 in the 2026-12-21 score order (17.9)"
+NOP,Karlo Matkovic,3,"C3 as of 2026-12-27, when he moved from PF to C at Barrett's request: placed by printed Barrett Score (5.2), between Derik Queen and DeAndre Jordan. He was PF3 in the 2026-12-21 score order"
+NOP,DeAndre Jordan,4,"C4 as of 2026-12-27, one down when Karlo Matkovic moved in above him (5.2 against 1.5). He was C3 in the 2026-12-21 score order (2.2)"
 BOS,Derrick White,1,"PG1 as of 2026-12-21 (22.0); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 BOS,Payton Pritchard,2,"PG2 as of 2026-12-21 (15.8); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 BOS,Mike Conley,3,"PG3 as of 2026-12-21 (10.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
 BOS,Devin Carter,4,"PG4 as of 2026-12-21 (-0.2); set by printed Barrett Score as read off the live render on 2026-12-21, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+CHI,Matas Buzelis,1,"SF1 as of 2026-12-27 (21.3); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+CHI,Isaac Okoro,2,"SF2 as of 2026-12-27 (7.9); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+CHI,Leonard Miller,3,"SF3 as of 2026-12-27 (5.0); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+CHI,Dailyn Swain,4,"SF4 as of 2026-12-27 (0.6); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+WAS,Anthony Davis,1,"PF1 as of 2026-12-27 (36.8); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+WAS,Will Riley,2,"PF2 as of 2026-12-27 (4.6); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+WAS,Khris Middleton,3,"PF3 as of 2026-12-27 (0.8); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+WAS,Anthony Gill,4,"PF4 as of 2026-12-27 (-0.3); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+DEN,Jamal Murray,1,"PG1 as of 2026-12-27 (42.6); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+DEN,Kris Dunn,2,"PG2 as of 2026-12-27 (15.9); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+DEN,Ryan Nembhard,3,"PG3 as of 2026-12-27 (0.3); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+DEN,Tyus Jones,4,"PG4 as of 2026-12-27 (-2.5); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. Replaces his force second PG of 2026-10-20"
+MIN,Rudy Gobert,1,"C1 as of 2026-12-27 (19.2); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+MIN,Joan Beringer,2,"C2 as of 2026-12-27 (10.1); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score. He is OUT, so orderD places him at the end meanwhile and this rank asserts itself on his return"
+MIN,Johni Broome,3,"C3 as of 2026-12-27 (-0.2); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+MIN,Rocco Zikarsky,4,"C4 as of 2026-12-27 (-1.0); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because cmpD sorts on ord, not on the printed score"
+SAS,Julian Champagnie,1,"starts at PF while De'Aaron Fox is out, 2026-12-27: Devin Vassell moves to SF then, and this takes the PF start he leaves",De'Aaron Fox,

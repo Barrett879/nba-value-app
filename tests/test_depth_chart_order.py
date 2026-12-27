@@ -298,9 +298,10 @@ def test_the_two_guards_swap_columns(posov):
     ("BKN", "Egor Demin", 2),
     ("BKN", "Nolan Traore", 3),
     ("BKN", "Julius Randle", 1),        # Nets PFs, descending printed score
-    ("BKN", "Danny Wolf", 2),
-    ("BKN", "Noah Clowney", 3),
-    ("BKN", "Grant Nelson", 4),
+    # ("BKN", "Danny Wolf", 2): removed 2026-12-27, he plays SF now, and the
+    # two behind him closed up so the 11-30 order still holds
+    ("BKN", "Noah Clowney", 2),
+    ("BKN", "Grant Nelson", 3),
     # ("BKN", "Joshua Jefferson", 5): removed 2026-12-21, he plays C now
     ("CHI", "Josh Giddey", 1),          # started
     ("DET", "Isaiah Joe", 2),           # Pistons SGs, Joe passed Green
@@ -320,21 +321,26 @@ def test_no_two_players_hold_the_same_slot_in_a_column(pins):
     """Two pins on the same rank is not an error the loader raises, it is two
     cards next to each other in whichever order the sort happened to leave
     them. Brown taking PG1 is exactly how that nearly happened here: Demin
-    held it and had to move to 2, and Traore from 2 to 3."""
+    held it and had to move to 2, and Traore from 2 to 3.
+
+    A player with no position_overrides row takes his column from
+    master_roster, and he is checked too. Until 2026-12-27 he was skipped,
+    which made "start Yves Missi" uncheckable: Missi and Derik Queen both
+    have master positions only, so leaving Queen at C1 beside Missi's new C1
+    would have passed."""
     import collections
     posov = {r["player"]: r["pos"] for r in _commented(POSOV)}
-    roster = {}
+    roster_pos = {}
     for r in _commented(ROOT / "data" / "master_roster.csv"):
         p = (r.get("player") or "").strip()
         if p:
-            roster[p] = (r.get("team") or "").strip()
+            roster_pos[p] = (r.get("pos") or "").strip()
     seen = collections.defaultdict(list)
     for (team, player), rank in pins.items():
         if rank == 99:
             continue                      # the documented "last" convention
-        pos = posov.get(player) or ""
-        if not pos:
-            continue                      # column comes from master_roster
+        pos = posov.get(player) or roster_pos.get(player) or ""
+        assert pos, f"{team} {player}: pinned, but no position anywhere"
         seen[(team, pos.split("/")[0], rank)].append(player)
     clashes = {k: v for k, v in seen.items() if len(v) > 1}
     assert not clashes, f"two pins on one slot: {clashes}"
@@ -613,15 +619,17 @@ def test_the_west_batch_removals(pins, cond_pins):
 # "when i say reset i mean resort" (Barrett, 2026-12-21): every column he said to
 # reset, pinned in full in descending PRINTED Barrett Score as read off the live
 # render that night, the 11-23 convention.
+# The Pelicans columns as revised 2026-12-27: AJ Johnson moved SG -> PG and Karlo
+# Matkovic PF -> C, each pin moving with him, and Yves Missi starts at C (the
+# 12-21 order was Queen, Missi, Jordan). See test_the_1227_pelicans_columns.
 RESORTED_1221 = [
     ("LAC", "PG", ["Darius Garland", "Keaton Wagler", "Jalen Pickett"]),
-    ("NOP", "PG", ["Jeremiah Fears"]),
+    ("NOP", "PG", ["Jeremiah Fears", "AJ Johnson"]),
     ("NOP", "SG", ["Jalen Green", "Bryce McGowens", "Herb Jones", "Terance Mann",
-                   "Jaron Pierre Jr.", "AJ Johnson"]),
+                   "Jaron Pierre Jr."]),
     ("NOP", "SF", ["Michael Porter Jr.", "Saddiq Bey", "Bennedict Mathurin"]),
-    ("NOP", "PF", ["Zion Williamson", "Trendon Watford", "Karlo Matkovic", "Julian Reese",
-                   "Malik Dia"]),
-    ("NOP", "C", ["Derik Queen", "Yves Missi", "DeAndre Jordan"]),
+    ("NOP", "PF", ["Zion Williamson", "Trendon Watford", "Julian Reese", "Malik Dia"]),
+    ("NOP", "C", ["Yves Missi", "Derik Queen", "Karlo Matkovic", "DeAndre Jordan"]),
     ("BOS", "PG", ["Derrick White", "Payton Pritchard", "Mike Conley", "Devin Carter"]),
 ]
 
@@ -646,15 +654,14 @@ def test_every_pelicans_player_is_pinned(pins):
 def test_the_resorted_columns_render_in_printed_score_order(pins, tmp_path):
     """The point of a resort: `ord` (the sort key) had put Julian Reese (0.1)
     second at NOP PF and Devin Carter (-0.2) above Mike Conley (10.2) at BOS PG.
-    The ord values below are the ones that produced those orders."""
+    The ord values below are the ones that produced those orders. (Karlo
+    Matkovic was in this PF column until he moved to C on 2026-12-27.)"""
     pf = [P("Zion Williamson", ord=34.8, dord=pins.get(("NOP", "Zion Williamson")), gp=20),
           P("Julian Reese", ord=9.0, dord=pins.get(("NOP", "Julian Reese")), gp=20),
           P("Trendon Watford", ord=8.3, dord=pins.get(("NOP", "Trendon Watford")), gp=20),
-          P("Malik Dia", ord=-2.0, dord=pins.get(("NOP", "Malik Dia")), gp=20),
-          P("Karlo Matkovic", ord=5.4, dord=pins.get(("NOP", "Karlo Matkovic")),
-            iout=True, gp=20)]
+          P("Malik Dia", ord=-2.0, dord=pins.get(("NOP", "Malik Dia")), gp=20)]
     assert run_order(pf, tmp_path) == [
-        "Zion Williamson", "Trendon Watford", "Julian Reese", "Malik Dia", "Karlo Matkovic"]
+        "Zion Williamson", "Trendon Watford", "Julian Reese", "Malik Dia"]
     pg = [P("Derrick White", ord=22.0, dord=pins.get(("BOS", "Derrick White")), gp=25),
           P("Payton Pritchard", ord=15.8, dord=pins.get(("BOS", "Payton Pritchard")), gp=25),
           P("Devin Carter", ord=3.0, dord=pins.get(("BOS", "Devin Carter")), gp=10),
@@ -886,3 +893,213 @@ def test_mcconnell_stays_above_wesley(tmp_path, out, want):
         col.append(P("Andrew Nembhard", ord=19.8, dord=d("Andrew Nembhard"), gp=25))
     got = run_order(col, tmp_path)
     assert got == want, got
+
+
+# ── the 2026-12-27 batch ─────────────────────────────────────────────────────
+# Barrett: "Aaron Wiggins SG/SF, Corey Kispert SF/SG, Trey Murphy SG/SF, Danny
+# Wolf SF/SG, Jaden Bradley a PG/SG, resort Bulls SFs, Jalen Sawson SF/PF, resort
+# Wizards PFs and Nuggets PGs and Timberwolves Cs, start Yves Missi, AJ Johnson a
+# PG/SG, Karlo Matkovic a C/PF, Carter Bryant a SF/PF, when De'Arron Fox is out
+# Steph Castle a PG/SG and Dylan Harper a SG/PG and Julian Champgnie a PF/SF and
+# Devin Vassell a SF/PF". The roster spells Slawson, De'Aaron, Stephon and
+# Champagnie, and those are the spellings in both files.
+
+FOX = "De'Aaron Fox"
+
+
+@pytest.mark.parametrize("player,pos", [
+    ("Aaron Wiggins", "SG/SF"), ("Corey Kispert", "SF/SG"), ("Trey Murphy III", "SG/SF"),
+    ("Danny Wolf", "SF/SG"), ("Jaden Bradley", "PG/SG"), ("Jalen Slawson", "SF/PF"),
+    ("AJ Johnson", "PG/SG"), ("Karlo Matkovic", "C/PF"), ("Carter Bryant", "SF/PF"),
+])
+def test_the_1227_positions(posov, player, pos):
+    assert posov.get(player) == pos, (player, posov.get(player))
+
+
+@pytest.mark.parametrize("player,row", [
+    ("Stephon Castle", ("SG/PG", "PG/SG", FOX)),
+    ("Dylan Harper", ("SF/SG", "SG/PG", FOX)),
+    ("Julian Champagnie", ("SF/PF", "PF/SF", FOX)),
+    ("Devin Vassell", ("PF/SF", "SF/PF", FOX)),
+    # his base moved; the 2026-11-23 swap on Harper's absence was not touched
+    ("Carter Bryant", ("SF/PF", "SG/SF", "Dylan Harper")),
+])
+def test_the_1227_conditional_positions(player, row):
+    r = {x["player"]: x for x in _commented(POSOV)}[player]
+    assert (r["pos"], r["alt_pos"], r["alt_when_out"]) == row
+
+
+RESORTED_1227 = [
+    ("CHI", "SF", ["Matas Buzelis", "Isaac Okoro", "Leonard Miller", "Dailyn Swain"]),
+    ("WAS", "PF", ["Anthony Davis", "Will Riley", "Khris Middleton", "Anthony Gill"]),
+    ("DEN", "PG", ["Jamal Murray", "Kris Dunn", "Ryan Nembhard", "Tyus Jones"]),
+    ("MIN", "C", ["Rudy Gobert", "Joan Beringer", "Johni Broome", "Rocco Zikarsky"]),
+]
+
+
+@pytest.mark.parametrize("team,col,order", RESORTED_1227,
+                         ids=[f"{t}-{c}" for t, c, _ in RESORTED_1227])
+def test_the_1227_resorts_are_pinned_in_printed_score_order(pins, team, col, order):
+    """Descending PRINTED Barrett Score as read off the live render on
+    2026-12-27, every player in the column pinned (the 11-23 convention)."""
+    got = [pins.get((team, n)) for n in order]
+    assert got == list(range(1, len(order) + 1)), f"{team} {col}: {dict(zip(order, got))}"
+
+
+def test_the_1227_resorts_render_in_printed_score_order(pins, tmp_path):
+    """Why each column needed it, with the ord values of 2026-12-27: Will Riley
+    (4.6) sat last at WAS PF behind Middleton (0.8) and Gill (-0.3); Tyus
+    Jones (-2.5) held DEN PG2 on a force order from 2026-10-20; Zikarsky
+    (-1.0) sat above Broome (-0.2) at MIN C; and at CHI SF the 11-23 pins held
+    Okoro, Miller and Swain above Buzelis (21.3), who had none."""
+    def d(team, n):
+        return pins.get((team, n))
+    was = [P("Anthony Davis", ord=36.8, dord=d("WAS", "Anthony Davis"), gp=26),
+           P("Khris Middleton", ord=9.1, dord=d("WAS", "Khris Middleton"), gp=23),
+           P("Anthony Gill", ord=6.9, dord=d("WAS", "Anthony Gill"), gp=8),
+           P("Will Riley", ord=6.2, dord=d("WAS", "Will Riley"), gp=29)]
+    assert run_order(was, tmp_path) == [
+        "Anthony Davis", "Will Riley", "Khris Middleton", "Anthony Gill"]
+    den = [P("Jamal Murray", ord=42.6, dord=d("DEN", "Jamal Murray"), gp=28),
+           P("Tyus Jones", ord=1.6, dord=d("DEN", "Tyus Jones"), gp=21),
+           P("Kris Dunn", ord=15.9, dord=d("DEN", "Kris Dunn"), gp=29),
+           P("Ryan Nembhard", ord=6.8, dord=d("DEN", "Ryan Nembhard"), gp=14)]
+    assert run_order(den, tmp_path) == [
+        "Jamal Murray", "Kris Dunn", "Ryan Nembhard", "Tyus Jones"]
+    chi = [P("Isaac Okoro", ord=7.9, dord=d("CHI", "Isaac Okoro"), gp=31),
+           P("Leonard Miller", ord=6.1, dord=d("CHI", "Leonard Miller"), gp=18),
+           P("Dailyn Swain", ord=0.6, dord=d("CHI", "Dailyn Swain"), gp=10),
+           P("Matas Buzelis", ord=21.3, dord=d("CHI", "Matas Buzelis"), gp=31)]
+    assert run_order(chi, tmp_path) == [
+        "Matas Buzelis", "Isaac Okoro", "Leonard Miller", "Dailyn Swain"]
+
+    def minc(beringer_out):
+        return [P("Rudy Gobert", ord=19.2, dord=d("MIN", "Rudy Gobert"), gp=30),
+                P("Joan Beringer", ord=10.1, dord=d("MIN", "Joan Beringer"),
+                  iout=beringer_out, gp=25),
+                P("Rocco Zikarsky", ord=1.7, dord=d("MIN", "Rocco Zikarsky"), gp=2),
+                P("Johni Broome", ord=-4.0, dord=d("MIN", "Johni Broome"), gp=8)]
+    # Beringer is OUT on 2026-12-27; his C2 waits for his return
+    assert run_order(minc(True), tmp_path) == [
+        "Rudy Gobert", "Johni Broome", "Rocco Zikarsky", "Joan Beringer"]
+    assert run_order(minc(False), tmp_path) == [
+        "Rudy Gobert", "Joan Beringer", "Johni Broome", "Rocco Zikarsky"]
+
+
+def test_the_1227_pelicans_columns(pins, posov, tmp_path):
+    """"start Yves Missi", "AJ Johnson a PG/SG", "Karlo Matkovic a C/PF". Each
+    pin moves with its player (AJ Johnson SG6 -> PG2; Matkovic PF3 -> C3, by
+    printed score between Queen and Jordan), Queen steps down to C2 so two
+    pins never share slot 1, and NOP PF closes up behind Matkovic."""
+    assert posov["AJ Johnson"].split("/")[0] == "PG"
+    assert posov["Karlo Matkovic"].split("/")[0] == "C"
+
+    def d(n):
+        return pins.get(("NOP", n))
+    c = [P("Derik Queen", ord=17.6, dord=d("Derik Queen"), gp=33),
+         P("Karlo Matkovic", ord=8.9, dord=d("Karlo Matkovic"), gp=20),
+         P("Yves Missi", ord=8.1, dord=d("Yves Missi"), gp=21),
+         P("DeAndre Jordan", ord=5.1, dord=d("DeAndre Jordan"), gp=10)]
+    assert run_order(c, tmp_path) == [
+        "Yves Missi", "Derik Queen", "Karlo Matkovic", "DeAndre Jordan"]
+    pg = [P("Jeremiah Fears", ord=20.1, dord=d("Jeremiah Fears"), gp=33),
+          P("AJ Johnson", ord=-0.2, dord=d("AJ Johnson"), gp=7)]
+    assert run_order(pg, tmp_path) == ["Jeremiah Fears", "AJ Johnson"]
+
+
+def test_wolf_plays_small_forward_and_his_pf_pin_is_gone(pins, posov, tmp_path):
+    """"Danny Wolf SF/SG". His BKN PF2 pin went: it would have followed him to
+    SF at slot 2 and left Josh Minott starting over him. BKN PF closed up
+    behind Randle, or Tyler Bilodeau (unpinned) would have filled the empty
+    slot 2 above Noah Clowney."""
+    assert posov["Danny Wolf"] == "SF/SG"
+    assert ("BKN", "Danny Wolf") not in pins
+
+    def sf(wolf_pin):
+        return [P("Josh Minott", ord=9.3, gp=15), P("Chaney Johnson", ord=7.7, gp=19),
+                P("Danny Wolf", ord=11.9, dord=wolf_pin, gp=26)]
+    assert run_order(sf(pins.get(("BKN", "Danny Wolf"))), tmp_path) == [
+        "Danny Wolf", "Josh Minott", "Chaney Johnson"]
+    assert run_order(sf(2), tmp_path)[0] == "Josh Minott", "the pin that had to go"
+
+    def d(n):
+        return pins.get(("BKN", n))
+    pf = [P("Julius Randle", ord=29.5, dord=d("Julius Randle"), gp=31),
+          P("Noah Clowney", ord=8.9, dord=d("Noah Clowney"), gp=31),
+          P("Grant Nelson", ord=5.1, dord=d("Grant Nelson"), gp=15),
+          P("Tyler Bilodeau", ord=4.7, dord=d("Tyler Bilodeau"), gp=6)]
+    assert run_order(pf, tmp_path) == [
+        "Julius Randle", "Noah Clowney", "Grant Nelson", "Tyler Bilodeau"]
+
+
+def test_the_champagnie_start_is_conditional_on_fox(cond_pins, pins):
+    """The one row Barrett did not ask for in words: while Fox is out, Devin
+    Vassell moves to SF and takes his force start with him, and Champagnie
+    takes the PF start Vassell leaves. Harper's and Vassell's own force starts
+    are plain rows that follow them into SG and SF."""
+    assert cond_pins.get(("SAS", "Julian Champagnie")) == (1, FOX, "")
+    assert ("SAS", "Julian Champagnie") not in pins
+    assert pins.get(("SAS", "Dylan Harper")) == 1
+    assert pins.get(("SAS", "Devin Vassell")) == 1
+
+
+# ord values from the live payload, 2026-12-27
+_SAS_ORD = {"De'Aaron Fox": 19.3, "Stephon Castle": 30.9, "Dylan Harper": 23.8,
+            "Devin Vassell": 22.6, "Julian Champagnie": 15.2, "Tobias Harris": 16.7,
+            "Harrison Barnes": 12.4, "Carter Bryant": 2.4, "Jordan McLaughlin": 1.9,
+            "David Jones Garcia": 2.3, "Ja'Kobi Gillespie": 0.8, "Maliq Brown": -0.6,
+            "Keldon Johnson": 6.2}
+
+
+def _sas_columns(out_names, tmp_path, monkeypatch, drop_cond_pin=False):
+    """SAS's four outside columns through the REAL loaders: positions from
+    utils.position_overrides (past st.cache_data) with the injury feed
+    planted, pins from utils.depth_pins on the same planted list, and the
+    column order from the template's own orderD."""
+    import utils
+    monkeypatch.setattr(utils, "fetch_injuries",
+                        lambda *a, **k: {n: {"status": "Out"} for n in out_names})
+    idx = utils.NameIndex(utils.position_overrides.__wrapped__())
+    master = {r["player"]: r["pos"] for r in _commented(ROOT / "data" / "master_roster.csv")
+              if r["team"] == "SAS"}
+    d = _dord(out_names, "SAS")
+    players = []
+    for n, o in _SAS_ORD.items():
+        slot = utils.display_position(n, master[n], idx).split("/")[0]
+        rank = d(n)
+        if drop_cond_pin and n == "Julian Champagnie" and FOX in out_names:
+            rank = None
+        players.append({**P(n, ord=o, dord=rank, iout=n in out_names, gp=20), "slot": slot})
+    return {c: run_order([p for p in players if p["slot"] == c], tmp_path)
+            for c in ("PG", "SG", "SF", "PF")}
+
+
+def test_while_fox_is_out_the_spurs_shift_one_place(tmp_path, monkeypatch):
+    """Castle to PG, Harper to SG, Vassell to SF and Champagnie to PF, each
+    starting, the way Barrett listed them. Keldon Johnson is OUT too, as he
+    was on 2026-12-27."""
+    cols = _sas_columns({FOX, "Keldon Johnson"}, tmp_path, monkeypatch)
+    assert cols == {
+        "PG": ["Stephon Castle", "Jordan McLaughlin", FOX],
+        "SG": ["Dylan Harper", "David Jones Garcia", "Ja'Kobi Gillespie", "Keldon Johnson"],
+        "SF": ["Devin Vassell", "Carter Bryant"],
+        "PF": ["Julian Champagnie", "Tobias Harris", "Harrison Barnes", "Maliq Brown"],
+    }, cols
+
+
+def test_with_fox_back_the_spurs_return(tmp_path, monkeypatch):
+    cols = _sas_columns({"Keldon Johnson"}, tmp_path, monkeypatch)
+    assert cols == {
+        "PG": [FOX, "Jordan McLaughlin"],
+        "SG": ["Stephon Castle", "David Jones Garcia", "Ja'Kobi Gillespie", "Keldon Johnson"],
+        "SF": ["Dylan Harper", "Julian Champagnie", "Carter Bryant"],
+        "PF": ["Devin Vassell", "Tobias Harris", "Harrison Barnes", "Maliq Brown"],
+    }, cols
+
+
+def test_without_the_conditional_pin_harris_would_start(tmp_path, monkeypatch):
+    """Why the Champagnie row exists: the column sorts on ord, and Tobias
+    Harris's is last season's 16.7 (he has 6 games this one, printing 8.7)."""
+    cols = _sas_columns({FOX, "Keldon Johnson"}, tmp_path, monkeypatch,
+                        drop_cond_pin=True)
+    assert cols["PF"][:2] == ["Tobias Harris", "Julian Champagnie"], cols["PF"]
