@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-24",
+"built_at": "2026-12-27",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -4035,6 +4035,14 @@
 "high_M": 5.8,
 "is_max": false,
 "max_pct": 0.25
+},
+"donte divincenzo": {
+"player": "Donte DiVincenzo",
+"pcv_M": 11.6,
+"low_M": 4.0,
+"high_M": 19.2,
+"is_max": false,
+"max_pct": 0.3
 }
 },
 "contract_end": {
