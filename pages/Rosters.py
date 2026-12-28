@@ -128,6 +128,12 @@ def _payload(today: str) -> str:
         if not k.startswith("_")}
     master = _read_csv(_ROOT / "data" / "master_roster.csv")
     asof = next((r["asof"] for r in master if r.get("asof")), "")
+    # every name the roster file carries, any kind, any team: the board's
+    # "unsigned" extras skip a player filed anywhere (see the extras loop)
+    filed_anywhere = NameIndex()
+    for _r in master:
+        if (_r.get("player") or "").strip():
+            filed_anywhere.add(_r["player"].strip(), (_r.get("team") or "").strip())
 
     # model numbers (market value, value delta, Barrett Score) come from the
     # projected board, joined by NameIndex: the feeds spell "C.J. McCollum"
@@ -659,7 +665,10 @@ def _payload(today: str) -> str:
         for p in players:
             have.add(p["n"], True)
         for nm in extra_fas.get(abbr, []):
-            if have.get(nm) or _GONE.get(nm):
+            # ...nor any player the master roster files under ANOTHER team, of
+            # any kind: Bruce Brown rode on Denver's list and was a Knicks
+            # free-agent row too, so both teams listed him (2026-12-27).
+            if have.get(nm) or _GONE.get(nm) or filed_anywhere.get(nm):
                 continue
             fv = fa_val.get(nm) or {}
             pid = heads.get(nm)

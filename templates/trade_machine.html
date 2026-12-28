@@ -383,6 +383,11 @@ body{background:transparent;color:var(--fg1);
 /* Years left on the deal: bold against the rest of the line, never green or
    red -- those mean under and over value here, and length is not a verdict. */
 .card .sub .yrs{font-weight:800}
+/* A player no trade may send this season (data/untradeable_2026_27.csv).
+   Red is right here: it is a rule, not a value call. */
+.card .untr{display:inline-block;margin-right:.35em;padding:0 .35em;border:1px solid var(--bad);
+  border-radius:5px;color:var(--bad);font-size:.64rem;font-weight:800;letter-spacing:.02em;
+  vertical-align:1px}
 /* pick cards carry a one-line plain-English explanation; let it wrap */
 .card.pick .sub{white-space:normal;line-height:1.3;overflow:visible;text-overflow:clip}
 /* In a four-team trade a first-round card carries three swap buttons, which
@@ -3006,9 +3011,15 @@ function cardHTML(p,src,key,inZone,tpe){
   if(inZone&&tpe&&tpe.has)
     btn=`<button class="mv tp${tpe.on?" on":""}" data-tpe="${key}" title="Absorb this salary into one of the team's trade exceptions instead of salary matching">via TPE</button>`+btn;
   const {chip,stats}=statBits(p);
+  // A player no trade may send this season says so ON the card (Barrett,
+  // 2026-12-27, after Gary Trent Jr. showed nothing until a trade was tried).
+  // First on the line so a narrow card cannot cut it off; the reason rides in
+  // the title, and the "Why it doesn't work" panel repeats it on a phone.
+  const untr=p.untradeable
+    ?`<span class="untr" title="${esc(p.untradeable)}">Untradeable</span>`:"";
   const sub=inZone&&tpe&&tpe.on
-    ?`${chip}${fmtM(p.salary)} &middot; absorbed into a trade exception`
-    :`${chip}${stats.join(" &middot; ")}`+(inZone?` &middot; from ${src}`:"");
+    ?`${untr}${chip}${fmtM(p.salary)} &middot; absorbed into a trade exception`
+    :`${untr}${chip}${stats.join(" &middot; ")}`+(inZone?` &middot; from ${src}`:"");
   // --pw: this card's team wash, identical for every player on the same team.
   // src is the owning team on the roster side; a card sitting in a zone keeps the
   // colours of the team it came FROM, which is how you can see at a glance who

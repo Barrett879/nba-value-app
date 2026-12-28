@@ -282,10 +282,30 @@ def main() -> int:
             f"Nothing written.")
 
     # ── assemble ─────────────────────────────────────────────────────────────
+    # Every master_roster row, ANY kind, by name: a row on another team, even a
+    # free_agent row, is a fact newer than an offseason "unsigned" claim.
+    # Bruce Brown sat in Denver's unsigned list (his 2025-26 team) after he
+    # signed a Knicks camp deal. The roster file has him as a Knicks
+    # free_agent row, not rostered, so the rostered-only check above never
+    # dropped him, and /Rosters listed him as an own free agent of BOTH teams
+    # (found 2026-12-27).
+    filed: dict[str, str] = {}
+    for r in _rows(MASTER):
+        nm = (r.get("player") or "").strip()
+        if nm and nm != "player":
+            filed[_hard(nm)] = (r.get("team") or "").strip()
+
+    def still_unsigned(abbr: str, u: dict) -> bool:
+        """ONE rule for both the filter below and the dropped-names report."""
+        key = _hard(u.get("n", ""))
+        if key in seen or gone.get(u.get("n", "")) is not None:
+            return False
+        return filed.get(key) in (None, "", abbr)
+
     dropped_unsigned = []
     for _a, _t in old_teams.items():
         for _u in _t.get("unsigned", []):
-            if _hard(_u.get("n", "")) in seen or gone.get(_u.get("n", "")) is not None:
+            if not still_unsigned(_a, _u):
                 dropped_unsigned.append((_a, _u.get("n")))
 
     kind_of = {_hard(n): k for members in by_team.values() for n, k, _ in members}
@@ -419,8 +439,7 @@ def main() -> int:
             #
             # Carry a past-tense fact; re-check a present-tense claim.
             "unsigned": [u for u in (old_teams.get(abbr) or {}).get("unsigned", [])
-                         if _hard(u.get("n", "")) not in seen
-                         and gone.get(u.get("n", "")) is None],
+                         if still_unsigned(abbr, u)],
         }
 
     payload = {
