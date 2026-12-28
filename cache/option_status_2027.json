@@ -2,11 +2,6 @@
  "upcoming": "2027-28",
  "season": "2026-27",
  "options": {
-  "aj johnson": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "adem bona": {
    "type": "team_option",
    "end_season": "2027-28",
@@ -14,6 +9,11 @@
   },
   "ajay mitchell": {
    "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "al horford": {
+   "type": "player_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -34,11 +34,6 @@
   },
   "anthony davis": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "baylor scheierman": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -74,6 +69,11 @@
   },
   "cody williams": {
    "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "collin sexton": {
+   "type": "player_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -132,11 +132,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "ja'kobe walter": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "jaden hardy": {
    "type": "team_option",
    "end_season": "2027-28",
@@ -158,6 +153,11 @@
    "source": "contract_end"
   },
   "jaxson hayes": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "jay huff": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -287,6 +287,11 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
+  "mo bamba": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
   "nikola jokic": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -297,18 +302,8 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "pacome dadiet": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "paul george": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "reed sheppard": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -332,7 +327,7 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "stephon castle": {
+  "scotty pippen jr.": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -377,17 +372,12 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "yves missi": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "zaccharie risacher": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "zach edey": {
+  "zach collins": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -413,6 +403,31 @@
    "source": "contract_end"
   },
   "terrence shannon jr.": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "brandon ingram": {
+   "type": "player_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "kevin porter jr.": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "maxime raynaud": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "cam thomas": {
+   "type": "team_option",
+   "end_season": "2027-28",
+   "source": "contract_end"
+  },
+  "johnny furphy": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"

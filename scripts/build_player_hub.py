@@ -85,6 +85,12 @@ for _k in _dead_rows:
     contract_end.pop(_k, None)
 print(f"contract_end: {len(contract_end)} players under contract"
       + (f"; dropped as a team's dead money: {_dead_rows}" if _dead_rows else ""), flush=True)
+# Hand-verified contract rows outrank the scrape here too, as they do in the
+# contract file and Next $: scripts/build_option_status.py builds the option
+# cache classify_fa_status reads FIRST from this map (2026-12-27).
+_ov_keys = utils.apply_contract_end_overrides(contract_end)
+print(f"contract_end: {len(_ov_keys)} entries set from data/contract_years_overrides.csv",
+      flush=True)
 
 
 # Fingerprint of the INPUTS the pcv values are derived from. Resuming is only

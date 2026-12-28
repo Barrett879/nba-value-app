@@ -9715,6 +9715,57 @@ def apply_contract_override_types(contracts: dict, mark, path=None) -> dict:
     return contracts if out is None else out
 
 
+def apply_contract_end_overrides(contract_end: dict, path=None) -> list:
+    """Lay every hand-verified row of data/contract_years_overrides.csv over a
+    contract-end map (fetch_contract_end_years' shape, the player hub's
+    `contract_end`) IN PLACE, and return the keys it changed.
+
+    That file outranks every scrape, and the contract file and Next $ already
+    take it; the hub's contract-end map, scraped from the same Basketball
+    Reference pages, never did. On 2026-12-27 it disagreed with 22 of 37 rows.
+    It matters because cache/option_status_<year>.json is BUILT from this map and
+    classify_fa_status reads that cache FIRST: six 2024 first-rounders whose
+    2027-28 option was exercised in October still read as team-option holders,
+    and AJ Johnson and Pacome Dadiet, whose options were DECLINED, could never
+    reach the 2027 board as free agents.
+
+    Keyed by normalize(), never NameIndex, which matches surname-first. A row
+    whose seasons start before the season being scored is skipped, as
+    scripts/build_contract_years.py skips it: override rows pin their season.
+    """
+    start = int(SEASONS[0][:4])
+    changed = []
+    try:
+        with open(path or CONTRACT_OVERRIDES, newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(l for l in fh if l.strip()
+                                       and not l.lstrip().startswith("#")))
+    except FileNotFoundError:
+        return changed
+    for r in rows:
+        name = (r.get("player") or "").strip()
+        end = (r.get("end_season") or "").strip()
+        seasons = [q.split(":", 1)[0] for q in (r.get("seasons") or "").split("|") if ":" in q]
+        if not name or not end or not seasons or int(seasons[0]) != start:
+            continue
+        nxt = int(end[:4]) + 1
+        rec = {"end_season": end,
+               "last_year_type": (r.get("last_year_type") or "").strip(),
+               "signing_season": f"{nxt}-{(nxt + 1) % 100:02d}",
+               "years_remaining": int(r.get("years_left") or 0)}
+        key = normalize(name)
+        old = contract_end.get(key) or {}
+        # The row's team wins, as the rest of the row does, written in the map's
+        # own dialect: the map speaks Basketball Reference's codes (BRK, CHO,
+        # PHO), the overrides file ours, and a mixed map would read Brooklyn
+        # as two teams.
+        team = (r.get("team") or "").strip()
+        rec["current_team"] = {"BKN": "BRK", "CHA": "CHO", "PHX": "PHO"}.get(team, team)
+        if any(old.get(k) != v for k, v in rec.items()):
+            contract_end[key] = {**old, **rec}
+            changed.append(key)
+    return changed
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_next_year_contracts(espn_year: int, cache_v: int = 7) -> dict:
     """

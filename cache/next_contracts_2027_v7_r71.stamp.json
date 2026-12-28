@@ -4,10 +4,10 @@
  "built_at": "2026-12-27T08:07:06",
  "data_rev": "r71",
  "describes": "2027-28",
- "edited": "2026-12-27: Gary Trent Jr.'s 2027-28 entry ($16.4M, Basketball Reference's MIL row) dropped by hand, as the builder drops a dead-money row once the player plays elsewhere: MIL terminated his contract 12/25 and carries it as dead money; POR signed him for the rest of 2026-27 only",
- "entries": 341,
+ "edited": "2026-12-27: Gary Trent Jr.'s 2027-28 entry ($16.4M, Basketball Reference's MIL row) dropped by hand, as the builder drops a dead-money row once the player plays elsewhere: MIL terminated his contract 12/25 and carries it as dead money; POR signed him for the rest of 2026-27 only. Also 2026-12-27: AJ Johnson's and Pacome Dadiet's 2027-28 team options dropped by hand: New Orleans and New York DECLINED them by the Oct 31 deadline (Hoops Rumors), and data/contract_years_overrides.csv now ends both deals in 2026-27, as the next build would",
+ "entries": 339,
  "espn_year": 2027,
- "keys": 346,
+ "keys": 344,
  "overridden": 7,
  "rfa_carried": 20,
  "season": "2026-27",
@@ -16,6 +16,6 @@
   "guaranteed": 194,
   "player_option": 38,
   "rfa": 20,
-  "team_option": 89
+  "team_option": 87
  }
 }

@@ -137,3 +137,28 @@ def test_an_untradeable_player_says_so_on_his_card(tmp_path):
 def test_the_badge_is_styled():
     src = (ROOT / "templates" / "trade_machine.html").read_text(encoding="utf-8")
     assert ".card .untr{" in src
+
+
+# ── three notes the live check found contradicting the contract file ─────────
+
+def _note(team, player):
+    return next(r["notes"] for r in MASTER if r["team"] == team and r["player"] == player)
+
+
+def test_the_pelicans_notes_match_their_contracts():
+    """Saddiq Bey extended 9/17/26 through 2029-30 (Hoops Rumors); the note said
+    "final year" only. Herb Jones's $24.2M player option is on 2029-30, the end
+    of his July 2025 extension; the note put it on 2027-28."""
+    bey = _note("NOP", "Saddiq Bey")
+    assert "Extended 9/17/26" in bey and "through 2029-30" in bey, bey
+    herb = _note("NOP", "Herb Jones")
+    assert "player option on 2029-30" in herb and "2027-28 player option" not in herb, herb
+
+
+def test_bruce_browns_note_says_how_his_camp_deal_ended():
+    """It said he was on a Knicks camp deal "until he makes the opening-night
+    roster"; the Knicks waived him 10/17/26 and he is unsigned since. The est
+    value phrase stays: utils.free_agent_value prices him from it."""
+    note = _note("NYK", "Bruce Brown")
+    assert "waived 10/17/26" in note and "until he makes" not in note, note
+    assert "est value $4.4M" in note

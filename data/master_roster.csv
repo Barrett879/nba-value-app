@@ -142,14 +142,14 @@ asof,team,player,salary_M,kind,pos,notes
 ,BKN,Moritz Wagner,9.27,standard,C,"Agreed 2yr/$19M (2nd-yr mutual option) on 7/1/2026 from ORL; still in Spotrac pending section as of 7/27, not counted vs roster; PROMOTED to official per Barrett 2026-07-27"
 ,BKN,Keon Ellis,9,standard,SG/PG,Signed multi-year FA 7/6/2026 (from SAC); 2027-28 player option $9M
 ,BKN,Mikel Brown Jr.,8.79,standard,PG,2026 1st-round pick No.6
-,BKN,Egor Demin,7.23,standard,SG/PG,2025 No.8 pick; 2027-28 club option decision due 10/31/2026
+,BKN,Egor Demin,7.23,standard,SG/PG,"2025 No.8 pick; 2027-28 club option exercised, reported 10/29/26 (Hoops Rumors)"
 ,BKN,Noah Clowney,5.41,standard,PF/C,RFA summer 2027 (QO $8.3M)
 ,BKN,Josh Minott,4.5,standard,SF/PF,"Traded from BOS 2/5/2026, then re-signed 7/6/2026; 2027-28 team option"
-,BKN,Nolan Traore,4,standard,PG/SG,2025 No.19 pick; 2027-28 club option decision due 10/31/2026
-,BKN,Drake Powell,3.54,standard,PG/SG,2025 No.22 pick; 2027-28 club option decision due 10/31/2026
-,BKN,Ben Saraf,3.03,standard,SG/SF,2025 No.26 pick; 2027-28 club option decision due 10/31/2026
+,BKN,Nolan Traore,4,standard,PG/SG,"2025 No.19 pick; 2027-28 club option exercised, reported 10/29/26 (Hoops Rumors)"
+,BKN,Drake Powell,3.54,standard,PG/SG,"2025 No.22 pick; 2027-28 club option exercised, reported 10/29/26 (Hoops Rumors)"
+,BKN,Ben Saraf,3.03,standard,SG/SF,"2025 No.26 pick; 2027-28 club option exercised, reported 10/29/26 (Hoops Rumors)"
 ,BKN,Joshua Jefferson,2.97,standard,PF,2026 1st-round pick No.28
-,BKN,Danny Wolf,2.94,standard,PF/C,2025 No.27 pick; 2027-28 club option decision due 10/31/2026
+,BKN,Danny Wolf,2.94,standard,PF/C,"2025 No.27 pick; 2027-28 club option exercised, reported 10/29/26 (Hoops Rumors)"
 ,BKN,Tyler Bilodeau,0,two_way,PF,Two-way; 2026 2nd-round pick No.43
 ,BKN,Chaney Johnson,0,two_way,SF/PF,Two-way; undrafted 2025
 ,BOS,Jayson Tatum,58.46,standard,PF/SF,Designated-vet extension; 2029-30 player option $71.4M
@@ -161,9 +161,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,BOS,Dillon Mitchell,0.68,two_way,SF,"two-way signed 8/5/26"
 ,BOS,Ron Harper Jr.,3.15,standard,SF/PF,Re-signed multi-year 7/6/2026
 ,BOS,Chris Cenac Jr.,2.99,standard,PF,2026 1st-round pick No.27; signed 7/5/2026
-,BOS,Hugo Gonzalez,2.92,standard,SF/SG,2025 No.28 pick; 2027-28 club option decision due 10/31/2026
+,BOS,Hugo Gonzalez,2.92,standard,SF/SG,"2025 No.28 pick; 2027-28 club option exercised, reported 10/30/26 (Hoops Rumors)"
 ,BOS,Luka Garza,2.8,standard,C,
-,BOS,Baylor Scheierman,2.74,standard,SG/SF,2027-28 club option decision due 10/31/2026
+,BOS,Baylor Scheierman,2.74,standard,SG/SF,"2027-28 club option exercised, reported 10/30/26 (Hoops Rumors)"
 ,BOS,Neemias Queta,2.67,standard,C,Re-signed through 2030-31 on 7/6/2026; 2026-27 salary guarantees opening night
 ,BOS,Mike Conley,2.45,standard,PG,Vet-min signed 7/6/2026; discounted cap hit (base $3.88M)
 ,BOS,Jordan Walsh,2.41,standard,PF/SF,Extension signed 7/23/2026
@@ -227,7 +227,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,DAL,P.J. Washington,19.81,standard,PF/SF,Vet extension runs through 2029-30
 ,DAL,Daniel Gafford,17.26,standard,C,Vet extension through 2028-29
 ,DAL,Santi Aldama,17.01,standard,PF/SF,"Acquired from MEM in July 8, 2026 six-team trade (AJ Johnson + 2030 1st + 2nds out); 2027-28 team option $17.0M"
-,DAL,Cooper Flagg,14.52,standard,SF/PF,"2025 No. 1 pick, yr 2; 2027-28 club option due 10/31/26"
+,DAL,Cooper Flagg,14.52,standard,SF/PF,"2025 No. 1 pick, yr 2; 2027-28 club option exercised, reported 10/17/26 (Hoops Rumors)"
 ,DAL,Zaccharie Risacher,13.83,standard,SF/PF,"Acquired from ATL July 20, 2026 in 3-team Luguentz Dort deal (Nembhard + 2027 2nd out); rookie scale yr 3"
 ,DAL,Caleb Martin,10,standard,SG/SF,Cap hit incl. likely incentives (base $8.96M); 2027-28 player option $9.4M
 ,DAL,Naji Marshall,9.43,standard,SF/PF,Final year
@@ -301,7 +301,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,HOU,Tari Eason,14.05,standard,PF/SF,Yr 1 of multi-year deal; 2030-31 player option $18.6M
 ,HOU,Steven Adams,13,standard,C,Vet extension through 2027-28
 ,HOU,Amen Thompson,12.26,standard,SF/PG,Final rookie-scale year; 2027 RFA (QO $17.4M)
-,HOU,Reed Sheppard,11.11,standard,PG/SG,Rookie scale yr 3; 2027-28 club option due 10/31/26
+,HOU,Reed Sheppard,11.11,standard,PG/SG,"Rookie scale yr 3; 2027-28 club option exercised, reported 10/30/26 (Hoops Rumors)"
 ,HOU,Clint Capela,7.04,standard,C,Yr 2 of 3yr deal (2025 sign-and-trade)
 ,HOU,Marcus Smart,6.064,standard,SG/PG,"signed with the FULL TAXPAYER midlevel ($6,064,000), 2027-28 player option $6,367,200. CORRECTED 2026-11-20: this note said part of NT-MLE, which contradicted the hard-cap ledger and would have made HOU apron1 instead of apron2. The hard-cap tracker says Used the taxpayer mid-level exception to sign Marcus Smart and the MLE usage tracker says Used $6,064,000. Identical structure to Melton: $6,064,000 plus the 5% ceiling is $6,367,200, total $12,431,200, which is why the old 2yr/$13M figure was impossible."
 ,HOU,Bogdan Bogdanovic,2.45,standard,SF/SG,"Vet-minimum FA signing, July 2026"
@@ -370,13 +370,13 @@ asof,team,player,salary_M,kind,pos,notes
 ,MEM,Ty Jerome,9.22,standard,SG/PG,Yr 2 of 3yr deal; 2027-28 player option $9.7M
 ,MEM,Quinten Post,9,standard,C,"Signed via MLE July 2026; sources conflict on cap hit (Spotrac $9.00M, BBRef $8.29M)"
 ,MEM,Taylor Hendricks,7.81,standard,C/PF,Acquired from UTA Feb 2026 in Jaren Jackson Jr. trade; 2027 RFA
-,MEM,Zach Edey,6.33,standard,C,2027-28 club option due 10/31/26
-,MEM,Cedric Coward,6,standard,SG/SF,"2025 first-rounder, yr 2; 2027-28 club option due 10/31/26"
+,MEM,Zach Edey,6.33,standard,C,"2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
+,MEM,Cedric Coward,6,standard,SG/SF,"2025 first-rounder, yr 2; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,MEM,D'Angelo Russell,0,free_agent,PG/SG,"WAIVED by MEM 9/25/26. $5,969,250 dead, the player-option year he exercised with WAS in June"
 ,MEM,Kris Murray,5.32,standard,SF/PF,"Acquired from POR June 30, 2026 in Ja Morant trade"
 ,DAL,Walter Clayton Jr.,0.0,two_way,PG/SG,"DAL TWO-WAY signed 2026-10-21, verified 2026-11-19 from BBRef /contracts/<TEAM>.html payroll notes; MEM's $4,190,520 is already on MEM's books as dead money. Was MEM/free_agent. 14 GP, 17.8 MPG, the biggest board row in this sweep."
 ,NOP,Taj Gibson,0,free_agent,C/PF,"traded MEM to NOP 9/8/26 and WAIVED 9/9; of his $3,815,861 only $148,828 was guaranteed, so NOP carries $148,828 of dead money and the other $3.67M is charged to nobody"
-,NOP,AJ Johnson,3.24,standard,SG/SF,"traded MEM to NOP 9/8/26; WAS to DAL (Feb, AD deal) to MEM (July 8 six-teamer) to NOP; 2027-28 club option due 10/31/26"
+,NOP,AJ Johnson,3.24,standard,SG/SF,"traded MEM to NOP 9/8/26; WAS to DAL (Feb, AD deal) to MEM (July 8 six-teamer) to NOP; 2027-28 club option declined, reported 10/20/26 (Hoops Rumors), so an unrestricted free agent in 2027"
 ,MEM,Olivier-Maxence Prosper,2.5,standard,PF/C,Signed after DAL waived him (DAL carries stretched dead money)
 ,MEM,Scotty Pippen Jr.,2.46,standard,PG/SG,2027-28 club option
 ,MEM,Cam Spencer,2.41,standard,PG/SG,Multi-year; 2028-29 club option
@@ -446,13 +446,13 @@ asof,team,player,salary_M,kind,pos,notes
 ,NOP,Michael Porter Jr.,40.81,standard,SF/PF,"acquired from BKN with Terance Mann, the NYK 2027 1st (top-16 protected), the least favorable of the DAL/HOU/PHX 2029 1sts, the LAL 2027 2nd and BKN's 2028 2nd in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); expiring, the last year of his rookie-scale max extension"
 ,NOP,Jalen Green,36.25,standard,SG/PG,"acquired from PHX in the Murray-for-Green trade agreed 12/2/26; 3yr/$105.3M rookie extension (2025), 2027-28 player option $36M; cap hit includes trade-bonus proration"
 ,NOP,Terance Mann,15.5,standard,SG/SF,"acquired from BKN with Michael Porter Jr. in the Porter Jr.-for-Murphy trade (agreed 12/10/26, official 12/11, Hoops Rumors); $16M in 2027-28 ($31.5M through 2027-28)"
-,NOP,Herb Jones,14.9,standard,SG/SF,2027-28 player option $24.2M
-,NOP,Jeremiah Fears,7.9,standard,PG/SG,"2025 lottery pick, yr 2; 2027-28 club option due 10/31/26"
+,NOP,Herb Jones,14.9,standard,SG/SF,"The final year of his 2023 deal. Extended 7/14/25 (Hoops Rumors): 3 years from 2027-28, about $67.6M, with a player option on 2029-30 ($24.2M)"
+,NOP,Jeremiah Fears,7.9,standard,PG/SG,"2025 lottery pick, yr 2; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,CHI,Jordan Hawkins,0,two_way,SG/PG,"NOP to MEM 9/8/26, WAIVED by MEM 10/2, signed a CHI two-way 10/6. He gave back $678,882 in the buyout, so MEM carries $6,343,013 not the full $7,021,895, and he makes that exact sum back on the two-way"
-,NOP,Saddiq Bey,6.56,standard,SF/PF,Cap hit incl. likely incentives (base $6.44M); final year
-,NOP,Derik Queen,5.42,standard,C,"2025 first-rounder, yr 2; 2027-28 club option due 10/31/26"
+,NOP,Saddiq Bey,6.56,standard,SF/PF,"Cap hit incl. likely incentives (base $6.44M); the final year of his 2024 deal. Extended 9/17/26 (Hoops Rumors): 3 years, $55.5M from 2027-28 through 2029-30, fully guaranteed, no options"
+,NOP,Derik Queen,5.42,standard,C,"2025 first-rounder, yr 2; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,NOP,DeAndre Jordan,3.88,standard,C,2yr vet deal; 2027-28 $4.07M guaranteed
-,NOP,Yves Missi,3.51,standard,C,Rookie scale yr 3; 2027-28 club option due 10/31/26
+,NOP,Yves Missi,3.51,standard,C,"Rookie scale yr 3; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,NOP,Bryce McGowens,2.58,standard,SG/SF,Converted from two-way to standard March 2026; 2027-28 club option
 ,NOP,Karlo Matkovic,2.3,standard,PF/C,2027 RFA
 ,OKC,Micah Peavy,0.0,two_way,SF/SG,"OKC TWO-WAY signed 2026-10-24, verified 2026-11-19 from BBRef /contracts/<TEAM>.html payroll notes; MEM's charge is already on MEM's books as dead money. Was MEM/free_agent. 9 GP, 16.4 MPG."
@@ -467,7 +467,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,NYK,Landry Shamet,5.49,standard,SF/SG,Re-signed multi-year 7/6/2026
 ,NYK,Jose Alvarado,4.44,standard,PG/SG,Signed multi-year FA 7/6/2026 (from NOP)
 ,NYK,Miles McBride,3.96,standard,SG/PG,
-,NYK,Pacome Dadiet,2.98,standard,SF/PF,2027-28 club option decision due 10/31/2026
+,NYK,Pacome Dadiet,2.98,standard,SF/PF,"2027-28 club option declined, reported 10/29/26 (Hoops Rumors), so an unrestricted free agent in 2027"
 ,NYK,Mohamed Diawara,2.232,standard,PF/SF,"2026-27 base $2,232,143 (4yr/$10M signed 7/6/26). Corrected 2026-11-19 from 2.62, which was KOBE SANDERS' $2,622,139 duplicated onto this row by the aggregator real_signings cited; Sanders' own 2.62 is correct."
 ,NYK,Jordan Clarkson,2.45,standard,SG/PG,Re-signed vet-min 7/10/2026; discounted cap hit
 ,NYK,Andre Drummond,2.45,standard,C,Signed vet-min FA 7/6/2026; discounted cap hit
@@ -509,7 +509,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHI,Joel Embiid,57.99,standard,C,2028-29 player option $67.3M
 ,PHI,Jaylen Brown,57.74,standard,SF/SG,Acquired from BOS 7/6/2026 for Paul George + 2 firsts (incl PHI 2031) + 2 seconds
 ,PHI,Tyrese Maxey,40.77,standard,PG/SG,Extension-eligible 7/7/2027
-,PHI,VJ Edgecombe,11.66,standard,SG/SF,2025 No.3 pick; 2027-28 club option decision due 10/31/2026
+,PHI,VJ Edgecombe,11.66,standard,SG/SF,"2025 No.3 pick; 2027-28 club option exercised, reported 10/19/26 (Hoops Rumors)"
 ,PHI,Dean Wade,9,standard,SF/PF,Signed multi-year FA 7/6/2026
 ,PHI,Anfernee Simons,6,standard,PG/SG,"Signed FA 7/6/2026; 2027-28 player option $6.3M (was BOS, traded to CHI 2/5/2026, then FA)"
 ,PHI,Kentavious Caldwell-Pope,2.45,standard,SG/SF,"officially signed 8/5/26: 1yr $3.9M actual ($2.45M vet-min cap hit) after the MEM buyout cleared 7/28; MEM carries $17.7M dead"
@@ -582,11 +582,11 @@ asof,team,player,salary_M,kind,pos,notes
 ,SAS,Victor Wembanyama,16.87,standard,C/PF,"Final rookie-scale year; signed max rookie extension starting 2027-28 (~$211.7M gtd, 2031-32 PO)"
 ,SAS,Julian Champagnie,15.35,standard,SF/PF,"Vet extension; sources conflict on 26-27 figure (Spotrac $15.35M, BBRef $13.89M)"
 ,SAS,Tobias Harris,15.04,standard,PF/SF,"Signed full NT-MLE July 2026, 2yr ~$30.8M"
-,SAS,Dylan Harper,12.99,standard,PG/SG,"2025 No. 2 pick, yr 2; 2027-28 club option due 10/31/26"
+,SAS,Dylan Harper,12.99,standard,PG/SG,"2025 No. 2 pick, yr 2; 2027-28 club option exercised, reported 10/17/26 (Hoops Rumors)"
 ,SAS,Luke Kornet,10.45,standard,C,Yr 2 of 4yr/$41M (2025)
-,SAS,Stephon Castle,10.02,standard,SG/PG,Rookie scale yr 3; 2027-28 club option due 10/31/26
+,SAS,Stephon Castle,10.02,standard,SG/PG,"Rookie scale yr 3; 2027-28 club option exercised, reported 10/17/26 (Hoops Rumors)"
 ,SAS,Harrison Barnes,8,standard,PF/SF,Re-signed 1yr/$8M July 2026
-,SAS,Carter Bryant,5.15,standard,PF/SF,"2025 No. 14 pick, yr 2; 2027-28 club option due 10/31/26"
+,SAS,Carter Bryant,5.15,standard,PF/SF,"2025 No. 14 pick, yr 2; 2027-28 club option exercised, reported 10/17/26 (Hoops Rumors)"
 ,SAS,Jayden Quaintance,3.9,standard,C,"2026 first-round pick (scale fits ~No. 20), signed; $8.0M gtd through yr 2"
 ,SAS,Tarris Reed Jr.,3.08,standard,C,"2026 first-round pick (scale fits ~No. 26), signed"
 ,SAS,Jordan McLaughlin,2.45,standard,PG,"Re-sign agreed ~7/13/26, 1yr $3.3M (vet min; $2.45M cap hit), would be 14th man; still listed under Spotrac Pending Transactions; PROMOTED to official per Barrett 2026-07-27"
@@ -599,9 +599,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,TOR,Immanuel Quickley,32.5,standard,PG/SG,
 ,TOR,RJ Barrett,29.62,standard,SG/SF,Plus $3.6M unlikely incentives
 ,TOR,Jakob Poeltl,19.5,standard,C,Future-year guarantees escalate with minutes/playoffs triggers
-,TOR,Collin Murray-Boyles,6.65,standard,PF/C,2025 No.9 pick; 2027-28 club option decision due 10/31/2026
+,TOR,Collin Murray-Boyles,6.65,standard,PF/C,"2025 No.9 pick; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,TOR,Allen Graves,4.07,standard,PF,2026 1st-round pick No.19
-,TOR,Ja'Kobe Walter,3.81,standard,SG/PG,2027-28 club option decision due 10/31/2026
+,TOR,Ja'Kobe Walter,3.81,standard,SG/PG,"2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,TOR,Kyle Anderson,2.45,standard,SF/PF,Signed vet-min FA 7/6/2026; discounted cap hit (base $3.88M)
 ,TOR,Trayce Jackson-Davis,2.41,standard,C/PF,Traded from GSW 2/5/2026; non-guaranteed until 1/10/2027
 ,TOR,Jamal Shead,2.3,standard,PG/SG,"signed an extension 10/1/26 that starts 2027-28; this year is unchanged"
@@ -675,7 +675,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,CLE,Olivier Sarr,0,free_agent,C,unsigned free agent
 ,DAL,Dwight Powell,0,free_agent,C,unsigned free agent; est value $3.9M [on waivers until 2026-10-21]
 ,DAL,Jeremiah Robinson-Earl,0,free_agent,PF/C,unsigned free agent; est value $2.9M
-,NYK,Bruce Brown,0,free_agent,SG/PG,"signed an NYK camp deal 9/16/26; Spotrac books the 2026-27 cap hit at $0 until he makes the opening-night roster. est value $4.4M"
+,NYK,Bruce Brown,0,free_agent,SG/PG,Signed a non-guaranteed Exhibit 9 camp deal with the Knicks 9/16/26; waived 10/17/26 before the season (Hoops Rumors) and unsigned since. est value $4.4M
 ,DEN,Curtis Jones,0,free_agent,SG,unsigned free agent; est value $2.9M
 ,DEN,David Roddy,0,free_agent,PF,unsigned free agent
 ,DET,Jalen Duren,40.16,standard,C,"re-signed 10/2/26 as a restricted FA: 5yr $200M starting THIS season. He accepted at 10:39pm on 10/1, just inside the qualifying-offer deadline, and formally signed 10/2"
