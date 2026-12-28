@@ -220,8 +220,8 @@ asof,team,player,salary_M,kind,pos,notes
 ,CLE,Craig Porter Jr.,2.41,standard,PG,Non-guaranteed for 2026-27 per Spotrac
 ,CLE,Tyrese Proctor,2.15,standard,PG/SG,"2025 2nd-rounder, yr 2"
 ,CLE,Meleek Thomas,1.36,standard,SG,2026 2nd-round pick; signed 4yr/$9.26M via 2nd-round exception 7/1/26; salary inferred (~rookie min) - Spotrac cap table shows $0/omits him (see caveats)
-,CLE,Tristan Enaruna,0,free_agent,SF,"two-way ENDED 2026-11-07 per BBRef /contracts/CLE.html payroll notes (""Tristan Enaruna Ended November 7, 2026""), the move that opened the slot Riley Minix re-signed into. Kept as free_agent rather than deleted, matching Lawson Lovering, so his 3 played games keep their history while the board correctly stops pricing a contract that no longer exists. Corrected 2026-11-18: leaving him as two_way put CLE at FOUR two-ways, which the roster rules do not allow, and showed him on the board at the $678,882 scale as if still signed."
-,CLE,Riley Minix,0,free_agent,SF,"TWO-WAY ENDED 2026-11-18, verified 2026-11-28 from BBRef /contracts/CLE.html payroll notes ('Ended November 18, 2026. Signed two-way contract November 7, 2026.') and his absence from /teams/CLE/2027.html. MISSED BY THE 2026-11-19 SWEEP, which ran the day after: the roster record's own entry for Norchad Omier already said Minix was waived while this row still said two_way. est value $2.7M, the model's estimate from the player hub, so the Redraft pool keeps him; Orlando Robinson and Trey Alexander have no model estimate and are left without the phrase on purpose."
+,CLE,Tristan Enaruna,0,free_agent,SF,"two-way ENDED 2026-11-07 per BBRef's Cleveland contracts page (""Tristan Enaruna Ended November 7, 2026""), the move that opened the slot Riley Minix re-signed into. Kept as a free agent rather than removed, matching Lawson Lovering, so his 3 played games keep their history while the board correctly stops pricing a contract that no longer exists. Corrected 2026-11-18: leaving him on a two-way put CLE at FOUR two-ways, which the roster rules do not allow, and showed him on the board at the $678,882 scale as if still signed."
+,CLE,Riley Minix,0,free_agent,SF,"TWO-WAY ENDED 2026-11-18, verified 2026-11-28 from BBRef's Cleveland contracts page ('Ended November 18, 2026. Signed two-way contract November 7, 2026.') and his absence from BBRef's 2026-27 Cleveland roster page. MISSED BY THE 2026-11-19 ROSTER CHECK, which ran the day after: the site's own entry for Norchad Omier already said Minix was waived while his still had him on a two-way. est value $2.7M (model estimate)."
 ,CLE,Ernest Udeh Jr.,0,two_way,C,Signed two-way 7/1/26
 ,DAL,Kyrie Irving,39.49,standard,PG/SG,Yr 2 of 3yr deal; 2027-28 player option $42.4M
 ,DAL,P.J. Washington,19.81,standard,PF/SF,Vet extension runs through 2029-30
@@ -288,7 +288,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Al Horford,6.82,standard,C/PF,"re-signed 2yr/$13.99M Jul 6, 2026; 2027-28 player option"
 ,GSW,Yaxel Lendeborg,6.1,standard,SF/PF,2026 draft pick No. 11; rookie scale 4yr/$28.1M
 ,GSW,Brandin Podziemski,5.68,standard,SG/PG,4th year of rookie scale
-,GSW,De'Anthony Melton,6.064,standard,PG/SG,"re-signed 2yr/$12,431,200 (Y2 $6,367,200 player option); OFFICIAL. Year one is the FULL taxpayer midlevel, $6,064,000, and the total is exactly 2.05x that, the largest taxpayer-MLE contract that exists. CORRECTED 2026-11-20 from $5.48M: that was a Spotrac PENDING-transactions listing from early July which never became the deal, and it happened to equal the 2026-27 bi-annual exception ($5,477,000) TO THE CENT, which is what mis-set the hard-cap row to apron1 for four months. Hard-caps GSW at the SECOND apron."
+,GSW,De'Anthony Melton,6.064,standard,PG/SG,"re-signed 2yr/$12,431,200 (Y2 $6,367,200 player option); OFFICIAL. Year one is the FULL taxpayer midlevel, $6,064,000, and the total is exactly 2.05x that, the largest taxpayer-MLE contract that exists. CORRECTED 2026-11-20 from $5.48M: that was a Spotrac PENDING-transactions listing from early July which never became the deal, and it happened to equal the 2026-27 bi-annual exception ($5,477,000) TO THE CENT, which is what had the site's hard-cap record at the first apron for four months. Hard-caps GSW at the SECOND apron."
 ,GSW,Gui Santos,4.63,standard,PF/SF,3yr/$15M extension signed 2026
 ,GSW,Charles Bassey,2.45,standard,C,"signed 1yr/$2.85M Jul 9, 2026; $1.4M guaranteed; min cap hit"
 ,GSW,Will Richard,2.15,standard,SG/PG,2nd year of 2025 second-round deal
@@ -303,11 +303,11 @@ asof,team,player,salary_M,kind,pos,notes
 ,HOU,Amen Thompson,12.26,standard,SF/PG,Final rookie-scale year; 2027 RFA (QO $17.4M)
 ,HOU,Reed Sheppard,11.11,standard,PG/SG,"Rookie scale yr 3; 2027-28 club option exercised, reported 10/30/26 (Hoops Rumors)"
 ,HOU,Clint Capela,7.04,standard,C,Yr 2 of 3yr deal (2025 sign-and-trade)
-,HOU,Marcus Smart,6.064,standard,SG/PG,"signed with the FULL TAXPAYER midlevel ($6,064,000), 2027-28 player option $6,367,200. CORRECTED 2026-11-20: this note said part of NT-MLE, which contradicted the hard-cap ledger and would have made HOU apron1 instead of apron2. The hard-cap tracker says Used the taxpayer mid-level exception to sign Marcus Smart and the MLE usage tracker says Used $6,064,000. Identical structure to Melton: $6,064,000 plus the 5% ceiling is $6,367,200, total $12,431,200, which is why the old 2yr/$13M figure was impossible."
+,HOU,Marcus Smart,6.064,standard,SG/PG,"signed with the FULL TAXPAYER midlevel ($6,064,000), 2027-28 player option $6,367,200. CORRECTED 2026-11-20: this note said part of NT-MLE, which contradicted the hard-cap ledger and would have hard-capped HOU at the first apron instead of the second. The hard-cap tracker says Used the taxpayer mid-level exception to sign Marcus Smart and the MLE usage tracker says Used $6,064,000. Identical structure to Melton: $6,064,000 plus the 5% ceiling is $6,367,200, total $12,431,200, which is why the old 2yr/$13M figure was impossible."
 ,HOU,Bogdan Bogdanovic,2.45,standard,SF/SG,"Vet-minimum FA signing, July 2026"
 ,HOU,Jae'Sean Tate,2.45,standard,SF/PF,Re-signed minimum; guarantee date 1/10/27
 ,HOU,Isaiah Crawford,2.45,standard,SF,Multi-year minimum; partial guarantee at opening night
-,SAC,Sean Pedulla,0.0,two_way,PG,"SAC TWO-WAY, verified 2026-11-19 from BBRef's team contract pages' payroll notes; appears on exactly one of the 30 pages. Was HOU/free_agent. Slot came from Adam Flagler's 10/19 waiver, already listed here as a free agent."
+,SAC,Sean Pedulla,0.0,two_way,PG,"SAC TWO-WAY, verified 2026-11-19 from BBRef's team contract pages' payroll notes; appears on exactly one of the 30 pages. Previously listed as a Houston free agent. Slot came from Adam Flagler's 10/19 waiver, already listed as a free agent."
 ,HOU,Bruce Thornton,1.36,standard,PG,2026 No. 31 pick (HOU traded 39+53+2029 2nd to NYK to move up); signed 4yr/$9.3M July 7; Spotrac cap table still lags this signing
 ,HOU,Quadir Copeland,0.68,two_way,SG,Two-way contract
 ,IND,Tyrese Haliburton,48.92,standard,PG,Designated rookie max; returning from torn Achilles
@@ -330,7 +330,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,LAC,Darius Garland,42.17,standard,PG,"acquired from CLE Feb 5, 2026 for James Harden"
 ,LAC,Max Strus,16.66,standard,SF/SG,"acquired from CLE 8/19/26 in the five-team Watson deal (absorbed into the John Collins S&T trade exception); expiring year 4 of 4yr/$63M"
 ,LAC,Brandon Ingram,40,standard,SF/PF,"OFFICIALLY PROCESSED 9/14/26 in the Kawhi trade (with Dick, 2031/2033 1sts, 2030/2033 2nds, 2027 swap to LAC); the Aspiration investigation no longer holds it up. Barrett promoted this to official on 7/27 and the league has now confirmed it"
-,LAC,Aaron Gordon,32.818618,standard,PF/C,"acquired from DEN with Zeke Nnaji, Cleveland's 2031 1st and Sacramento's 2032 2nd for Rui Hachimura, Derrick Jones Jr. and Kris Dunn (official 12/16/26 per Hoops Rumors, CBS and SI; BBRef dates it 12/17). $32,818,618 is the LAC cap hit: $31,978,037 plus $840,581, half of his $1,681,162 trade bonus (3%); the other half lands on 2027-28 ($35,376,861). 2028-29 is a player option at $37,094,523 (Fanspo; SI $37.1 million). The board and his player page price him from ESPN's feed at $33,658,037, base plus his unlikely incentives and no bonus; this row is the cap hit."
+,LAC,Aaron Gordon,32.818618,standard,PF/C,"acquired from DEN with Zeke Nnaji, Cleveland's 2031 1st and Sacramento's 2032 2nd for Rui Hachimura, Derrick Jones Jr. and Kris Dunn (official 12/16/26 per Hoops Rumors, CBS and SI; BBRef dates it 12/17). $32,818,618 is the LAC cap hit: $31,978,037 plus $840,581, half of his $1,681,162 trade bonus (3%); the other half lands on 2027-28 ($35,376,861). 2028-29 is a player option at $37,094,523 (Fanspo; SI $37.1 million). The board and his player page price him from ESPN's feed at $33,658,037, base plus his unlikely incentives and no bonus; the figure here is the cap hit."
 ,LAC,Zeke Nnaji,7.466667,standard,C/PF,"acquired from DEN with Aaron Gordon in the Gordon trade (official 12/16/26, Hoops Rumors); $7,466,667 with a $7,466,667 player option for 2027-28 (BBRef and Hoops Rumors' trade post; a later Hoops Rumors note calls 2027-28 guaranteed). Denver kept a $7,466,667 trade exception for him."
 ,LAC,Keaton Wagler,9.67,standard,PG,2026 draft pick No. 5 (Illinois); rookie scale 4yr/$43.96M
 ,LAC,Brook Lopez,9.19,standard,C,year 2 of 2yr/$17.94M
@@ -339,11 +339,11 @@ asof,team,player,salary_M,kind,pos,notes
 ,LAC,Jordan Miller,5.3,standard,SG/SF,"re-signed 3yr/$15.3M Jul 9, 2026; 2028-29 team option"
 ,LAC,Yanic Konan Niederhauser,2.88,standard,C,"2025 first-round pick, year 2 rookie scale; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"
 ,LAC,Kobe Sanders,2.62,standard,SG,"re-signed 4yr/$11.28M Jul 7, 2026"
-,LAC,Cam Christie,0,two_way,SG,"RE-SIGNED by LAC on a TWO-WAY, team-confirmed 10/17/26, so $0 against the cap. This row had him as a standard contract at $2.30M with a guarantee date of 10/15/26, which was exactly the decision this two-way replaced. With Martinelli and Pickett he is one of LAC's three two-ways"
+,LAC,Cam Christie,0,two_way,SG,"RE-SIGNED by LAC on a TWO-WAY, team-confirmed 10/17/26, so $0 against the cap. The site had him as a standard contract at $2.30M with a guarantee date of 10/15/26, which was exactly the decision this two-way replaced. With Martinelli and Pickett he is one of LAC's three two-ways"
 ,LAC,Bradley Beal,6.42,standard,SG/PG,"re-signed 8/13/26: 2yr $13.2M via Non-Bird ($9.42M gtd; 2027-28 $6.75M player option w/ $3M partial)"
 ,LAC,Baba Miller,1.36,standard,PF,"2026 second-rounder; signed 4yr/$9.26M via 2nd-round exception Jul 9, 2026; not yet on Spotrac cap table, Y1 estimated at rookie min"
 ,LAC,Jalen Pickett,0.68,two_way,PG,"two-way signed 8/12/26 (DEN had declined his $2.41M team option in June)"
-,TOR,Jamarion Sharp,0,free_agent,C,"WAIVED by TOR 10/17/26 with Burnett, Celestine, Key and Degenhart; our row had him on an LAC two-way, which was stale"
+,TOR,Jamarion Sharp,0,free_agent,C,"WAIVED by TOR 10/17/26 with Burnett, Celestine, Key and Degenhart; the site had him on an LAC two-way, which was stale"
 ,LAC,Nick Martinelli,0,two_way,SF,2yr two-way signed 2026
 ,LAL,Luka Doncic,49.49,standard,PG/SG,year 1 of 3yr/$160.3M vet-max extension
 ,LAL,Austin Reaves,41.24,standard,SG/PG,re-signed 4yr/$184.76M July 2026
@@ -354,7 +354,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,LAL,Collin Sexton,9.37,standard,PG/SG,signed 2yr/$19.2M July 2026 via room exception
 ,LAL,Jaden Hardy,6,standard,PG/SG,3yr/$18M extension (2025)
 ,LAL,Jake LaRavia,6,standard,SF/PF,year 2 of 2yr/$12M
-,NYK,Dalton Knecht,0.0,two_way,SG/SF,"NYK TWO-WAY signed 2026-10-23, verified 2026-11-19 from BBRef's team contract pages' payroll notes; LAL's $4,201,080 is already on LAL's books as dead money. Was LAL/free_agent. 3 GP, 9.8 MPG."
+,NYK,Dalton Knecht,0.0,two_way,SG/SF,"NYK TWO-WAY signed 2026-10-23, verified 2026-11-19 from BBRef's team contract pages' payroll notes; LAL's $4,201,080 is already on LAL's books as dead money. Previously listed as a Lakers free agent. 3 GP, 9.8 MPG."
 ,LAL,Cameron Carr,3.32,standard,SG,2026 draft pick No. 25 (Baylor); rookie scale 4yr/$16.82M
 ,LAL,Kevon Looney,2.45,standard,C,signed 1yr/$3.88M vet-min July 2026; min cap hit
 ,LAL,Ziaire Williams,2.45,standard,PF/SF,"signed 1yr/$2.85M Jul 19, 2026; min cap hit"
@@ -362,7 +362,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,LAL,Bronny James,2.3,standard,PG/SG,3rd year of 2024 second-round deal
 ,LAL,Adou Thiero,2.15,standard,SF/PF,2nd year of 2025 second-round deal
 ,LAL,Chris Manon,0,two_way,SF/SG,two-way signed 2026
-,LAL,AK Okereke,0,free_agent,PF,"two-way ENDED 2026-10-28 per BBRef /contracts/LAL.html payroll notes (""AK Okereke Ended October 28, 2026""). No board effect -- he has no minutes in the 2026-27 feed -- but leaving him as two_way put LAL at FOUR two-ways alongside Carson Cooper, which the roster rules do not allow. Corrected 2026-11-18."
+,LAL,AK Okereke,0,free_agent,PF,"two-way ENDED 2026-10-28 per BBRef's Lakers contracts page (""AK Okereke Ended October 28, 2026""). No board effect (he has no minutes this season), but leaving him on a two-way put LAL at FOUR two-ways alongside Carson Cooper, which the roster rules do not allow. Corrected 2026-11-18."
 ,LAL,Arthur Kaluma,0,two_way,PF,"two-way signed Jul 22, 2026"
 ,MEM,Jerami Grant,34.21,standard,PF/SF,"Acquired from POR June 30, 2026 in Ja Morant trade; 2027-28 player option $36.4M"
 ,MEM,Isaiah Stewart,15,standard,C/PF,"Acquired from DET in July 8, 2026 six-team trade; 2027-28 team option $15.0M"
@@ -374,7 +374,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MEM,Cedric Coward,6,standard,SG/SF,"2025 first-rounder, yr 2; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,MEM,D'Angelo Russell,0,free_agent,PG/SG,"WAIVED by MEM 9/25/26. $5,969,250 dead, the player-option year he exercised with WAS in June"
 ,MEM,Kris Murray,5.32,standard,SF/PF,"Acquired from POR June 30, 2026 in Ja Morant trade"
-,DAL,Walter Clayton Jr.,0.0,two_way,PG/SG,"DAL TWO-WAY signed 2026-10-21, verified 2026-11-19 from BBRef's team contract pages' payroll notes; MEM's $4,190,520 is already on MEM's books as dead money. Was MEM/free_agent. 14 GP, 17.8 MPG, the biggest board row in this sweep."
+,DAL,Walter Clayton Jr.,0.0,two_way,PG/SG,"DAL TWO-WAY signed 2026-10-21, verified 2026-11-19 from BBRef's team contract pages' payroll notes; MEM's $4,190,520 is already on MEM's books as dead money. Previously listed as a Memphis free agent. 14 GP, 17.8 MPG."
 ,NOP,Taj Gibson,0,free_agent,C/PF,"traded MEM to NOP 9/8/26 and WAIVED 9/9; of his $3,815,861 only $148,828 was guaranteed, so NOP carries $148,828 of dead money and the other $3.67M is charged to nobody"
 ,NOP,AJ Johnson,3.24,standard,SG/SF,"traded MEM to NOP 9/8/26; WAS to DAL (Feb, AD deal) to MEM (July 8 six-teamer) to NOP; 2027-28 club option declined, reported 10/20/26 (Hoops Rumors), so an unrestricted free agent in 2027"
 ,MEM,Olivier-Maxence Prosper,2.5,standard,PF/C,Signed after DAL waived him (DAL carries stretched dead money)
@@ -385,7 +385,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MEM,Javon Small,0.68,two_way,PG,2025 No. 48 pick; re-signed two-way 7/10/26
 ,MEM,Jahmai Mashack,0.68,two_way,SG,On two-way since Nov 2025
 ,MEM,Karim Lopez,3.75,standard,PF,"2026 No. 21 pick (rights from DET draft night); rookie scale officially signed 7/29/26: 4yr $18.37M, $3,746,760 in 2026-27, first two years gtd"
-,MEM,Richie Saunders,0,two_way,SG,"MEM TWO-WAY signed 2026-11-07, the same day MEM waived Carson Cooper (BBRef transactions; /contracts/MEM.html, 'Signed two-way contract November 7, 2026.'). 2026 No. 32 pick, unsigned until then (Feb 2026 ACL rehab). Corrected 2026-12-10: this note still called him unsigned, carried from the 2026-07-27 promotion, while MEM's third two-way from 2026-09-28 to 2026-11-07 was Carson Cooper."
+,MEM,Richie Saunders,0,two_way,SG,"MEM TWO-WAY signed 2026-11-07, the same day MEM waived Carson Cooper (BBRef transactions and its Memphis contracts page: 'Signed two-way contract November 7, 2026.'). 2026 No. 32 pick, unsigned until then (Feb 2026 ACL rehab). Corrected 2026-12-10: this note still called him unsigned, carried from the 2026-07-27 promotion, while MEM's third two-way from 2026-09-28 to 2026-11-07 was Carson Cooper."
 ,MIA,Giannis Antetokounmpo,58.46,standard,PF/C,traded from MIL 7/6/26; 2027-28 player option $62.8M
 ,MIA,Keshad Johnson,0.679,two_way,SF/PF,"two-way re-signed 8/27/26 after 48 games with the Heat last season"
 ,MIA,Nick Richards,3.1,standard,C,"signed 8/27/26: 1yr vet min for frontcourt depth; non-guaranteed until the regular season"
@@ -395,7 +395,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIA,Nikola Jovic,16.2,standard,PF/C,rookie extension through 2029-30
 ,MIA,Bobby Portis,14.52,standard,C/PF,traded from MIL 7/6/26 (Giannis deal); 2027-28 PO
 ,MIA,Davion Mitchell,12.4,standard,PG/SG,expiring (2yr/$24M signed 7/7/25)
-,MIA,Tim Hardaway Jr.,6.065,standard,SG/SF,"signed 1yr/$6,065,000 as FA 7/6/26 out of the NON-taxpayer midlevel, which MIA split with Klay Thompson ($5.6M), $11,665,000 of $15,044,000. $6,065,000 is $1,000 ABOVE the $6,064,000 taxpayer portion, so it cannot be a taxpayer-MLE deal; the hard-cap row said taxpayer until 2026-11-20. The site's contract-type record carried the exact figure as Official all along."
+,MIA,Tim Hardaway Jr.,6.065,standard,SG/SF,"signed 1yr/$6,065,000 as FA 7/6/26 out of the NON-taxpayer midlevel, which MIA split with Klay Thompson ($5.6M), $11,665,000 of $15,044,000. $6,065,000 is $1,000 ABOVE the $6,064,000 taxpayer portion, so it cannot be a taxpayer-MLE deal; the site's hard-cap record said taxpayer until 2026-11-20. The site's contract-type record carried the exact figure as Official all along."
 ,MIA,Dru Smith,2.58,standard,PG/SG,2027-28 club option/partial gtd
 ,MIA,Myron Gardner,2.58,standard,SF/SG,non-guaranteed until 1/10/27
 ,MIA,Simone Fontecchio,2.45,standard,SF/PF,signed vet-min 1yr 7/2/26
@@ -413,16 +413,16 @@ asof,team,player,salary_M,kind,pos,notes
 ,MIL,Jaime Jaquez Jr.,5.94,standard,SF/PF,Acquired 7/6/26 from MIA in Giannis trade; final rookie-scale year
 ,MIL,Ousmane Dieng,5.75,standard,PF/C,Signed 3yr/$17.5M on 7/9/26 (2028-29 team option)
 ,MIL,Nate Ament,5.5,standard,PF,No. 13 pick 2026 draft (Tennessee; pick acquired from MIA in Giannis trade); signed 4yr/$25.98M rookie scale 7/8/26
-,ORL,Kevin Porter Jr.,2.431769,standard,PG/SG,"SIGNED ORL 2026-11-25, OFFICIAL (the Magic announced it in a press release): a two-year veteran-minimum deal with a TEAM OPTION on 2027-28, per Hoops Rumors citing Shams Charania and Jason Beede. He cleared MIL waivers about 10/21 with no claim, so MIL keeps the $5,390,700 as dead money. This row was carried as an UNSIGNED MIL free agent priced at est $20.7M for five weeks, so the FA board was offering a player under contract. BASIS CAVEAT: $2,431,769 is Hoops Rumors' PRORATED 2026-27 figure as of the signing date, while the rows around it carry BBRef FULL-SEASON contract figures; BBRef /contracts/ORL.html still did not list him on 2026-11-28 (parse positive-controlled on Banchero and Suggs), and Spotrac 403s this machine, so the figure is SINGLE-SOURCED. Re-read both next round. Because the deal runs two years the NBA reimburses no part of the minimum, so the full figure hits ORL's cap. ORL had an open 15th standard spot, so no corresponding move was needed; this takes our ORL standard count 14 -> 15."
+,ORL,Kevin Porter Jr.,2.431769,standard,PG/SG,"SIGNED ORL 2026-11-25, OFFICIAL (the Magic announced it in a press release): a two-year veteran-minimum deal with a TEAM OPTION on 2027-28, per Hoops Rumors citing Shams Charania and Jason Beede. He cleared MIL waivers about 10/21 with no claim, so MIL keeps the $5,390,700 as dead money. The site carried him as an UNSIGNED MIL free agent priced at est $20.7M for five weeks, so the FA board was offering a player under contract. BASIS CAVEAT: $2,431,769 is Hoops Rumors' PRORATED 2026-27 figure as of the signing date, while the other players' figures are BBRef FULL-SEASON contract figures; BBRef's Orlando contracts page still did not list him on 2026-11-28, so the figure is SINGLE-SOURCED. Because the deal runs two years the NBA reimburses no part of the minimum, so the full figure hits ORL's cap. ORL had an open 15th standard spot, so no corresponding move was needed; this takes ORL's standard count from 14 to 15."
 ,MIL,Kel'el Ware,4.65,standard,C/PF,Acquired 7/6/26 from MIA in Giannis trade; rookie scale yr 3; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)
 ,MIL,Ryan Rollins,4,standard,PG/SG,Year 2 of deal re-signed with MIL in 2025
 ,MIL,Kasparas Jakucionis,3.84,standard,PG/SG,Acquired 7/6/26 from MIA in Giannis trade; rookie scale yr 2; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)
 ,MIL,Jericho Sims,2.8,standard,C,Second year of deal signed with MIL in 2025; expiring
-,MIL,Pete Nance,0,two_way,PF,"MIL TWO-WAY: re-signed 2026-10-19 after clearing waivers (Hoops Rumors, 'Bucks Re-Sign Pete Nance To Two-Way Contract'), and on the Hoops Rumors two-way tracker of 2026-11-21 without an asterisk, so a one-season deal. Corrected 2026-12-06: this row had called him an unsigned free agent for seven weeks, from the 10/17 waiver of his non-guaranteed standard deal (no dead money), which got MIL toward the 15 limit it reached by waiving Kevin Porter Jr. on 10/19. $0 because two-ways sit outside the team cap."
+,MIL,Pete Nance,0,two_way,PF,"MIL TWO-WAY: re-signed 2026-10-19 after clearing waivers (Hoops Rumors, 'Bucks Re-Sign Pete Nance To Two-Way Contract'), and on the Hoops Rumors two-way tracker of 2026-11-21 without an asterisk, so a one-season deal. Corrected 2026-12-06: the site had called him an unsigned free agent for seven weeks, from the 10/17 waiver of his non-guaranteed standard deal (no dead money), which got MIL toward the 15 limit it reached by waiving Kevin Porter Jr. on 10/19. $0 because two-ways sit outside the team cap."
 ,MIL,Bogoljub Markovic,1.36,standard,PF,"2025 2nd-rounder (No. 47), stashed in 2025-26; first NBA season on rookie-min deal"
 ,MIL,Kam Jones,0,two_way,PG/SG,"Traded IND-to-CHI on draft night (for No. 38 pick), waived by CHI, signed MIL two-way ~7/4/26"
 ,MIL,Cormac Ryan,0,two_way,SG,Year 2 of two-year two-way
-,ATL,Rafael Castro,0,two_way,C,"ATL TWO-WAY signed 2026-11-16 into the slot ATL waived Keshon Gilbert from (Hoops Rumors, 'Hawks Waive Keshon Gilbert, Sign Rafael Castro To Two-Way Deal'), and on the Hoops Rumors two-way tracker of 2026-11-21. MISSED BY THE 2026-11-28 ROUND; corrected 2026-12-06. PRIOR: waived by LAL 10/17/26; an older row had him on HOU, which was stale."
+,ATL,Rafael Castro,0,two_way,C,"ATL TWO-WAY signed 2026-11-16 into the slot ATL waived Keshon Gilbert from (Hoops Rumors, 'Hawks Waive Keshon Gilbert, Sign Rafael Castro To Two-Way Deal'), and on the Hoops Rumors two-way tracker of 2026-11-21. MISSED BY THE 2026-11-28 ROSTER CHECK; corrected 2026-12-06. PRIOR: waived by LAL 10/17/26; the site earlier had him on HOU, which was stale."
 ,MIN,Anthony Edwards,48.92,standard,SG/SF,Max extension
 ,MIN,Jonathan Kuminga,6.1,standard,PF/SF,"signed 8/26/26: 2yr $12.4M with a 2027-28 player option; ATL had declined his $24.3M option so he reached free agency unrestricted"
 ,MIN,LaMelo Ball,40.77,standard,PG/SG,Acquired with Josh Green from CHA in 4-team trade July 2026 (Naz Reid + 3 first swaps + 3 seconds out); max ext through 2028-29
@@ -455,7 +455,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,NOP,Yves Missi,3.51,standard,C,"Rookie scale yr 3; 2027-28 club option exercised, reported 10/20/26 (Hoops Rumors)"
 ,NOP,Bryce McGowens,2.58,standard,SG/SF,Converted from two-way to standard March 2026; 2027-28 club option
 ,NOP,Karlo Matkovic,2.3,standard,PF/C,2027 RFA
-,OKC,Micah Peavy,0.0,two_way,SF/SG,"OKC TWO-WAY signed 2026-10-24, verified 2026-11-19 from BBRef's team contract pages' payroll notes; MEM's charge is already on MEM's books as dead money. Was MEM/free_agent. 9 GP, 16.4 MPG."
+,OKC,Micah Peavy,0.0,two_way,SF/SG,"OKC TWO-WAY signed 2026-10-24, verified 2026-11-19 from BBRef's team contract pages' payroll notes; MEM's charge is already on MEM's books as dead money. Previously listed as a Memphis free agent. 9 GP, 16.4 MPG."
 ,NOP,Malik Dia,0.68,two_way,PF,"two-way signed 8/18/26 (Hunter Dickinson waived from his two-way the same day)"
 ,NOP,Jaron Pierre Jr.,0.68,two_way,SG,2026 No. 58 pick; two-way official 7/24/26
 ,NOP,Trendon Watford,2.45,standard,PF/SF,"signed 8/17/26: 1yr vet min ($2.85M actual, $2.45M cap hit); PHI had declined his $2.8M team option in June"
@@ -468,7 +468,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,NYK,Jose Alvarado,4.44,standard,PG/SG,Signed multi-year FA 7/6/2026 (from NOP)
 ,NYK,Miles McBride,3.96,standard,SG/PG,
 ,NYK,Pacome Dadiet,2.98,standard,SF/PF,"2027-28 club option declined, reported 10/29/26 (Hoops Rumors), so an unrestricted free agent in 2027"
-,NYK,Mohamed Diawara,2.232,standard,PF/SF,"2026-27 base $2,232,143 (4yr/$10M signed 7/6/26). Corrected 2026-11-19 from 2.62, which was KOBE SANDERS' $2,622,139 duplicated onto this row by the signing aggregator cited; Sanders' own 2.62 is correct."
+,NYK,Mohamed Diawara,2.232,standard,PF/SF,"2026-27 base $2,232,143 (4yr/$10M signed 7/6/26). Corrected 2026-11-19 from 2.62, which was KOBE SANDERS' $2,622,139 duplicated onto his record by a signing aggregator; Sanders' own 2.62 is correct."
 ,NYK,Jordan Clarkson,2.45,standard,SG/PG,Re-signed vet-min 7/10/2026; discounted cap hit
 ,NYK,Andre Drummond,2.45,standard,C,Signed vet-min FA 7/6/2026; discounted cap hit
 ,NYK,Tyler Kolek,2.3,standard,PG/SG,2027-28 team option
@@ -520,7 +520,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,PHI,Jabari Walker,2.58,standard,PF/SF,Signed 2/19/2026; non-guaranteed until 1/10/2027
 ,PHI,Justin Edwards,2.41,standard,SF/PF,2027-28 club option
 ,PHI,Adem Bona,2.3,standard,C,2027-28 club option
-,MIN,Johni Broome,0.0,two_way,C,"MIN TWO-WAY signed 2026-11-12, verified 2026-11-19 from BBRef's team contract pages' payroll notes ('Signed two-way contract November 12, 2026'); MIL has no mention of him and LAC's $2,150,917 is a waived row below BBRef's separator. Was MIL/free_agent. His G League listing (Wisconsin Herd, 2026-10-24) PREDATES this signing and is removed."
+,MIN,Johni Broome,0.0,two_way,C,"MIN TWO-WAY signed 2026-11-12, verified 2026-11-19 from BBRef's team contract pages' payroll notes ('Signed two-way contract November 12, 2026'); Milwaukee's page has no mention of him, and BBRef lists LAC's $2,150,917 for him among the Clippers' waived players. Previously listed as a Milwaukee free agent. His G League listing (Wisconsin Herd, 2026-10-24) PREDATES this signing and is removed."
 ,PHI,Duke Miles,0,free_agent,PG,"WAIVED by PHI in the camp-cut wave; absent from the ESPN roster, and removing him makes PHI 14 standard, matching Hoops Rumors"
 ,PHI,Caleb Love,0,two_way,PG/SG,Two-way; undrafted 2025
 ,PHI,Rayan Rupert,0,two_way,SG,Two-way; 2023 2nd-round pick No.43
@@ -608,7 +608,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,TOR,Jamison Battle,2.3,standard,SF/PF,Non-guaranteed; RFA 2027
 ,TOR,Alijah Martin,2.19,standard,SG,2025 2nd-round pick No.39; re-signed 7/3/2026; 2027-28 player option
 ,TOR,Nate Bittle,0,two_way,C,"CONVERTED to a TOR two-way 10/17/26 from the 7/10/26 Exhibit 10 camp deal (undrafted 2026, Oregon), so $0 against the team cap. TOR waived Burnett, Key, Celestine, Degenhart and Sharp in the same wave"
-,TOR,Jaden Bradley,1.357763,standard,SG,"STANDARD contract, not a two-way: verified 2026-11-28 from BBRef /contracts/TOR.html, which carries a salary row ($1,357,763 for 2026-27) and the note '2029-30 is a team option. 2027-28 and 2028-29 are not guaranteed. Signed 4-yr/$9M contract September 21, 2026.' The 2026-11-19 sweep FLAGGED this row as type-swapped with Malachi Smith and did not apply it."
+,TOR,Jaden Bradley,1.357763,standard,SG,"STANDARD contract, not a two-way: verified 2026-11-28 from BBRef's Toronto contracts page, which carries a salary line ($1,357,763 for 2026-27) and the note '2029-30 is a team option. 2027-28 and 2028-29 are not guaranteed. Signed 4-yr/$9M contract September 21, 2026.' Our 2026-11-19 roster check flagged his and Malachi Smith's contract types as swapped but did not apply the fix."
 ,TOR,Chucky Hepburn,0,free_agent,PG,"off the TOR two-way roster in the 10/17/26 cut wave; absent from the ESPN roster, and removing him with Jemison makes TOR 2 two-ways, matching Hoops Rumors"
 ,UTA,Jaren Jackson Jr.,49,standard,C/PF,"Acquired from MEM Feb 6, 2026 (8-player deal: Kessler stayed; Hendricks, Anderson, Clayton, Niang + 3 firsts out); vet extension signed 2026, PO 2029-30"
 ,UTA,Lauri Markkanen,46.11,standard,PF/SF,"Vet extension, through 2028-29"
@@ -624,7 +624,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Mo Bamba,3.51,standard,C,Signed 2yr July 2026 (2nd year TO)
 ,UTA,Kyle Filipowski,3,standard,PF/C,Year 3 of 4-yr second-round deal (2024 No. 32); TO decision 2027
 ,UTA,Isaiah Collier,2.76,standard,PG/SG,"Year 3 rookie scale (2024 No. 29); 2027-28 team option declined by the 11/2/26 deadline (Hoops Rumors), so an unrestricted free agent in 2027"
-,UTA,Trey Alexander,0,free_agent,PG/SG,"TWO-WAY ENDED 2026-11-16, verified 2026-11-28 from BBRef /contracts/UTA.html ('Ended November 16, 2026. Signed two-way contract July 7, 2026.') and his absence from /teams/UTA/2027.html. The 2026-11-19 sweep FLAGGED this as STILL OPEN and did not apply it."
+,UTA,Trey Alexander,0,free_agent,PG/SG,"TWO-WAY ENDED 2026-11-16, verified 2026-11-28 from BBRef's Utah contracts page ('Ended November 16, 2026. Signed two-way contract July 7, 2026.') and his absence from BBRef's 2026-27 Utah roster page. Our 2026-11-19 roster check flagged it as still open and did not apply it."
 ,UTA,Blake Hinson,0.0,free_agent,PF/C,TWO-WAY ENDED: waived by UTA 2026-10-21 and absent from all 30 saved pages (checked with a positive control). Kept team=UTA so the 30-team invariant still sees him. Bufkin took the slot.
 ,UTA,Tamar Bates,0,free_agent,SG,"WAIVED by UTA 10/17/26"
 ,WAS,Anthony Davis,58.46,standard,PF/C,traded to WAS 2/5/26 (deadline); 2027-28 player option $62.8M
@@ -650,18 +650,18 @@ asof,team,player,salary_M,kind,pos,notes
 # projected contract value at the time of the 2026-07-28 sweep.
 ,ATL,Caleb Houstan,0,free_agent,SG/SF,unsigned free agent; est value $4.3M
 ,ATL,Christian Koloko,0,free_agent,C,unsigned free agent; est value $3.5M
-,SAC,Gabe Vincent,1.970799,standard,PG/SG,"SIGNED SAC non-guaranteed 2026-11-23, verified 2026-11-28 from BBRef /contracts/SAC.html payroll notes ('Signed non-guaranteed contract November 23, 2026.') and the league transaction log ('The Sacramento Kings signed Gabe Vincent.'). $1,970,799 is BBRef's 2026-27 figure. Was carried here as an UNSIGNED ATL free agent at an est $2.9M, so the FA board was offering a player who is under contract."
+,SAC,Gabe Vincent,1.970799,standard,PG/SG,"SIGNED SAC non-guaranteed 2026-11-23, verified 2026-11-28 from BBRef's Sacramento contracts page ('Signed non-guaranteed contract November 23, 2026.') and the league transaction log ('The Sacramento Kings signed Gabe Vincent.'). $1,970,799 is BBRef's 2026-27 figure. The site had carried him as an UNSIGNED ATL free agent at an est $2.9M, so the FA board was offering a player who is under contract."
 ,ATL,N'Faly Dante,0,free_agent,C,unsigned free agent; est value $2.8M
-,PHX,Duop Reath,0,two_way,C,"CONVERTED to a PHX two-way 10/19/26 from an Exhibit 10; our row had him as an ATL free agent, which was stale"
+,PHX,Duop Reath,0,two_way,C,"CONVERTED to a PHX two-way 10/19/26 from an Exhibit 10; the site had him as an ATL free agent, which was stale"
 ,ATL,Keaton Wallace,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,ATL,Nikola Djurisic,0,free_agent,SF/PF,unsigned free agent
 ,NYK,Ochai Agbaji,0,free_agent,SG/SF,"signed an NYK camp deal 9/16/26; Spotrac books the 2026-27 cap hit at $0 until he makes the opening-night roster. est value $5.0M"
 ,BKN,Hunter Tyson,0,free_agent,SF/PF,unsigned free agent; est value $3.7M
 ,BKN,Dariq Whitehead,0,free_agent,PF/SF,unsigned free agent; est value $3.4M
-,TOR,Malachi Smith,0,two_way,PG/SG,"TWO-WAY, not a standard deal: verified 2026-11-28 from BBRef /contracts/TOR.html, where he has NO salary row and the note reads 'Signed two-way contract September 21, 2026.' The $2,449,421 this row carried was explicitly self-described as inferred from the deal type rather than found in reporting, and the deal type was wrong. Swapped with Jaden Bradley; the 2026-11-19 sweep flagged the pair and did not apply it."
+,TOR,Malachi Smith,0,two_way,PG/SG,"TWO-WAY, not a standard deal: verified 2026-11-28 from BBRef's Toronto contracts page, where he has NO salary line and the note reads 'Signed two-way contract September 21, 2026.' The $2,449,421 the site carried had been inferred from the deal type rather than found in reporting, and the deal type was wrong. Swapped with Jaden Bradley; our 2026-11-19 roster check flagged the pair and did not apply it."
 ,BKN,Keon Johnson,0,free_agent,PG/SG,unsigned free agent
 ,BKN,Tre Scott,0,free_agent,SF/PF,unsigned free agent
-,BKN,Grant Nelson,0,two_way,PF/C,"BKN TWO-WAY, on the ESPN roster; this row had him as a free agent, so he was being offered as signable while under contract"
+,BKN,Grant Nelson,0,two_way,PF/C,"BKN TWO-WAY, on the ESPN roster; the site had him as a free agent, so he was being offered as signable while under contract"
 ,BOS,Max Shulga,0,free_agent,PG/SG,unsigned free agent; est value $2.2M
 ,CHA,Malaki Branham,0,free_agent,PG/SG,unsigned free agent; est value $4.8M
 ,CHA,Nick Smith Jr.,0,free_agent,PG/SG,unsigned free agent; est value $4.0M
@@ -684,38 +684,38 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Seth Curry,0,free_agent,SG/PG,unsigned free agent; est value $3.9M
 ,HOU,Jeff Green,0,free_agent,PF/C,unsigned free agent; est value $3.9M
 ,HOU,Aaron Holiday,0,free_agent,PG/SG,unsigned free agent; est value $3.5M
-,UTA,Tony Bradley,0,free_agent,C,"WAIVED by UTA 2026-11-30 to open the roster spot for Cam Thomas (the Jazz press release, per Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'; BBRef /contracts/UTA.html, 'Waived November 30, 2026.'). Kept as free_agent rather than deleted, like Orlando Robinson, so his nine Utah games keep their history. His deal was NON-GUARANTEED, so UTA owes only the salary he earned while on its roster; no source states that figure, and no dead-money charge is recorded for it, the same as for Robinson and Dalen Terry. PRIOR: claimed off waivers by UTA 10/17/26 after NYK waived him 10/15, at $2,449,421, the figure BBRef also lists. est value $3.8M"
+,UTA,Tony Bradley,0,free_agent,C,"WAIVED by UTA 2026-11-30 to open the roster spot for Cam Thomas (the Jazz press release, per Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'; BBRef's Utah contracts page, 'Waived November 30, 2026.'). Kept as a free agent rather than removed, like Orlando Robinson, so his nine Utah games keep their history. His deal was NON-GUARANTEED, so UTA owes only the salary he earned while on its roster; no source states that figure, and no dead-money charge is recorded for it, the same as for Robinson and Dalen Terry. PRIOR: claimed off waivers by UTA 10/17/26 after NYK waived him 10/15, at $2,449,421, the figure BBRef also lists. est value $3.8M"
 ,NYK,James Wiseman,2.45,standard,C,"made the NYK roster 10/19/26 in the 14th and final spot, the last minimum slot under the $222M second apron, after entering camp on an Exhibit 9. 1yr minimum: $3,066,143 actual, $2,449,421 cap hit. NYK cut Bruce Brown to clear the spot"
 ,IND,Garrison Mathews,0,free_agent,SG/SF,unsigned free agent; est value $2.9M
 ,IND,Monte Morris,0,free_agent,PG,unsigned free agent
 ,IND,Gabe Mcglothan,0,free_agent,SF/PF,unsigned free agent
 ,LAC,TyTy Washington Jr.,0,free_agent,PG,unsigned free agent; est value $2.5M
 ,LAC,Dalano Banton,0,free_agent,PG/SG,unsigned free agent
-,CLE,Norchad Omier,0,two_way,C,"CLE TWO-WAY signed 2026-11-05, verified 2026-11-18 from BBRef /contracts/CLE.html payroll notes and the nba.com/cavaliers release of 2026-11-06 (Riley Minix waived in the corresponding move, which BBRef's notes also show). Was recorded here as an unsigned LAC free agent while he played for Cleveland -- 4 GP, up to 27 min, 13 pts and 8 reb on 11-14 -- so the board dropped him for having no salary and the defensive blend keyed a value nobody could look up. $0 because two-ways sit outside the team cap; utils.TWO_WAY_SALARY prices him at $678,882."
+,CLE,Norchad Omier,0,two_way,C,"CLE TWO-WAY signed 2026-11-05, verified 2026-11-18 from BBRef's Cleveland contracts page and the Cavaliers' release of 2026-11-06 (Riley Minix waived in the corresponding move, which BBRef's notes also show). The site had him as an unsigned LAC free agent while he played for Cleveland (4 GP, up to 27 min, 13 pts and 8 reb on 11-14), so the board dropped him for having no salary. $0 because two-ways sit outside the team cap; the site prices him at the two-way salary of $678,882."
 ,LAL,Maxi Kleber,0,free_agent,C/PF,unsigned free agent; est value $3.5M
 ,LAL,Lachlan Olbrich,0,free_agent,C,unsigned free agent; est value $2.7M
-,PHX,Drew Timme,0,two_way,PF/C,"CLAIMED off waivers by PHX 10/19/26 after MIN released him, and his Exhibit 10 was converted to a TWO-WAY on the last day that was allowed, so $0 against the cap. With Reath and Pat Spencer he is one of PHX's three two-ways. An earlier version of this row had him as a standard contract at an inferred minimum cap hit, which was wrong"
+,PHX,Drew Timme,0,two_way,PF/C,"CLAIMED off waivers by PHX 10/19/26 after MIN released him, and his Exhibit 10 was converted to a TWO-WAY on the last day that was allowed, so $0 against the cap. With Reath and Pat Spencer he is one of PHX's three two-ways. The site earlier had him on a standard contract at an inferred minimum cap hit, which was wrong"
 ,MEM,Eric Gordon,0,free_agent,SF/SG,unsigned free agent; est value $3.9M
 ,MEM,Adama-Alpha Bal,0,free_agent,SF/PF,unsigned free agent
-,MEM,Lawson Lovering,0,free_agent,C,"10-DAY HARDSHIP CONTRACT with MEM, signed 2026-11-27, ENDED 2026-12-07 (Hoops Rumors 2026-11-27, 'Grizzlies Sign Lawson Lovering To 10-Day Hardship Deal': through 12-06, $125,581; BBRef /contracts/MEM.html, 'Ended December 7, 2026.', which still counts the $125,581 in MEM's 2026-27 total). MEM was at 15 standard contracts, so the hardship exception gave it a temporary 16th spot and nobody was waived or traded. 5 games for MEM. Unsigned from 2026-12-07: a second 10-day or a rest-of-season deal would make this row wrong, and BBRef /contracts/MEM.html payroll notes would show either. PRIOR: LAL two-way 2026-10-28, waived 2026-11-10 for Carson Cooper (2 games); MEM Exhibit 10 2026-09-26, waived 2026-09-28. Corrected 2026-12-10: this note read only 'unsigned free agent', so the board dropped him while he was under contract."
+,MEM,Lawson Lovering,0,free_agent,C,"10-DAY HARDSHIP CONTRACT with MEM, signed 2026-11-27, ENDED 2026-12-07 (Hoops Rumors 2026-11-27, 'Grizzlies Sign Lawson Lovering To 10-Day Hardship Deal': through 12-06, $125,581; BBRef's Memphis contracts page, 'Ended December 7, 2026.', which still counts the $125,581 in MEM's 2026-27 total). MEM was at 15 standard contracts, so the hardship exception gave it a temporary 16th spot and nobody was waived or traded. 5 games for MEM. Unsigned from 2026-12-07: a second 10-day or a rest-of-season deal would make this note out of date, and BBRef's Memphis contracts page would show either. PRIOR: LAL two-way 2026-10-28, waived 2026-11-10 for Carson Cooper (2 games); MEM Exhibit 10 2026-09-26, waived 2026-09-28. Corrected 2026-12-10: this note read only 'unsigned free agent', so the board dropped him while he was under contract."
 ,MEM,Lucas Williamson,0,free_agent,SF/PF,unsigned free agent
 ,MIA,Jahmir Young,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,MIA,Terry Rozier,0,free_agent,PG/SG,unsigned free agent
 ,MIA,Trevor Keels,0,free_agent,SG,unsigned free agent
 ,MIL,Thanasis Antetokounmpo,0,free_agent,SF/PF,unsigned free agent; est value $3.3M
 ,MIL,Cole Anthony,0,free_agent,PG/SG,unsigned free agent; est value $3.1M
-,UTA,Cam Thomas,2.175301,standard,SG,"SIGNED UTA 2026-11-30, OFFICIAL (the Jazz announced it in a press release; Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'): two years at the minimum. 2026-27 is NON-GUARANTEED, and the full $2,175,301 is his if he is still under contract through 2027-01-07; 2027-28 is a TEAM OPTION at $3,219,451. Terms from Hoops Rumors 2026-12-02 and BBRef /contracts/UTA.html ('Signed non-guaranteed contract November 30, 2026.', '2027-28 is a team option.'), which give the same 2026-27 figure, pro-rated from the signing date. Waived by MIL 2026-03-23 and unsigned from then until this deal. Corrected 2026-12-07: this row had called him an unsigned MIL free agent at an est $2.9M, so the board deleted him for having no salary while he played three games for Utah."
+,UTA,Cam Thomas,2.175301,standard,SG,"SIGNED UTA 2026-11-30, OFFICIAL (the Jazz announced it in a press release; Hoops Rumors, 'Jazz Sign Cam Thomas, Waive Tony Bradley'): two years at the minimum. 2026-27 is NON-GUARANTEED, and the full $2,175,301 is his if he is still under contract through 2027-01-07; 2027-28 is a TEAM OPTION at $3,219,451. Terms from Hoops Rumors 2026-12-02 and BBRef's Utah contracts page ('Signed non-guaranteed contract November 30, 2026.', '2027-28 is a team option.'), which give the same 2026-27 figure, pro-rated from the signing date. Waived by MIL 2026-03-23 and unsigned from then until this deal. Corrected 2026-12-07: the site had called him an unsigned MIL free agent at an est $2.9M, so the board deleted him for having no salary while he played three games for Utah."
 ,MIL,Andre Jackson Jr.,0,free_agent,SG/SF,unsigned free agent; est value $2.6M
 ,MIL,Nigel Hayes-Davis,0,free_agent,SF/PF,unsigned free agent; est value $2.2M
 ,MIN,Joe Ingles,0,free_agent,SF/PF,unsigned free agent; est value $3.9M
-,HOU,Julian Phillips,0,two_way,SF/PF,"CONVERTED to a HOU two-way 10/19/26. MIN had declined his $2.41M team option, so our row had him as a MIN free agent"
+,HOU,Julian Phillips,0,two_way,SF/PF,"CONVERTED to a HOU two-way 10/19/26. MIN had declined his $2.41M team option, so the site had him as a MIN free agent"
 ,NOP,Jaden Springer,0,free_agent,SG/PG,unsigned free agent
 ,NYK,Dillon Jones,0,free_agent,SF/PF,unsigned free agent; est value $2.8M
 ,PHI,Tyrese Martin,0,free_agent,SG/SF,unsigned free agent; est value $4.0M
 ,PHI,Kyle Lowry,0,free_agent,PG,unsigned free agent; est value $3.9M
 ,PHI,Cameron Payne,0,free_agent,PG/SG,unsigned free agent; est value $3.9M
 ,PHI,MarJon Beauchamp,0,free_agent,SG,unsigned free agent; est value $3.0M
-,OKC,Dalen Terry,0,free_agent,SG/SF,"WAIVED by OKC 2026-11-08, four days after signing him (BBRef transactions; Hoops Rumors, 'Kings Trade Nique Clifford To Thunder'); back with Santa Cruz in the G League since, which the site records. The PHI team here was stale: PHI waived him 7/26, then a GSW camp deal. est value $2.6M"
+,OKC,Dalen Terry,0,free_agent,SG/SF,"WAIVED by OKC 2026-11-08, four days after signing him (BBRef transactions; Hoops Rumors, 'Kings Trade Nique Clifford To Thunder'); back with Santa Cruz in the G League since, which the site records. The site's PHI listing was stale: PHI waived him 7/26, then a GSW camp deal. est value $2.6M"
 ,PHX,Amir Coffey,0,free_agent,SG/SF,unsigned free agent; est value $2.9M
 ,PHX,Isaiah Livers,0,free_agent,SF/PF,unsigned free agent; est value $2.9M
 ,SAC,Killian Hayes,0,free_agent,PG,unsigned free agent; est value $6.2M
@@ -735,7 +735,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Bez Mbeng,0,free_agent,SG,unsigned free agent; est value $2.7M
 ,UTA,Hayden Gray,0,free_agent,SG,unsigned free agent
 ,WAS,Anthony Gill,2.45,standard,PF/C,"re-signed WAS 9/15/26: 1yr vet min, $3,066,143 cash against a $2,449,421 cap hit (minimum-salary reimbursement)"
-,IND,Blake Wesley,1.590716,standard,PG/SG,"SIGNED IND 2026-12-20 (the Pacers' release per Hoops Rumors: formally signed Sunday 12/20 after Rick Carlisle announced it 12/19): the pro-rated veteran's minimum, NON-GUARANTEED, filling IND's 15th standard spot. ONE year per SI (2026-12-19, 'a one-year deal that is non-guaranteed'), the only source that states a length; CBS's 'Signed for the Rest of the Season' is no evidence, since CBS labels Peterson's two-year deal the same way. $1,590,716 is COMPUTED, not reported: the $2,449,421 one-year-minimum cap charge over the 113 of 174 days from 12/20, the method that reproduces BBRef's figures for Mason Plumlee and Gabe Vincent; utils.SALARY_SUPPLEMENT carries it too, because the board's last-board carry had him at a one-day $14,077. Guaranteed if he is still under contract through 2027-01-07. PRIOR: carried here as an unsigned WAS free agent; his last NBA deal was an LAC 10-day (2026-10-29 to 11-08), then San Diego (G League)."
+,IND,Blake Wesley,1.590716,standard,PG/SG,"SIGNED IND 2026-12-20 (the Pacers' release per Hoops Rumors: formally signed Sunday 12/20 after Rick Carlisle announced it 12/19): the pro-rated veteran's minimum, NON-GUARANTEED, filling IND's 15th standard spot. ONE year per SI (2026-12-19, 'a one-year deal that is non-guaranteed'), the only source that states a length; CBS's 'Signed for the Rest of the Season' is no evidence, since CBS labels Peterson's two-year deal the same way. $1,590,716 is COMPUTED, not reported: the $2,449,421 one-year-minimum cap charge over the 113 of 174 days from 12/20, the method that reproduces BBRef's figures for Mason Plumlee and Gabe Vincent; the board's salary correction carries it too, because the board had him at a one-day $14,077. Guaranteed if he is still under contract through 2027-01-07. PRIOR: listed as an unsigned WAS free agent; his last NBA deal was an LAC 10-day (2026-10-29 to 11-08), then San Diego (G League)."
 ,WAS,Sharife Cooper,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,WAS,Dante Exum,0,free_agent,SG/SF,unsigned free agent
 ,WAS,Skal Labissiere,0,free_agent,SF/PF,unsigned free agent
@@ -745,7 +745,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,HOU,J.D. Davison,0,free_agent,PG/SG,"waived 8/5/26 (was non-guaranteed; no dead money)"
 ,IND,Ethan Thompson,0,free_agent,SG,"waived from his two-way 8/17/26 (slot went to Braden Smith)"
 ,NOP,Hunter Dickinson,0,free_agent,C,"waived from his two-way 8/18/26 (slot went to Malik Dia)"
-,NOP,Julian Reese,0,two_way,PF/C,"NOP TWO-WAY, on the ESPN roster; this row had him as a DEN free agent, wrong on both team and status, and he was showing in the top five of the free-agent board"
+,NOP,Julian Reese,0,two_way,PF/C,"NOP TWO-WAY, on the ESPN roster; the site had him as a DEN free agent, wrong on both team and status, and he was showing in the top five of the free-agent board"
 ,HOU,Tristen Newton,0,free_agent,PG/SG,"waived off his HOU two-way 8/26/26 (slot went to Rafael Castro); 2024 No.49 pick, G League All-NBA first team"
 ,DEN,Cam Whitmore,0,two_way,SF/SG,"waived and STRETCHED by CLE 8/28/26 ($1.819M x3 still charged to CLE); signed a DEN two-way 9/18/26, outside the team cap"
 ,NYK,John Konchar,0,free_agent,SG/SF,"waived and stretched by MIN 8/29/26 ($2.06M x3 still charged to MIN); signed an NYK Exhibit 9 camp deal 9/16/26 and was WAIVED 9/30, which cost nobody anything. Then signed with Olympiacos 2026-10-22 and left 2026-11-17 (Hoops Rumors, via Eurohoops); back in the U.S. and unsigned (Hoops Rumors 2026-12-15, Marc Stein)."
@@ -758,11 +758,11 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Graham Ike,0,two_way,C,"GSW TWO-WAY, on the ESPN roster; MISSING from the roster record entirely"
 ,SAC,Leaky Black,0,two_way,SF/SG,"SAC TWO-WAY, on the ESPN roster; MISSING from the roster record entirely, and he was appearing on the free-agent board"
 ,WAS,Reece Beekman,0,free_agent,PG,"WAIVED by WAS from his two-way 2026-12-08 to open the slot for John Ukomadu (Hoops Rumors, 'Wizards To Sign John Ukomadu To Two-Way Deal'; BBRef, 'Ended December 8, 2026'; CBS). PRIOR: WAS two-way signed 2026-10-17. est value $3.4M"
-,LAL,Carson Cooper,0,two_way,C,"LAL TWO-WAY signed 2026-11-10, verified 2026-11-18 from BBRef /contracts/LAL.html payroll notes (Lawson Lovering waived to open the spot). 6-11 center, undrafted out of Michigan State; his earlier MEM two-way of 2026-09-28 ended 2026-11-07 per /contracts/MEM.html, which is why he shows one MEM game and then LAL minutes. MISSING from the roster record entirely, so the board dropped him. $0 because two-ways sit outside the team cap."
+,LAL,Carson Cooper,0,two_way,C,"LAL TWO-WAY signed 2026-11-10, verified 2026-11-18 from BBRef's Lakers contracts page (Lawson Lovering waived to open the spot). 6-11 center, undrafted out of Michigan State; his earlier MEM two-way of 2026-09-28 ended 2026-11-07 per BBRef's Memphis contracts page, which is why he shows one MEM game and then LAL minutes. MISSING from the roster record entirely, so the board dropped him. $0 because two-ways sit outside the team cap."
 ,UTA,Kobe Bufkin,0.0,two_way,SG,"UTA TWO-WAY signed 2026-10-23, verified 2026-11-19 from BBRef's team contract pages' payroll notes; took the slot Hinson vacated. MISSING from the roster record entirely. His listing as unavailable (under contract elsewhere) was removed the same day, because a rostered player cannot also be unavailable."
-,CHI,Orlando Robinson,0,free_agent,C,"WAIVED BY CHI 2026-11-23 (BBRef /leagues/NBA_2027_transactions.html, 'The Chicago Bulls waived Orlando Robinson.'), verified 2026-11-28 from BBRef. Kept as free_agent rather than deleted, matching Tristan Enaruna, so his played games keep their history while the board stops pricing a contract that no longer exists. Was standard $2,125,647 pro-rated from the 2026-11-13 non-guaranteed signing. ALSO UNPINNED from the depth chart, where he held CHI C3. PRIOR NOTE: SIGNED CHI non-guaranteed 2026-11-13, verified 2026-11-19 from BBRef's team contract pages' payroll notes ('Signed non-guaranteed contract November 13, 2026'; italicised cell = BBRef's non-guaranteed marker). MISSING from the roster record entirely. Legitimately absent at the 2026-10-19 round: Exhibit 10 on 09-25, waived 10-17, re-signed 11-13. $2,125,647 is the PRO-RATED cap charge from Nov 13."
-,CLE,Zack Austin,0,two_way,SG,"CLE TWO-WAY signed 2026-11-18, verified 2026-11-28 from BBRef /contracts/CLE.html ('Signed two-way contract November 18, 2026.') and /teams/CLE/2027.html, which lists him SG (TW). ABSENT FROM THIS FILE ENTIRELY until now; he and Riley Minix are the two halves of the same move and the 2026-11-19 sweep caught neither."
-,UTA,Jonas Aidoo,0,two_way,C,"UTA TWO-WAY signed 2026-11-17, verified 2026-11-28 from BBRef /contracts/UTA.html ('Signed two-way contract November 17, 2026.') and /teams/UTA/2027.html, which lists him C (TW). He replaces Trey Alexander, whose deal ended 2026-11-16. The 2026-11-19 sweep named him as STILL OPEN and did not apply it."
+,CHI,Orlando Robinson,0,free_agent,C,"WAIVED BY CHI 2026-11-23 (BBRef's 2026-27 transactions page, 'The Chicago Bulls waived Orlando Robinson.'), verified 2026-11-28 from BBRef. Kept as a free agent rather than removed, matching Tristan Enaruna, so his played games keep their history while the board stops pricing a contract that no longer exists. Was standard $2,125,647 pro-rated from the 2026-11-13 non-guaranteed signing. ALSO UNPINNED from the depth chart, where he held CHI C3. PRIOR NOTE: SIGNED CHI non-guaranteed 2026-11-13, verified 2026-11-19 from BBRef's team contract pages' payroll notes ('Signed non-guaranteed contract November 13, 2026'; BBRef marks non-guaranteed figures in italics). MISSING from the roster record entirely. Legitimately absent at the 2026-10-19 round: Exhibit 10 on 09-25, waived 10-17, re-signed 11-13. $2,125,647 is the PRO-RATED cap charge from Nov 13."
+,CLE,Zack Austin,0,two_way,SG,"CLE TWO-WAY signed 2026-11-18, verified 2026-11-28 from BBRef's Cleveland contracts page ('Signed two-way contract November 18, 2026.') and its 2026-27 Cleveland roster page, which lists him SG (TW). MISSING from the roster record entirely until then; he and Riley Minix are the two halves of the same move and our 2026-11-19 roster check caught neither."
+,UTA,Jonas Aidoo,0,two_way,C,"UTA TWO-WAY signed 2026-11-17, verified 2026-11-28 from BBRef's Utah contracts page ('Signed two-way contract November 17, 2026.') and its 2026-27 Utah roster page, which lists him C (TW). He replaces Trey Alexander, whose deal ended 2026-11-16. Our 2026-11-19 roster check named him as still open and did not apply it."
 ,CHI,Drew Peterson,1.750018,standard,PF,"SIGNED CHI 2026-12-13 (Hoops Rumors, 'Bulls Sign Drew Peterson To Non-Guaranteed Contract'; BBRef, 'Signed 2-yr/$4.5M contract December 13, 2026.'): two years at the minimum, filling CHI's 15th standard spot. 2026-27 is NON-GUARANTEED at $1,750,018, pro-rated from the signing date (BBRef; Fanspo agrees), and becomes guaranteed if he is still under contract through 2027-01-07; 2027-28 is a TEAM OPTION at $2,756,912."
 ,WAS,John Ukomadu,0,two_way,SF,"WAS TWO-WAY signed 2026-12-08 (agreed 12/07; Hoops Rumors citing the NBA transaction log; BBRef, 'Signed two-way contract December 8, 2026'; CBS): a TWO-YEAR two-way (Hoops Rumors' two-way tracker, updated 12-20-26), replacing Reece Beekman."
 ,TOR,Tyreke Key,0,two_way,SG,"TOR TWO-WAY signed 2026-12-19 (Hoops Rumors, 'Raptors Sign Key To Two-Way Deal, Waive McCullar', team-confirmed; CBS), replacing Kevin McCullar Jr. Its length is not reported (no two-year mark on Hoops Rumors' tracker)."

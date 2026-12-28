@@ -284,13 +284,13 @@
 # III, Jaden Bradley, Jalen Slawson and Carter Bryant change position only
 # (position_overrides.csv) and fill in on score around the pins already there.
 team,player,rank,note,when_out,when_active
-MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column. He is OUT, so he sits at the end of the column meanwhile"
-MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who is force-started at 1 as of 2026-10-20; this row read 'starting point guard' before that"
+MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 pin placed him because he had NO score; he now prints the highest in the column. He is OUT, so he sits at the end of the column meanwhile"
+MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who starts at point guard as of 2026-10-20; this note read 'starting point guard' before that"
 MEM,Cedric Coward,1,starting shooting guard
 CHI,Caleb Wilson,1,"starter from opening night: the 2026 No. 4 pick, pinned on 2026-08-23 before he had an NBA score"
 IND,Aaron Nesmith,1,"starter, pinned on 2026-08-23 ahead of Kelly Oubre Jr. despite their close scores then (11.4 vs 12.4); his start follows him to SG while Tyrese Haliburton is out"
 WAS,AJ Dybantsa,1,"starter from opening night: the 2026 No. 1 pick, pinned on 2026-08-23 before he had an NBA score"
-SAC,Darius Acuff Jr.,1,"PG1 as of 2026-11-30 (29.8); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row pinned him because he had NO score; he now prints the highest in the column, so the resort confirms the slot on merit"
+SAC,Darius Acuff Jr.,1,"PG1 as of 2026-11-30 (29.8); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 pin placed him because he had NO score; he now prints the highest in the column, so the resort confirms the slot on merit"
 BKN,Mikel Brown Jr.,1,"force start at PG, 2026-11-30. his position change moves him SG -> PG the same round and a pin follows the player, not the column, so this rank means PG1. Read 'second SG as of 2026-10-24' before this"
 UTA,Darryn Peterson,1,"starter from opening night: the 2026 No. 2 pick, pinned on 2026-08-23 before he had an NBA score, when the automatic rule had him 4th"
 DEN,Christian Braun,1,starting shooting guard; DeRozan is the scorer off the bench
@@ -303,14 +303,14 @@ SAS,Devin Vassell,1,"force start 2026-10-20: at PF, and at SF while De'Aaron Fox
 MIL,Brayden Burries,2,second PG as of 2026-11-23: his position change moves him SG -> PG and the pin follows. Read 'force second SG 2026-10-20' before that
 PHI,Labaron Philon Jr.,3,force third PG 2026-10-20
 BKN,Ben Saraf,3,force third SG 2026-10-20
-LAL,Ziaire Williams,2,"second SF as of 2026-11-30. his position change moves him PF -> SF the same round and a pin follows the player, not the column -- but Matisse Thybulle is ALREADY force-started at SF1, so rank 1 would have been two pins on one slot. The SF-specific force start keeps the slot and this one is revised to 2; Barrett asked for the position, not the start. LAL PF now has no pin at all"
+LAL,Ziaire Williams,2,"second SF as of 2026-11-30. his position change moves him PF -> SF the same round and a pin follows the player, not the column, but Matisse Thybulle is ALREADY force-started at SF1, so rank 1 would have been two pins on one slot. The SF-specific force start keeps the slot and this one is revised to 2; Barrett asked for the position, not the start. LAL PF now has no pin at all"
 BOS,Jordan Walsh,1,"force start at SG, 2026-10-24"
 BOS,Mitchell Robinson,2,"C2 as of 2026-12-10 at Barrett's direction ('Queta over Mitch'); was a force start at C1 from 2026-10-24"
 BKN,Egor Demin,2,"second PG as of 2026-11-30, moved down from the 2026-10-24 force start because Barrett asked for Mikel Brown Jr. to start ahead of him"
 BKN,Nolan Traore,3,"third PG as of 2026-11-30, moved down one when Brown took PG1. He is OUT, so he sits at the end of the column meanwhile, and this rank applies again on his return"
 ATL,Dorian Finney-Smith,3,"third SF, 2026-10-24"
 CHA,Sion James,2,"SG2 as of 2026-11-30 (1.8); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. OVERWRITES the 10/24 force start, because a resort is an instruction about the whole column"
-MIA,Klay Thompson,1,"SF1 as of 2026-11-30 (17.5); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 row called this a force start at SG; his position change moved him SG -> SF on 11-23 and the pin followed, and the resort now confirms the slot on score"
+MIA,Klay Thompson,1,"SF1 as of 2026-11-30 (17.5); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 pin called this a force start at SG; his position change moved him SG -> SF on 11-23 and the pin followed, and the resort now confirms the slot on score"
 MIA,Simone Fontecchio,4,"PF4 as of 2026-11-30 (-0.2); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. Was third from 10/24"
 DEN,Trevon Brazile,2,"second PF, 2026-10-24"
 DEN,Marvin Bagley III,2,"second C, 2026-10-24"
@@ -441,7 +441,7 @@ OKC,Micah Peavy,1,"force start at SF, 2026-11-30 at Barrett's request. Two-way, 
 UTA,Jaxson Hayes,2,"second C as of 2026-11-30 at Barrett's request. UTA C had no pins, so the slot above him is still whatever the automatic rule puts there"
 LAC,Brandon Ingram,1,"force start at SG, 2026-11-30 at Barrett's request. his position change moves him SF -> SG the same round, so this is a new column for him, and Kris Dunn moves from SG1 to 2"
 PHX,Oso Ighodaro,1,"force start at C, 2026-11-30 at Barrett's request. Khaman Maluach moves from the 10/24 C1 force start to 2"
-OKC,Ajay Mitchell,1,"force start at SG, 2026-12-01 at Barrett's request. his position change moved him PG -> SG on 2026-11-30, so this is a new column for him. He prints 22.9, the highest in it, so the resort would have put him first anyway -- but the automatic rule ranks by the larger-sample season, where he also leads at 22.9, and he was only third on arrival because McCain and Wallace were already pinned above him. Jared McCain moves to 2 and Cason Wallace to 3"
+OKC,Ajay Mitchell,1,"force start at SG, 2026-12-01 at Barrett's request. his position change moved him PG -> SG on 2026-11-30, so this is a new column for him. He prints 22.9, the highest in it, so the resort would have put him first anyway, but the automatic rule ranks by the larger-sample season, where he also leads at 22.9, and he was only third on arrival because McCain and Wallace were already pinned above him. Jared McCain moves to 2 and Cason Wallace to 3"
 BOS,Neemias Queta,1,"C1, 2026-12-10 at Barrett's direction ('Queta over Mitch'). Mitchell Robinson's 10/24 force start moves to 2"
 NYK,Josh Hart,1,"SF1, 2026-12-10 at Barrett's direction ('Hart over Shamet'); Landry Shamet fills SF2 on score"
 LAL,Jake LaRavia,1,"start at PF, 2026-12-10 at Barrett's direction ('start Jake over Mamu'); Sandro Mamukelashvili fills PF2"

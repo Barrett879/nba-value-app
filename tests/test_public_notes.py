@@ -10,6 +10,13 @@ notes in a present tense that had expired, Bruce Brown listed as an own free
 agent of both Denver and the Knicks, and the Trade Machine giving no sign that
 Trent cannot be traded until a trade was tried.
 
+After the push, a scan of every string the live page carries found 48 more
+in fields the first version of this file never read: the option chip's and
+the dead-money line's tooltips, 17 pick protections ("This row carries..."),
+and roster notes its case-sensitive pattern missed ("ABSENT FROM THIS FILE",
+"BBRef /contracts/CLE.html", "utils.TWO_WAY_SALARY", "Was HOU/free_agent").
+So the check now reads every field a page prints, ignoring case.
+
 The checks run over EVERY row, so an ordinary transaction (a player traded,
 waived, re-noted) cannot turn them red; where one player's facts are checked,
 he is found by name on any team, and a missing row skips with its reason.
@@ -35,40 +42,68 @@ def _commented(path):
 
 MASTER = list(_commented(ROOT / "data" / "master_roster.csv"))
 PINS = list(_commented(ROOT / "data" / "depth_order.csv"))
+OPTIONS = list(_commented(ROOT / "data" / "option_decisions_2026.csv"))
+DEAD = list(_commented(ROOT / "data" / "dead_money_2026_27.csv"))
+CAPS = list(_commented(ROOT / "data" / "hard_caps_2026_27.csv"))
+UNTRADEABLE = list(_commented(ROOT / "data" / "untradeable_2026_27.csv"))
+PICKS = [dict(pk, team=ab, player=f"{pk.get('year')} round {pk.get('round')}")
+         for ab, t in json.loads((ROOT / "cache" / "pick_ledger.json").read_text(encoding="utf-8"))["teams"].items()
+         for pk in t.get("controls", [])]
 REPO_WORDS = re.compile(
-    r"\b(?:data|cache|scripts|tests|docs|pages|templates)/"      # a repo folder
-    r"|\.(?:csv|json|py|pkl|parquet)\b"                           # a repo file
-    r"|\bbuild_\w+|\bcheck_\w+|\bpcv\b"                           # a script, shorthand
-    r"|\breal_signings\b|\bunavailable_players\b|\bnba_contract\b"
-    r"|<TEAM>|\bthis file\b|\brows? here\b|\bon TEAM only\b"      # internal fields, file talk
-    r"|\bcmpD\b|\borderD\b|\bord\b|\bposition_overrides\b|\bdord\b|\biout\b")
+    r"\b(?:data|cache|scripts|tests|docs|pages|templates)/"            # a repo folder
+    r"|\.(?:csv|json|py|pkl|parquet|html)\b|/contracts/|/teams/|/leagues/"  # a file, a URL path
+    r"|\bbuild_\w+|\bcheck_\w+|\butils\.\w+|\bpcv\b|\bmaster_roster\b"  # code
+    r"|\breal_signings\b|\bunavailable_players\b|\bnba_contract\b|\bamount_M\b|\bsalary_M\b"
+    r"|\b(?:free_agent|two_way|non_guaranteed|team_option|player_option)\b"   # stored kinds
+    r"|\b(?:po|to)_(?:in|out)\b|\bapron[12]\b"
+    r"|<TEAM>|\bthis file\b|\brows? here\b|\bon TEAM only\b"              # file talk
+    r"|\b(?:this|our|an older|older) rows?\b|\bthe [\w-]+ row\b|\bthe \d+/\d+ row\b"
+    r"|\bcmpD\b|\borderD\b|\bord\b|\bposition_overrides\b|\bdord\b|\biout\b",
+    re.I)
+
+# EVERY field a page prints, with where it prints: the Rosters card and its
+# tooltip (notes), the depth card's "Pinned:" tooltip, the option chip's
+# tooltip, the dead-money line and its tooltip, the hard-cap chip's tooltip,
+# the PROT tag's tooltip on a pick, and the Trade Machine's Untradeable badge.
+PUBLIC = [(MASTER, "notes", "roster notes"), (PINS, "note", "depth pins"),
+          (OPTIONS, "note", "option chip"), (DEAD, "notes", "dead-money notes"),
+          (DEAD, "status", "dead-money status"), (CAPS, "trigger", "hard-cap reason"),
+          (UNTRADEABLE, "cite", "untradeable reason"), (PICKS, "protection", "pick protection")]
 
 
-@pytest.mark.parametrize("rows,field,label", [(MASTER, "notes", "master_roster"),
-                                              (PINS, "note", "depth_order")],
-                         ids=["roster-notes", "pin-notes"])
+@pytest.mark.parametrize("rows,field,label", PUBLIC, ids=[p[2] for p in PUBLIC])
 def test_no_public_note_names_the_repo(rows, field, label):
-    bad = [(r["team"], r["player"], REPO_WORDS.findall(r.get(field) or "")) for r in rows
+    assert rows and any(r.get(field) for r in rows), f"{label}: nothing read; the check would pass on nothing"
+    bad = [(r.get("team", ""), r.get("player", ""), REPO_WORDS.findall(r.get(field) or "")) for r in rows
            if REPO_WORDS.search(r.get(field) or "")]
-    assert not bad, f"{label}: a note a visitor reads names repo internals: {bad}"
+    assert not bad, f"{label}: text a visitor reads names repo internals: {bad}"
 
 
 def test_the_check_catches_what_it_is_for():
     """A positive control on planted text, so the test above cannot pass by
-    matching nothing."""
+    matching nothing. Every pattern here once stood in a public note."""
     for planted in ("recorded in data/contract_years_2026_27.csv", "see untradeable_2026_27.csv",
                     "(cache/player_hub_pcv_v2.json)", "est value $2.4M (model pcv)",
                     "build_redraft_pool drops him", "which check_roster_invariants refuses",
                     "the aggregator real_signings cited", "His unavailable_players nba_contract row",
                     "from BBRef /contracts/<TEAM>.html", "MISSING from this file entirely",
-                    "already a free_agent row here", "Row was stale on TEAM only.",
+                    "ABSENT FROM THIS FILE ENTIRELY", "already a free_agent row here", "Row was stale on TEAM only.",
                     "because cmpD sorts on ord, not the printed score", "so orderD places him",
-                    "per position_overrides"):
+                    "per position_overrides", "verified from BBRef /contracts/CLE.html payroll notes",
+                    "his absence from /teams/UTA/2027.html", "(BBRef /leagues/NBA_2027_transactions.html)",
+                    "utils.TWO_WAY_SALARY prices him", "This row had him as a standard contract",
+                    "our row had him on an LAC two-way", "an older row had him on HOU",
+                    "mis-set the hard-cap row to apron1", "The 10/24 row pinned him",
+                    "Was HOU/free_agent.", "leaving him as two_way", "The po_in decision stands",
+                    "the amount_M above", "his master_roster row"):
         assert REPO_WORDS.search(planted), planted
     for clean in ("est value $2.4M (model estimate)", "verified from BBRef's team contract pages",
                   "the Redraft pool keeps him", "MISSING from the roster record entirely",
                   "the automatic order ranks each player by his larger-sample season",
-                  "Coordinates the offense", "his order of play"):
+                  "Coordinates the offense", "his order of play", "verified from BBRef's Cleveland contracts page",
+                  "Previously listed as a Houston free agent", "Kept as a free agent rather than removed",
+                  "the site had him on an LAC two-way", "hard-capped at the first apron",
+                  "The 10/24 pin placed him", "three straight wins in a row", "This listing is ATL's share"):
         assert not REPO_WORDS.search(clean), clean
 
 

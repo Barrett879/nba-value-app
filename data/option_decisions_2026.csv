@@ -38,7 +38,7 @@
 #
 # Add a row when a player in the FA list resolves an option but isn't in real_signings.
 player,decision,figure_M,note
-Kevin Porter Jr.,po_in,5.39,"exercised $5,390,700 player option to stay in Milwaukee, then WAIVED by MIL 10/19/26 at the roster deadline. CLOSED 2026-11-25: he cleared waivers unclaimed about 10/21 and signed with ORLANDO, two years at the veteran minimum with a 2027-28 team option, so MIL keeps the $5,390,700 as dead money and he is NO LONGER available. The po_in decision stands as history; it is not a statement about where he plays. This row exists so the option chip reports what he decided in the 2026 offseason, and the chip must not be read as his current contract -- data/contract_years_2026_27.csv and his master_roster row are what say ORL through 2027-28"
+Kevin Porter Jr.,po_in,5.39,"exercised $5,390,700 player option to stay in Milwaukee, then WAIVED by MIL 10/19/26 at the roster deadline. CLOSED 2026-11-25: he cleared waivers unclaimed about 10/21 and signed with ORLANDO, two years at the veteran minimum with a 2027-28 team option, so MIL keeps the $5,390,700 as dead money and he is NO LONGER available. This chip records his 2026 offseason decision, not his current contract: he is with Orlando through 2027-28"
 De'Anthony Melton,po_out,3.45,declined $3.45M player option with Golden State to enter UFA
 Trae Young,po_out,49.0,declined $49M player option then re-signed 4yr/$212M with Washington
 Isaiah Hartenstein,to_out,28.5,OKC declined his $28.5M team option then re-signed him new 3yr/$75M
@@ -51,7 +51,7 @@ Mouhamed Gueye,to_in,2.41,Atlanta exercised his $2.41M team option for 2026-27
 Karlo Matkovic,to_in,2.3,New Orleans exercised his $2.3M team option for 2026-27
 Craig Porter Jr.,to_in,2.41,Cleveland exercised his $2.41M team option for 2026-27
 Trayce Jackson-Davis,to_in,2.41,Toronto exercised his $2.41M team option for 2026-27
-D'Angelo Russell,po_in,5.97,"exercised his $5,969,250 player option to stay in Washington; reported variously as $5.96M/$5.97M and it is NOT a round $6.0M. Traded to MEM 7/8/26 and waived 9/25/26: the waiver does not undo the exercise and MEM still pays it. Signed with the Shanghai Sharks (CBA) 10/17/26 and parted with them 12/07/26 (Hoops Rumors, via Eurohoops), so since 2026-12-21 unavailable_players.csv has no row for him and he can be signed. re-verified 2026-11-19"
+D'Angelo Russell,po_in,5.97,"exercised his $5,969,250 player option to stay in Washington; reported variously as $5.96M/$5.97M and it is NOT a round $6.0M. Traded to MEM 7/8/26 and waived 9/25/26: the waiver does not undo the exercise and MEM still pays it. Signed with the Shanghai Sharks (CBA) 10/17/26 and parted with them 12/07/26 (Hoops Rumors, via Eurohoops), so from that date he could be signed again. Option re-verified 2026-11-19"
 Kentavious Caldwell-Pope,po_in,21.6,exercised his $21.6M player option to stay with Memphis
 Taurean Prince,po_in,3.82,exercised his $3.82M player option to stay with Milwaukee
 Jericho Sims,po_in,2.8,exercised his $2.8M player option to stay with Milwaukee
@@ -69,7 +69,7 @@ Draymond Green,po_out,27.7,declined his $27.7M player option (Golden State) to e
 Gary Trent Jr.,po_out,3.9,declined his $3.9M player option (Milwaukee) to enter free agency
 James Harden,po_out,42.3,"declined his $42.3M player option (Cleveland) to negotiate a new deal; agreed 8/20/26 and OFFICIALLY signed 9/8/26 (3yr/$96.54M, 2028-29 player option). re-verified 2026-11-19"
 Kevon Looney,to_out,8.0,New Orleans declined his $8M team option; signed LAL 7/12/26 on a 1yr vet min. re-verified 2026-11-19 (the old '-> unrestricted free agent' tail was stale)
-Nicolas Batum,to_out,5.9,"LA Clippers declined his $5,881,680 team option 6/29/26 (BBRef still shows the year as an unexercised team option with $0 remaining guaranteed). He never signed again: RETIRED 2026-09-21 after 18 seasons, so unavailable_players.csv governs his availability, not this file. re-verified 2026-11-19"
+Nicolas Batum,to_out,5.9,"LA Clippers declined his $5,881,680 team option 6/29/26 (BBRef still shows the year as an unexercised team option with $0 remaining guaranteed). He never signed again: RETIRED 2026-09-21 after 18 seasons. Re-verified 2026-11-19"
 Kenrich Williams,to_out,7.2,Oklahoma City declined his $7.16M team option 6/29/26; re-signed OKC 7/6/26 (1yr/$5M). re-verified 2026-11-19
 Julian Phillips,to_out,2.41,Minnesota declined his $2.41M team option; signed a HOU two-way 10/19/26. re-verified 2026-11-19
 Andre Jackson Jr.,to_out,2.4,Milwaukee declined his $2.41M team option -> unrestricted free agent
