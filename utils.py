@@ -4608,6 +4608,47 @@ def signed_through_season(name: str, year: int,
         return False
 
 
+_ROOKIE_DECISIONS: dict = {}
+
+
+def rookie_option_decisions(cur_season: str) -> dict:
+    """{normalize(player): "exercised" | "declined" | "waived"} for the
+    rookie-scale team options on the season AFTER `cur_season`, from
+    data/rookie_option_decisions_<board year>.csv: Hoops Rumors' tracker for
+    that fall's deadline (Nov 2, 2026 for the 2027-28 options), every decision
+    with its source. An absent file changes nothing, so a season nobody has
+    recorded reads exactly as before. Memoized on the file's mtime and size;
+    an unreadable file costs the declines, never the page.
+    """
+    try:
+        board_year = int(str(cur_season)[:4]) + 1
+    except ValueError:
+        return {}
+    path = Path(__file__).parent / "data" / f"rookie_option_decisions_{board_year}.csv"
+    try:
+        st = path.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return {}
+    hit = _ROOKIE_DECISIONS.get(board_year)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    out: dict = {}
+    try:
+        with open(path, newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(l for l in fh if l.strip()
+                                    and not l.lstrip().startswith("#")):
+                nm = (r.get("player") or "").strip()
+                dec = (r.get("decision") or "").strip().lower()
+                if nm and dec:
+                    out[normalize(nm)] = dec
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        logger.warning("rookie_option_decisions unreadable (%s: %s)", type(e).__name__, e)
+        return {}
+    _ROOKIE_DECISIONS[board_year] = (stamp, out)
+    return out
+
+
 def _fa_status_from_sources(name: str, next_contract_str: str, rookie_set: set,
                             cur_season: str, cross_check: bool = True,
                             contract_end_map: dict | None = None) -> str | None:
@@ -4703,6 +4744,13 @@ def _fa_status_from_sources(name: str, next_contract_str: str, rookie_set: set,
         # No feed entry for the player: rookie-scale -> RFA; otherwise cross-check
         # the contract-end scraper for feed-omitted option-holders / signed players.
         if normalize(name) in rookie_set:
+            # A DECLINED rookie-scale option ends the deal before its scale runs
+            # out, and the player reaches UNRESTRICTED free agency (Hoops Rumors'
+            # recap, 2026-11-03). Only a deal that runs its full four years ends
+            # in restricted free agency. Labelled RFA until 2026-12-27: Nikola
+            # Topic and DaRon Holmes II live, AJ Johnson and Pacome Dadiet next.
+            if rookie_option_decisions(cur_season).get(normalize(name)) == "declined":
+                return "UFA"
             return "RFA"
         if cross_check:
             _cs = int(cur_season[:4]) + 1
@@ -9699,20 +9747,82 @@ def apply_contract_override_types(contracts: dict, mark, path=None) -> dict:
     if str(mark) != str(season_to_espn_year(SEASONS[0])):
         return contracts
     ov = contract_override_types(mark, path)
-    if not ov or not contracts:
+    ends = _contract_override_ends(str(mark), str(path or CONTRACT_OVERRIDES))
+    if (not ov and not ends) or not contracts:
         return contracts
-    idx = NameIndex(ov)
     out = None
-    for k, rec in contracts.items():
-        t = idx.get(k)
-        if (t is None or not isinstance(rec, dict)
-                or rec.get("type") in ("rfa", t)
-                or not (rec.get("salary") or 0) > 0):
-            continue
-        if out is None:
-            out = dict(contracts)
-        out[k] = {**rec, "type": t}
+    # A hand-verified row whose deal ENDS before that season drops the record:
+    # the source still prices the year it no longer has. A declined rookie
+    # option keeps its salary on Basketball Reference (AJ Johnson's $5,493,394,
+    # 2026-12-27), and retyping cannot help a row with no flag for the season.
+    # Exact keys only, never NameIndex (this removes, it does not retype), and
+    # every alias key sharing the record goes with it.
+    if ends:
+        gone = {id(contracts[k]) for k in ends if k in contracts}
+        if gone:
+            out = {k: v for k, v in contracts.items() if id(v) not in gone}
+    if ov:
+        idx = NameIndex(ov)
+        for k, rec in list((out if out is not None else contracts).items()):
+            t = idx.get(k)
+            if (t is None or not isinstance(rec, dict)
+                    or rec.get("type") in ("rfa", t)
+                    or not (rec.get("salary") or 0) > 0):
+                continue
+            if out is None:
+                out = dict(contracts)
+            out[k] = {**rec, "type": t}
     return contracts if out is None else out
+
+
+_OVERRIDE_ROWS: dict = {}
+
+
+def _override_rows(path) -> list:
+    """data/contract_years_overrides.csv's data rows, parsed once per (path,
+    mtime, size): get_player_contract_info lays them over one player at a
+    time, so an unmemoized read would open the file once per player on the
+    free-agent pages. Raises what open() and csv raise; callers decide."""
+    p = str(path)
+    st_ = Path(p).stat()
+    stamp = (st_.st_mtime_ns, st_.st_size)
+    hit = _OVERRIDE_ROWS.get(p)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    with open(p, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(l for l in fh if l.strip()
+                                   and not l.lstrip().startswith("#")))
+    _OVERRIDE_ROWS[p] = (stamp, rows)
+    return rows
+
+
+def _contract_override_ends(mark: str, path: str) -> set:
+    """normalize()d names of every current-season row in
+    data/contract_years_overrides.csv whose deal ends BEFORE the season `mark`
+    names ("2027" is 2027-28). Rows pin their season, as
+    scripts/build_contract_years.py reads them, so a row written for an
+    earlier season says nothing. Unreadable or malformed rows are skipped:
+    this runs on the request path, under Next $."""
+    out: set = set()
+    try:
+        start = int(SEASONS[0][:4])
+        rows = _override_rows(path)
+    except FileNotFoundError:
+        return out
+    except (OSError, UnicodeDecodeError, csv.Error, ValueError) as e:
+        logger.warning("contract_years_overrides unreadable (%s: %s); no deal ends dropped",
+                       type(e).__name__, e)
+        return out
+    for r in rows:
+        try:
+            first = int((r.get("seasons") or "").split("|")[0].split(":")[0])
+            end = int((r.get("end_season") or "")[:4])
+        except ValueError:
+            continue
+        name = (r.get("player") or "").strip()
+        if name and first == start and end < int(mark):
+            out.add(normalize(name))
+    return out
 
 
 def apply_contract_end_overrides(contract_end: dict, path=None) -> list:
@@ -9735,23 +9845,34 @@ def apply_contract_end_overrides(contract_end: dict, path=None) -> list:
     """
     start = int(SEASONS[0][:4])
     changed = []
+    # A hand-edited file read by a FATAL nightly step (build_player_hub, 5c):
+    # one bad byte or row must cost that row, never the night (review,
+    # 2026-12-27). Bad rows are skipped and named.
     try:
-        with open(path or CONTRACT_OVERRIDES, newline="", encoding="utf-8") as fh:
-            rows = list(csv.DictReader(l for l in fh if l.strip()
-                                       and not l.lstrip().startswith("#")))
+        rows = _override_rows(path or CONTRACT_OVERRIDES)
     except FileNotFoundError:
+        return changed
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        logger.warning("contract_years_overrides unreadable (%s: %s); contract_end left "
+                       "as scraped", type(e).__name__, e)
         return changed
     for r in rows:
         name = (r.get("player") or "").strip()
         end = (r.get("end_season") or "").strip()
         seasons = [q.split(":", 1)[0] for q in (r.get("seasons") or "").split("|") if ":" in q]
-        if not name or not end or not seasons or int(seasons[0]) != start:
+        try:
+            if not name or not end or not seasons or int(seasons[0]) != start:
+                continue
+            nxt = int(end[:4]) + 1
+            years = int(r.get("years_left") or 0)
+        except ValueError:
+            logger.warning("contract_years_overrides: skipped a row that does not parse: %r",
+                           {k: r.get(k) for k in ("player", "end_season", "seasons", "years_left")})
             continue
-        nxt = int(end[:4]) + 1
         rec = {"end_season": end,
                "last_year_type": (r.get("last_year_type") or "").strip(),
                "signing_season": f"{nxt}-{(nxt + 1) % 100:02d}",
-               "years_remaining": int(r.get("years_left") or 0)}
+               "years_remaining": years}
         key = normalize(name)
         old = contract_end.get(key) or {}
         # The row's team wins, as the rest of the row does, written in the map's
@@ -12237,9 +12358,22 @@ def _scrape_contract_end_years(path) -> dict:
 
 def get_player_contract_info(player_name: str) -> dict | None:
     """Single-player lookup wrapping the bulk fetch. Returns None for
-    free agents (no active multi-year contract on file)."""
+    free agents (no active multi-year contract on file).
+
+    The hand-verified rows of data/contract_years_overrides.csv are laid over
+    the scraped entry (apply_contract_end_overrides, on a one-player copy, so
+    the cached bulk dict is never mutated): the Contract Predictor's "Current
+    deal" line read the raw scrape and still said AJ Johnson's deal ran
+    "through 2027-28 (team option)" after his option was declined, while the
+    player hub, which takes the rows, said 2026-27 (review, 2026-12-27)."""
     try:
-        return fetch_contract_end_years().get(normalize(player_name))
+        key = normalize(player_name)
+        one = {}
+        hit = fetch_contract_end_years().get(key)
+        if hit is not None:
+            one[key] = dict(hit)
+        apply_contract_end_overrides(one)
+        return one.get(key)
     except Exception:
         return None
 

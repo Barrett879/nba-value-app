@@ -1,0 +1,77 @@
+# HoopsValue - rookie-scale TEAM OPTIONS for 2027-28, as decided by the Nov 2, 2026 deadline.
+#
+# Every decision on Hoops Rumors' tracker (59: 48 exercised, 7 declined, 4 voided by
+# a waiver), confirmed by its Nov 3 recap. Read by utils.rookie_option_decisions:
+# a DECLINED option ends the deal before its scale runs out, so the player reaches
+# UNRESTRICTED free agency, and utils.classify_fa_status reads it that way instead
+# of the RFA a rookie-scale deal ending in its fourth year earns. The contract file
+# and data/contract_years_overrides.csv carry what each decision did to the deal;
+# tests/test_rookie_option_decisions.py holds the three files together.
+#
+# Next fall's file is rookie_option_decisions_2028.csv: the loader is keyed to the
+# board year, so this one stops being read when the season flips.
+#
+#   team         = current team (ours); tracker_team = the team that decided
+#   player       = the contract file's spelling
+#   option_year  = third (2025 first-rounders) or fourth (2024 first-rounders)
+#   decision     = exercised | declined | waived
+team,player,option_year,amount,decision,tracker_team,source
+ATL,Asa Newell,third,"$3,560,880",exercised,ATL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BKN,Ben Saraf,third,"$3,172,920",exercised,BKN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BKN,Danny Wolf,third,"$3,081,840",exercised,BKN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BKN,Drake Powell,third,"$3,709,320",exercised,BKN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BKN,Egor Demin,third,"$7,578,240",exercised,BKN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BKN,Nolan Traore,third,"$4,193,040",exercised,BKN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BOS,Baylor Scheierman,fourth,"$4,952,992",exercised,BOS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BOS,Devin Carter,fourth,"$7,370,896",waived,ATL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+BOS,Hugo Gonzalez,third,"$3,062,640",exercised,BOS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHA,Kon Knueppel,third,"$11,017,560",exercised,CHA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHA,Liam McNeeley,third,"$3,040,320",exercised,CHA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHA,Tidjane Salaun,fourth,"$10,445,632",declined,CHA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHI,Matas Buzelis,fourth,"$7,584,283",exercised,CHI,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHI,Noa Essengue,third,"$5,972,760",exercised,CHI,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CHI,Rob Dillingham,fourth,"$8,763,215",waived,CHA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+CLE,Jaylon Tyson,fourth,"$5,641,500",exercised,CLE,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+DAL,Cooper Flagg,third,"$15,208,680",exercised,DAL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+DAL,Walter Clayton Jr.,third,"$4,390,320",waived,MEM,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+DAL,Zaccharie Risacher,fourth,"$17,434,636",exercised,DAL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+DEN,DaRon Holmes II,fourth,"$5,547,137",declined,DEN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+DET,Ron Holland II,fourth,"$11,491,183",exercised,DET,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+HOU,Reed Sheppard,fourth,"$14,041,624",exercised,HOU,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+LAC,Yanic Konan Niederhauser,third,"$3,018,480",exercised,LAC,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MEM,Cedric Coward,third,"$6,286,920",exercised,MEM,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MEM,Zach Edey,fourth,"$8,067,936",exercised,MEM,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MIL,Kasparas Jakucionis,third,"$4,024,440",exercised,MIL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MIL,Kel'el Ware,fourth,"$7,135,992",exercised,MIL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MIN,Cody Williams,fourth,"$7,669,890",declined,MIN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MIN,Joan Beringer,third,"$4,621,200",exercised,MIN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+MIN,Terrence Shannon Jr.,fourth,"$5,054,159",exercised,MIN,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NOP,AJ Johnson,fourth,"$5,493,393",declined,NOP,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NOP,Derik Queen,third,"$5,673,840",exercised,NOP,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NOP,Jeremiah Fears,third,"$8,271,960",exercised,NOP,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NOP,Yves Missi,fourth,"$5,595,827",exercised,NOP,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NYK,Dalton Knecht,fourth,"$6,452,859",waived,LAL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+NYK,Pacome Dadiet,fourth,"$5,373,608",declined,NYK,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+OKC,Jared McCain,fourth,"$6,784,268",exercised,OKC,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+OKC,Nikola Topic,fourth,"$7,482,209",declined,OKC,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+OKC,Nique Clifford,third,"$3,418,800",exercised,SAC,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+OKC,Thomas Sorber,third,"$5,120,400",exercised,OKC,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+ORL,Jase Richardson,third,"$3,282,000",exercised,ORL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+ORL,Tristan Da Silva,fourth,"$6,138,466",exercised,ORL,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+PHI,VJ Edgecombe,third,"$12,219,840",exercised,PHI,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+PHX,Khaman Maluach,third,"$6,617,160",exercised,PHX,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+PHX,Ryan Dunn,fourth,"$5,025,553",exercised,PHX,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+POR,Donovan Clingan,fourth,"$9,550,298",exercised,POR,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+POR,Yang Hansen,third,"$4,864,920",exercised,POR,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+SAS,Carter Bryant,third,"$5,390,640",exercised,SAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+SAS,Dylan Harper,third,"$13,607,760",exercised,SAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+SAS,Stephon Castle,fourth,"$12,670,139",exercised,SAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+TOR,Collin Murray-Boyles,third,"$6,966,000",exercised,TOR,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+TOR,Ja'Kobe Walter,fourth,"$5,870,172",exercised,TOR,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+UTA,Ace Bailey,third,"$9,976,560",exercised,UTA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+UTA,Isaiah Collier,fourth,"$4,988,948",declined,UTA,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+WAS,Alex Sarr,fourth,"$15,611,798",exercised,WAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+WAS,Bub Carrington,fourth,"$7,257,729",exercised,WAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+WAS,Kyshawn George,fourth,"$5,435,892",exercised,WAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+WAS,Tre Johnson,third,"$9,061,680",exercised,WAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html
+WAS,Will Riley,third,"$3,864,000",exercised,WAS,https://www.hoopsrumors.com/2026/09/decisions-on-2027-28-rookie-scale-team-options.html

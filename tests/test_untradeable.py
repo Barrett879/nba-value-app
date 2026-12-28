@@ -60,8 +60,8 @@ def test_the_file_is_tracked_so_it_ships_with_the_code():
     assert tracked == name, f"{name} is not tracked in git; commit it with the code"
 
 
-POR_CITE = ("Signed Dec 25, 2026 for this season only; tradeable Mar 25, after the "
-            "deadline (CBA Art. VII 8(c), 8(d))")
+POR_CITE = ("Signed Dec 25, 2026 for this season only; his three-month wait ends Mar 25, "
+            "after the deadline, so no trade this season (CBA Art. VII 8(c), 8(d))")
 
 
 def test_trent_is_refused_on_portland_not_milwaukee():

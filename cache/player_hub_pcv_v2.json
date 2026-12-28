@@ -4411,10 +4411,10 @@
 "current_team": "CHO"
 },
 "tidjane salaun": {
-"end_season": "2027-28",
-"last_year_type": "team_option",
-"signing_season": "2028-29",
-"years_remaining": 2,
+"end_season": "2026-27",
+"last_year_type": "guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 1,
 "current_team": "CHO"
 },
 "hannes steinbach": {
@@ -4538,7 +4538,7 @@
 },
 "matas buzelis": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "CHI"
@@ -4608,7 +4608,7 @@
 },
 "jaylon tyson": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "CLE"
@@ -4699,7 +4699,7 @@
 },
 "zaccharie risacher": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "DAL"
@@ -5756,7 +5756,7 @@
 },
 "kel'el ware": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "MIL"
@@ -5860,10 +5860,10 @@
 "current_team": "MIN"
 },
 "cody williams": {
-"end_season": "2027-28",
-"last_year_type": "team_option",
-"signing_season": "2028-29",
-"years_remaining": 2,
+"end_season": "2026-27",
+"last_year_type": "guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 1,
 "current_team": "MIN"
 },
 "joan beringer": {
@@ -5889,7 +5889,7 @@
 },
 "terrence shannon jr.": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "MIN"
@@ -6197,7 +6197,7 @@
 },
 "jared mccain": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "OKC"
@@ -6274,7 +6274,7 @@
 },
 "tristan da silva": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "ORL"
@@ -6477,7 +6477,7 @@
 },
 "ryan dunn": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "PHO"
@@ -6561,7 +6561,7 @@
 },
 "donovan clingan": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "POR"
@@ -6987,10 +6987,10 @@
 "current_team": "UTA"
 },
 "isaiah collier": {
-"end_season": "2027-28",
-"last_year_type": "team_option",
-"signing_season": "2028-29",
-"years_remaining": 2,
+"end_season": "2026-27",
+"last_year_type": "guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 1,
 "current_team": "UTA"
 },
 "cam thomas": {
@@ -7030,7 +7030,7 @@
 },
 "alex sarr": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "WAS"
@@ -7072,7 +7072,7 @@
 },
 "bub carrington": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "WAS"
@@ -7086,7 +7086,7 @@
 },
 "kyshawn george": {
 "end_season": "2027-28",
-"last_year_type": "team_option",
+"last_year_type": "guaranteed",
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "WAS"
@@ -7104,6 +7104,20 @@
 "signing_season": "2027-28",
 "years_remaining": 1,
 "current_team": "WAS"
+},
+"ron holland ii": {
+"end_season": "2027-28",
+"last_year_type": "guaranteed",
+"signing_season": "2028-29",
+"years_remaining": 2,
+"current_team": "DET"
+},
+"gary trent jr.": {
+"end_season": "2026-27",
+"last_year_type": "non_guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 1,
+"current_team": "POR"
 }
 }
 }

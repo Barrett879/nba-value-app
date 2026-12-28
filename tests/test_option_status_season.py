@@ -363,9 +363,18 @@ def test_a_rookie_scale_option_year_is_suppressed_unless_asked_for(flags, feed, 
     rookie_opts = [n for n in rookies
                    if flags.get(n, {}).get(str(BOARD_YEAR)) in ("P", "T", "M")
                    and n in display]
-    assert len(rookie_opts) >= 10, (
-        f"only {len(rookie_opts)} rookie-scale players hold a {UPCOMING} option; "
-        f"this test is not exercising the checkbox")
+    # Real data can hold NONE: once the fall deadline passes, every rookie-scale
+    # option on the board year is decided (data/rookie_option_decisions_2027.csv,
+    # all 59 applied on 2026-12-27), so this used to demand ten and now finds
+    # zero. The checkbox is exercised on a PLANTED rookie whose served Next $
+    # string reads as a team option, through the same production classifier.
+    planted = "Planted Rookie Option"
+    pfeed = {normalize(planted): {"salary": 5_000_000.0, "type": "team_option"}}
+    prookies = set(rookies) | {normalize(planted)}
+    assert _status(planted, pfeed, ends, prookies, include_rookie=False) is None, (
+        "a rookie-scale option year shows with the box unticked")
+    assert _status(planted, pfeed, ends, prookies, include_rookie=True) == "Team Option", (
+        "ticking 'Include rookie-scale options' does not bring a rookie option back")
 
     shown = [display[n] for n in rookie_opts
              if _status(display[n], feed, ends, rookies, include_rookie=False) is not None]

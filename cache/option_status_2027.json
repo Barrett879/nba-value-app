@@ -17,11 +17,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "alex sarr": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "alijah martin": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -52,11 +47,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "bub carrington": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "buddy hield": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -64,11 +54,6 @@
   },
   "caleb martin": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "cody williams": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -97,11 +82,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "donovan clingan": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "dru smith": {
    "type": "team_option",
    "end_season": "2027-28",
@@ -114,11 +94,6 @@
   },
   "grayson allen": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "isaiah collier": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -139,11 +114,6 @@
   },
   "jalen green": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "jared mccain": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -168,11 +138,6 @@
    "source": "contract_end"
   },
   "jaylin williams": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "jaylon tyson": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -227,11 +192,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "kel'el ware": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "kevin durant": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -252,11 +212,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "kyshawn george": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "lebron james": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -274,11 +229,6 @@
   },
   "marcus smart": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "matas buzelis": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
@@ -317,11 +267,6 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "ryan dunn": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "ryan rollins": {
    "type": "player_option",
    "end_season": "2027-28",
@@ -337,22 +282,12 @@
    "end_season": "2027-28",
    "source": "contract_end"
   },
-  "tidjane salaun": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
   "tre jones": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },
   "tre mann": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "tristan da silva": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -368,11 +303,6 @@
    "source": "contract_end"
   },
   "vit krejci": {
-   "type": "team_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "zaccharie risacher": {
    "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
@@ -399,11 +329,6 @@
   },
   "bobby portis": {
    "type": "player_option",
-   "end_season": "2027-28",
-   "source": "contract_end"
-  },
-  "terrence shannon jr.": {
-   "type": "team_option",
    "end_season": "2027-28",
    "source": "contract_end"
   },

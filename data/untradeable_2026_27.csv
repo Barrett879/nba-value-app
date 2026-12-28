@@ -40,4 +40,4 @@
 # same change. SEASON FILE: the 2027-28 list is a new file, with
 # utils.UNTRADEABLE_CSV pointed at it (docs/season_rollover.md step 4).
 player,team,cite,source
-Gary Trent Jr.,POR,"Signed Dec 25, 2026 for this season only; tradeable Mar 25, after the deadline (CBA Art. VII 8(c), 8(d))",https://www.hoopsrumors.com/2026/12/gary-trent-jr-to-sign-with-blazers-after-being-cut-by-bucks.html
+Gary Trent Jr.,POR,"Signed Dec 25, 2026 for this season only; his three-month wait ends Mar 25, after the deadline, so no trade this season (CBA Art. VII 8(c), 8(d))",https://www.hoopsrumors.com/2026/12/gary-trent-jr-to-sign-with-blazers-after-being-cut-by-bucks.html

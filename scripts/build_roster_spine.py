@@ -122,6 +122,32 @@ def _arrival_role(signed: dict, abbr: str, key: str) -> str:
     return "Re-sign" if t == "resign" else "New signing" if t else "Under contract"
 
 
+def filed_teams(rows) -> dict:
+    """{hard key: team} for EVERY master_roster row with a name, any kind: a
+    free_agent row is a fact too, newer than an offseason "unsigned" claim."""
+    out: dict = {}
+    for r in rows:
+        nm = (r.get("player") or "").strip()
+        if nm and nm != "player":
+            out[_hard(nm)] = (r.get("team") or "").strip()
+    return out
+
+
+def unsigned_still_true(abbr: str, name: str, seen, gone, filed: dict) -> bool:
+    """Whether "still unsigned" is still true of `name` on team `abbr`.
+
+    False once he is rostered anywhere (`seen`), out of the league (`gone`), or
+    filed by the master roster under ANOTHER team in any kind. Bruce Brown sat
+    in Denver's offseason list after a Knicks camp deal that left only a
+    Knicks free_agent row, so a rostered-only check kept him, and /Rosters
+    listed him as an own free agent of both teams (2026-12-27). A free_agent
+    row under the SAME team says nothing new."""
+    key = _hard(name or "")
+    if key in seen or gone.get(name or "") is not None:
+        return False
+    return filed.get(key) in (None, "", abbr)
+
+
 def main() -> int:
     if not ROS.exists():
         raise SystemExit(
@@ -289,18 +315,11 @@ def main() -> int:
     # free_agent row, not rostered, so the rostered-only check above never
     # dropped him, and /Rosters listed him as an own free agent of BOTH teams
     # (found 2026-12-27).
-    filed: dict[str, str] = {}
-    for r in _rows(MASTER):
-        nm = (r.get("player") or "").strip()
-        if nm and nm != "player":
-            filed[_hard(nm)] = (r.get("team") or "").strip()
+    filed = filed_teams(_rows(MASTER))
 
     def still_unsigned(abbr: str, u: dict) -> bool:
         """ONE rule for both the filter below and the dropped-names report."""
-        key = _hard(u.get("n", ""))
-        if key in seen or gone.get(u.get("n", "")) is not None:
-            return False
-        return filed.get(key) in (None, "", abbr)
+        return unsigned_still_true(abbr, u.get("n", ""), seen, gone, filed)
 
     dropped_unsigned = []
     for _a, _t in old_teams.items():
