@@ -1,0 +1,20 @@
+{
+ "aliases": 5,
+ "artifact": "next_contracts_2027_v7_r72.pkl",
+ "built_at": "2026-12-27T22:41:08",
+ "data_rev": "r72",
+ "describes": "2027-28",
+ "entries": 336,
+ "espn_year": 2027,
+ "keys": 341,
+ "overridden": 55,
+ "rfa_carried": 20,
+ "season": "2026-27",
+ "source": "Basketball Reference /contracts/players.html",
+ "types": {
+  "guaranteed": 242,
+  "player_option": 38,
+  "rfa": 20,
+  "team_option": 36
+ }
+}

@@ -4043,6 +4043,14 @@
 "high_M": 19.2,
 "is_max": false,
 "max_pct": 0.3
+},
+"rafael castro": {
+"player": "Rafael Castro",
+"pcv_M": 3.3,
+"low_M": 0.5,
+"high_M": 6.0,
+"is_max": false,
+"max_pct": 0.25
 }
 },
 "contract_end": {
@@ -5712,6 +5720,13 @@
 "years_remaining": 1,
 "current_team": "MIL"
 },
+"gary trent jr.": {
+"end_season": "2026-27",
+"last_year_type": "non_guaranteed",
+"signing_season": "2027-28",
+"years_remaining": 1,
+"current_team": "POR"
+},
 "caris levert": {
 "end_season": "2026-27",
 "last_year_type": "guaranteed",
@@ -7111,13 +7126,6 @@
 "signing_season": "2028-29",
 "years_remaining": 2,
 "current_team": "DET"
-},
-"gary trent jr.": {
-"end_season": "2026-27",
-"last_year_type": "non_guaranteed",
-"signing_season": "2027-28",
-"years_remaining": 1,
-"current_team": "POR"
 }
 }
 }
