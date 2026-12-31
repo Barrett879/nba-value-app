@@ -1,4 +1,9 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-31, second edit: DEN waived DeMar DeRozan on 12/28 in a mutual release
+# (Nuggets release; Hoops Rumors). He gave up the rest of his minimum salary, so DEN owes
+# only what he earned (about $1.6M per Hoops Rumors) and, as for Mason Plumlee, no
+# dead-money row is recorded. Waivers ended 12/30, no claim reported by 12/31. His row is
+# now a DEN free_agent row; DEN carries 14 standard contracts. Nothing else re-checked.
 # Edited 2026-12-31: the Anthony Davis trade, AGREED 12/29 and NOT YET OFFICIAL (Hoops
 # Rumors 12/29, reporting Shams Charania; CBS: the paperwork takes a few days). GSW gets
 # Davis; WAS gets Draymond Green, Kristaps Porzingis, Moses Moody and GSW's unprotected 2032
@@ -258,7 +263,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,DEN,Christian Braun,21.55,standard,SG/SF,5yr/$125M rookie extension (fall 2025) begins 2026-27
 ,DEN,Derrick Jones Jr.,10.828407,standard,PF/SF,"acquired from LAC with Rui Hachimura and Kris Dunn in the Gordon trade (official 12/16/26, Hoops Rumors); final year of 3yr/$30M. $10,828,407 is the DEN cap hit: $10,476,190 plus a $352,217 trade bonus (5%, all on this expiring season). The $352,217 is COMPUTED (5% of $10,476,190 over 117 of 174 days, from the 12/16 official date) and is the bonus Denver's $1,464,830 Gordon exception requires; Fanspo prints $349,206, prorated from 12/17. The board and his player page price him from ESPN's feed at $10,476,190, without the bonus."
 ,DEN,Spencer Jones,6,standard,PF/SF,"RFA: signed 2yr $11.75M offer sheet with OKC (taxpayer MLE); DEN matched 7/27/26; $6M / $5.75M fully gtd"
-,DEN,DeMar DeRozan,2.45,standard,SG/SF,"officially signed 9/8/26 (agreed 8/21): 1yr vet min ($3.88M actual, $2.45M cap hit; second-apron DEN limited to the minimum); SAC waived and stretched him"
+,DEN,DeMar DeRozan,0,free_agent,SG/SF,"WAIVED by DEN 2026-12-28 in a mutual release (Nuggets release; Hoops Rumors, 'Nuggets Waive DeMar DeRozan'). He gave up the rest of his minimum salary (Hoops Rumors), so DEN owes only what he earned, about $1.6M, and no dead-money charge is recorded for it, as for Mason Plumlee. Waivers ended 12/30 with no claim reported as of 12/31. PRIOR: signed DEN 9/8/26, 1yr vet min ($3.88M actual, $2.45M cap hit); SAC waived and stretched him. est value $9.6M"
 ,DEN,Julian Strawther,4.83,standard,SF/PF,Final rookie-scale year (RFA 2027)
 ,DEN,DaRon Holmes II,3.37,standard,PF/C,"Year 3 rookie scale (2024 No. 22); 2027-28 team option declined by the 11/2/26 deadline (Hoops Rumors), so an unrestricted free agent in 2027"
 ,DEN,Tyus Jones,2.45,standard,PG,"Re-signed 1yr July 2, 2026 (vet min; joined DEN Mar 2026 after DAL waiver); cap hit is 2-yr-min charge, base $3.88M"
