@@ -22,6 +22,9 @@
 # trade's row; when he is waived or leaves, delete it. tests/test_aggregation_wait.py
 # fails at once on a stale or malformed row, and on a trade master_roster's notes
 # record with no row here.
+# 2026-12-31: the four Anthony Davis trade rows carry the AGREED date, 2026-12-29: the trade
+# is not yet official and was entered early at Barrett's request. Replace the date with the
+# league's processing date when it is. Either way the freeze runs past the deadline.
 player,team,acquired,from,via,source
 Nique Clifford,OKC,2026-11-08,SAC,exception,"BBRef /contracts/OKC.html payroll notes (Traded from SAC to OKC November 2026); Hoops Rumors, Kings Trade Nique Clifford To Thunder"
 Dejounte Murray,PHX,2026-12-03,NOP,exception,"Hoops Rumors 2026-12-03: official, Pelicans press release"
@@ -35,3 +38,7 @@ Zeke Nnaji,LAC,2026-12-16,DEN,exception,"Hoops Rumors 2026-12-17: official late 
 Rui Hachimura,DEN,2026-12-16,LAC,exception,"Hoops Rumors 2026-12-17: official late 12/16, both teams' press releases; CBS and SI date it 12/16 (SI: league sources); BBRef dates it 12/17"
 Derrick Jones Jr.,DEN,2026-12-16,LAC,exception,"Hoops Rumors 2026-12-17: official late 12/16, both teams' press releases; CBS and SI date it 12/16 (SI: league sources); BBRef dates it 12/17"
 Kris Dunn,DEN,2026-12-16,LAC,exception,"Hoops Rumors 2026-12-17: official late 12/16, both teams' press releases; CBS and SI date it 12/16 (SI: league sources); BBRef dates it 12/17"
+Anthony Davis,GSW,2026-12-29,WAS,exception,"AGREED 2026-12-29 (Hoops Rumors 2026-12-29, 'Wizards To Trade Anthony Davis To Warriors' (https://www.hoopsrumors.com/2026/12/wizards-to-trade-anthony-davis-to-warriors.html), reporting Shams Charania; CBS Sports trade grades); NOT YET OFFICIAL on 2026-12-31, entered early at Barrett's request: replace the date with the league's processing date"
+Draymond Green,WAS,2026-12-29,GSW,exception,"AGREED 2026-12-29 (Hoops Rumors 2026-12-29, 'Wizards To Trade Anthony Davis To Warriors' (https://www.hoopsrumors.com/2026/12/wizards-to-trade-anthony-davis-to-warriors.html), reporting Shams Charania; CBS Sports trade grades); NOT YET OFFICIAL on 2026-12-31, entered early at Barrett's request: replace the date with the league's processing date"
+Kristaps Porzingis,WAS,2026-12-29,GSW,exception,"AGREED 2026-12-29 (Hoops Rumors 2026-12-29, 'Wizards To Trade Anthony Davis To Warriors' (https://www.hoopsrumors.com/2026/12/wizards-to-trade-anthony-davis-to-warriors.html), reporting Shams Charania; CBS Sports trade grades); NOT YET OFFICIAL on 2026-12-31, entered early at Barrett's request: replace the date with the league's processing date"
+Moses Moody,WAS,2026-12-29,GSW,exception,"AGREED 2026-12-29 (Hoops Rumors 2026-12-29, 'Wizards To Trade Anthony Davis To Warriors' (https://www.hoopsrumors.com/2026/12/wizards-to-trade-anthony-davis-to-warriors.html), reporting Shams Charania; CBS Sports trade grades); NOT YET OFFICIAL on 2026-12-31, entered early at Barrett's request: replace the date with the league's processing date"

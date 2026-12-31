@@ -283,6 +283,14 @@
 # and Matkovic's names his new one. Aaron Wiggins, Corey Kispert, Trey Murphy
 # III, Jaden Bradley, Jalen Slawson and Carter Bryant change position only
 # (position_overrides.csv) and fill in on score around the pins already there.
+# 2026-12-31, the Anthony Davis trade (agreed 12/29, entered before it is official at
+# Barrett's request): Davis's WAS PF1 pin and Draymond Green's GSW start at C while Stephen
+# Curry is active are removed with the players. WAS PF keeps Will Riley 2, Khris Middleton 3
+# and Anthony Gill 4; slot 1 is free and Green, the only unpinned WAS PF, fills it (9.73 on
+# the r74 board, above Riley's 4.65), so the column still reads in printed-score order. No
+# pin is added for him. At GSW, Davis (35.80) leads PF on score and Charles Bassey (13.19)
+# leads C, with no new pins. Porzingis and Moody have no 2026-27 score and stay unpinned.
+# This removes the file's only when_active row; the rule stays, tested on a planted row.
 team,player,rank,note,when_out,when_active
 MEM,Cameron Boozer,1,"PF1 as of 2026-11-30 (26.3); set by printed Barrett Score as read off the live render on 2026-11-30, the same convention as the 11-23 batches. The 10/24 pin placed him because he had NO score; he now prints the highest in the column. He is OUT, so he sits at the end of the column meanwhile"
 MEM,Scotty Pippen Jr.,2,"second point guard behind Ty Jerome, who starts at point guard as of 2026-10-20; this note read 'starting point guard' before that"
@@ -449,7 +457,6 @@ MEM,Zach Edey,1,"C1, 2026-12-10 at Barrett's direction ('EDEY OVER STEWART'); Is
 DEN,Cameron Johnson,1,"force start at SF, 2026-12-21 at Barrett's request"
 OKC,Isaiah Hartenstein,1,"force start at C, 2026-12-21 at Barrett's request"
 POR,Sidy Cissoko,1,"starts at SG over Jrue Holiday while Damian Lillard is out, 2026-12-21 at Barrett's request",Damian Lillard,
-GSW,Draymond Green,1,"starts at C while Stephen Curry is active, 2026-12-21 at Barrett's request",,Stephen Curry
 PHX,Dejounte Murray,1,"force start at PG, 2026-12-21 at Barrett's request"
 MEM,Scotty Pippen Jr.,1,"starts at PG while Ty Jerome is out, 2026-12-21 at Barrett's request",Ty Jerome,
 BKN,Egor Demin,1,"starts at PG over Jordan Poole while Mikel Brown Jr. is out, 2026-12-21 at Barrett's request",Mikel Brown Jr.,
@@ -483,7 +490,6 @@ CHI,Matas Buzelis,1,"SF1 as of 2026-12-27 (21.3); set by printed Barrett Score a
 CHI,Isaac Okoro,2,"SF2 as of 2026-12-27 (7.9); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
 CHI,Leonard Miller,3,"SF3 as of 2026-12-27 (5.0); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
 CHI,Dailyn Swain,4,"SF4 as of 2026-12-27 (0.6); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
-WAS,Anthony Davis,1,"PF1 as of 2026-12-27 (36.8); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
 WAS,Will Riley,2,"PF2 as of 2026-12-27 (4.6); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
 WAS,Khris Middleton,3,"PF3 as of 2026-12-27 (0.8); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"
 WAS,Anthony Gill,4,"PF4 as of 2026-12-27 (-0.3); set by printed Barrett Score as read off the live render on 2026-12-27, the same convention as the 11-23 batches; the column is frozen in that order because the automatic order ranks each player by his larger-sample season, not the printed score"

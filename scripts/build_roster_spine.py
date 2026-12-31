@@ -281,14 +281,20 @@ def main() -> int:
         raise SystemExit(
             f"REFUSING: master_roster yields {len(by_team)} teams, not "
             f"{MIN_TEAMS}: {sorted(by_team)}. Nothing written.")
-    bad, at_floor = {}, {}
+    bad, at_floor, allowed_over = {}, {}, {}
     for abbr, members in by_team.items():
         n_std = sum(1 for _, k, _ in members if k == "standard")
         n_tw = sum(1 for _, k, _ in members if k == "two_way")
-        if n_std > MAX_STANDARD or n_std < HARD_MIN_STANDARD or n_tw > MAX_TWO_WAY:
+        # 15, or a dated utils.ROSTER_LIMIT_ALLOWANCES number (a reported trade
+        # waiting on the team's own cuts); the same rule check_roster_invariants
+        # applies, so the two cannot disagree about a roster.
+        cap = utils.roster_max_standard(abbr)
+        if n_std > cap or n_std < HARD_MIN_STANDARD or n_tw > MAX_TWO_WAY:
             bad[abbr] = f"{n_std} standard + {n_tw} two-way"
         elif n_std < WARN_STANDARD:
             at_floor[abbr] = n_std
+        if MAX_STANDARD < n_std <= cap:
+            allowed_over[abbr] = n_std
     if bad:
         raise SystemExit(
             f"REFUSING: {len(bad)} team(s) over {MAX_STANDARD} standard, below "
@@ -331,6 +337,10 @@ def main() -> int:
     if at_floor:
         print(f"  WARNING at the temporary {HARD_MIN_STANDARD}-man floor, legal "
               f"for two weeks: {at_floor}")
+    for abbr, n in sorted(allowed_over.items()):
+        a = utils.ROSTER_LIMIT_ALLOWANCES[abbr]
+        print(f"  WARNING {abbr} carries {n} standard contracts, over {MAX_STANDARD}, "
+              f"allowed until {a['until']}: {a['why']}")
     teams, carried, derived, moved = {}, 0, 0, []
     for abbr in sorted(by_team):
         players = []

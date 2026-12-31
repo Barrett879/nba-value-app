@@ -220,14 +220,61 @@ def test_no_duplicate_players(spine):
 
 
 def test_roster_shape_invariants(spine, master):
+    """13 (legal for two weeks; the builder warns) to 15 standard, or up to a
+    dated utils.ROSTER_LIMIT_ALLOWANCES number while that entry runs, the one
+    rule the builder and check_roster_invariants apply too."""
+    from utils import roster_max_standard
     assert len(spine["teams"]) == 30, len(spine["teams"])
     bad = {}
     for a, t in spine["teams"].items():
         ks = [master.get(_hard(p["n"]), (None, None, None))[1] for p in t["players"]]
         n_std, n_tw = ks.count("standard"), ks.count("two_way")
-        if not (14 <= n_std <= 15) or n_tw > 3:
+        if not (13 <= n_std <= roster_max_standard(a)) or n_tw > 3:
             bad[a] = f"{n_std} standard + {n_tw} two-way"
     assert not bad, bad
+
+
+# ── the dated over-the-limit allowance (2026-12-31, the Anthony Davis trade) ──
+
+def test_an_allowance_holds_through_its_last_day_and_not_after():
+    """Pinned days, never the wall clock: 17 for WAS through 2027-01-14, 15 from
+    the 15th, and 15 for every team without an entry on any day."""
+    import utils
+    saved = dict(utils.ROSTER_LIMIT_ALLOWANCES)
+    try:
+        utils.ROSTER_LIMIT_ALLOWANCES.clear()
+        utils.ROSTER_LIMIT_ALLOWANCES["AAA"] = {"max_standard": 17, "until": "2027-01-14",
+                                               "why": "planted"}
+        assert utils.roster_max_standard("AAA", dt.date(2027, 1, 14)) == 17
+        assert utils.roster_max_standard("AAA", dt.date(2026, 12, 31)) == 17
+        assert utils.roster_max_standard("AAA", dt.date(2027, 1, 15)) == 15
+        assert utils.roster_max_standard("BBB", dt.date(2027, 1, 1)) == 15
+    finally:
+        utils.ROSTER_LIMIT_ALLOWANCES.clear()
+        utils.ROSTER_LIMIT_ALLOWANCES.update(saved)
+
+
+def test_every_allowance_is_dated_bounded_and_explained():
+    """An entry is a named number over 15, an ISO last day, and a reason, never
+    an open-ended exemption: a team the file has forgotten goes back to 15."""
+    import utils
+    for team, a in utils.ROSTER_LIMIT_ALLOWANCES.items():
+        assert re.fullmatch(r"[A-Z]{3}", team), team
+        assert 15 < int(a["max_standard"]) <= 18, (team, a)
+        assert dt.date.fromisoformat(a["until"]).isoformat() == a["until"], (team, a)
+        assert a["why"].strip(), team
+
+
+def test_the_builder_and_the_check_apply_the_one_rule():
+    """Both read utils.roster_max_standard; neither compares to a bare 15 for the
+    upper bound any more (a second copy is how the two would come to disagree)."""
+    for rel in ("scripts/build_roster_spine.py", "scripts/check_roster_invariants.py"):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        assert "roster_max_standard(" in src, rel
+    spine_src = (ROOT / "scripts" / "build_roster_spine.py").read_text(encoding="utf-8")
+    assert "n_std > MAX_STANDARD" not in spine_src
+    check_src = (ROOT / "scripts" / "check_roster_invariants.py").read_text(encoding="utf-8")
+    assert "std[t] > MAX_STD}" not in check_src
 
 
 def test_unsigned_never_names_a_rostered_player(spine, master):

@@ -32,6 +32,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+# Every test below that reads utils imports it inside the test. Without this
+# line they passed only when an earlier test file had put the repo on sys.path,
+# so this file run alone failed 31 of them (found 2026-12-31).
+sys.path.insert(0, str(ROOT))
 TPL = ROOT / "templates" / "rosters.html"
 PINS = ROOT / "data" / "depth_order.csv"
 POSOV = ROOT / "data" / "position_overrides.csv"
@@ -582,9 +586,9 @@ def test_the_west_batch_positions(posov, player, pos):
 @pytest.mark.parametrize("player,row", [
     # "if Lillard is out move Sidy Cissoko to SG/SF"
     ("Sidy Cissoko", ("SF/SG", "SG/SF", "Damian Lillard")),
-    # "when Steph Curry is active make Draymond Green a C/PF": the file keys a
-    # swap to an ABSENCE, so C/PF is his normal position and PF/C the alt
-    ("Draymond Green", ("C/PF", "PF/C", "Stephen Curry")),
+    # Draymond Green's row ("when Steph Curry is active make Draymond Green a
+    # C/PF") left with him in the Anthony Davis trade, 2026-12-31: see
+    # test_draymonds_curry_rows_left_gsw_with_him
 ])
 def test_the_west_batch_conditional_positions(player, row):
     r = {x["player"]: x for x in _commented(POSOV)}[player]
@@ -672,7 +676,6 @@ def test_the_resorted_columns_render_in_printed_score_order(pins, tmp_path):
 
 @pytest.mark.parametrize("team,player,want", [
     ("POR", "Sidy Cissoko", (1, "Damian Lillard", "")),
-    ("GSW", "Draymond Green", (1, "", "Stephen Curry")),
     ("MEM", "Scotty Pippen Jr.", (1, "Ty Jerome", "")),
 ])
 def test_the_west_batch_conditional_pins(cond_pins, team, player, want):
@@ -698,8 +701,6 @@ def _rank_of(out_names, team, player):
     ({"Ty Jerome"}, "MEM", "Scotty Pippen Jr.", 1),
     (set(), "POR", "Sidy Cissoko", None),
     ({"Damian Lillard"}, "POR", "Sidy Cissoko", 1),
-    (set(), "GSW", "Draymond Green", 1),
-    ({"Stephen Curry"}, "GSW", "Draymond Green", None),
     ({"Stephen Curry", "Ty Jerome", "Damian Lillard"}, "DEN", "Cameron Johnson", 1),
 ])
 def test_a_conditional_pin_follows_its_teammate(out, team, player, rank):
@@ -760,16 +761,37 @@ def test_cissoko_starts_over_holiday_while_lillard_is_out(tmp_path):
         "Sidy Cissoko", "Jrue Holiday", "John Tonje", "Damian Lillard"]
 
 
-def test_draymond_starts_at_center_while_curry_is_active(tmp_path):
+def test_draymonds_curry_rows_left_gsw_with_him(posov, pins, cond_pins):
+    """The Anthony Davis trade (agreed 2026-12-29, entered 2026-12-31 before
+    it is official, at Barrett's request) sends Draymond Green to WAS. His position row (C/PF, PF/C while Curry is
+    out) and his start at C while Curry is active were Barrett's GSW directions,
+    keyed to Curry, so both left with him; at WAS he reads his roster PF/C."""
+    assert "Draymond Green" not in posov
+    assert not [k for k in list(pins) + list(cond_pins) if k[1] == "Draymond Green"]
+
+
+def test_after_the_davis_trade_gsw_centers_go_by_score(tmp_path):
+    """With Green's conditional start gone, Golden State's centres carry no pin
+    and order by score (r74 board: Bassey 13.19, Horford 3.87)."""
     from utils import NameIndex
     pins = _real_pins(set()).get("GSW") or NameIndex()
-    hit = pins.get("Draymond Green")
-    col = [P("Charles Bassey", ord=13.3, gp=20),
-           P("Draymond Green", ord=10.3, dord=hit[0] if hit else None, gp=20),
-           P("Al Horford", ord=4.4, gp=20),
-           P("Kristaps Porzingis", ord=15.3, iout=True, gp=3)]
-    assert run_order(col, tmp_path) == [
-        "Draymond Green", "Charles Bassey", "Al Horford", "Kristaps Porzingis"]
+    assert pins.get("Charles Bassey") is None and pins.get("Al Horford") is None
+    col = [P("Al Horford", ord=3.87, gp=29), P("Charles Bassey", ord=13.19, gp=32)]
+    assert run_order(col, tmp_path) == ["Charles Bassey", "Al Horford"]
+
+
+@pytest.mark.parametrize("out,rank", [(set(), 1), ({"Planted Star"}, None),
+                                      ({"Someone Else"}, 1)])
+def test_a_when_active_pin_holds_only_while_its_teammate_plays(out, rank):
+    """The file's only when_active row (Green's) left with him in the Davis
+    trade, so the rule is driven both ways on a planted row: pinned while the
+    named teammate plays, no pin while he is OUT, and nobody else's absence
+    matters."""
+    from utils import NameIndex, depth_pins
+    row = {"team": "AAA", "player": "Planted Big", "rank": "1", "note": "",
+           "when_out": "", "when_active": "Planted Star"}
+    hit = (depth_pins([row], lambda n: n in out).get("AAA") or NameIndex()).get("Planted Big")
+    assert (hit[0] if hit else None) == rank
 
 
 # ── the 2026-12-21 East batch ────────────────────────────────────────────────
@@ -931,7 +953,6 @@ def test_the_1227_conditional_positions(player, row):
 
 RESORTED_1227 = [
     ("CHI", "SF", ["Matas Buzelis", "Isaac Okoro", "Leonard Miller", "Dailyn Swain"]),
-    ("WAS", "PF", ["Anthony Davis", "Will Riley", "Khris Middleton", "Anthony Gill"]),
     ("DEN", "PG", ["Jamal Murray", "Kris Dunn", "Ryan Nembhard", "Tyus Jones"]),
     ("MIN", "C", ["Rudy Gobert", "Joan Beringer", "Johni Broome", "Rocco Zikarsky"]),
 ]
@@ -951,15 +972,11 @@ def test_the_1227_resorts_render_in_printed_score_order(pins, tmp_path):
     (4.6) sat last at WAS PF behind Middleton (0.8) and Gill (-0.3); Tyus
     Jones (-2.5) held DEN PG2 on a force order from 2026-10-20; Zikarsky
     (-1.0) sat above Broome (-0.2) at MIN C; and at CHI SF the 11-23 pins held
-    Okoro, Miller and Swain above Buzelis (21.3), who had none."""
+    Okoro, Miller and Swain above Buzelis (21.3), who had none. WAS PF lost
+    its PF1 (Davis) in the Davis trade on 2026-12-31: see
+    test_after_the_davis_trade_was_pf_keeps_its_pins_and_green_fills_slot_one."""
     def d(team, n):
         return pins.get((team, n))
-    was = [P("Anthony Davis", ord=36.8, dord=d("WAS", "Anthony Davis"), gp=26),
-           P("Khris Middleton", ord=9.1, dord=d("WAS", "Khris Middleton"), gp=23),
-           P("Anthony Gill", ord=6.9, dord=d("WAS", "Anthony Gill"), gp=8),
-           P("Will Riley", ord=6.2, dord=d("WAS", "Will Riley"), gp=29)]
-    assert run_order(was, tmp_path) == [
-        "Anthony Davis", "Will Riley", "Khris Middleton", "Anthony Gill"]
     den = [P("Jamal Murray", ord=42.6, dord=d("DEN", "Jamal Murray"), gp=28),
            P("Tyus Jones", ord=1.6, dord=d("DEN", "Tyus Jones"), gp=21),
            P("Kris Dunn", ord=15.9, dord=d("DEN", "Kris Dunn"), gp=29),
@@ -984,6 +1001,26 @@ def test_the_1227_resorts_render_in_printed_score_order(pins, tmp_path):
         "Rudy Gobert", "Johni Broome", "Rocco Zikarsky", "Joan Beringer"]
     assert run_order(minc(False), tmp_path) == [
         "Rudy Gobert", "Joan Beringer", "Johni Broome", "Rocco Zikarsky"]
+
+
+def test_after_the_davis_trade_was_pf_keeps_its_pins_and_green_fills_slot_one(pins, tmp_path):
+    """The Anthony Davis trade (agreed 2026-12-29, entered 2026-12-31 before
+    it is official, at Barrett's request): Davis's WAS PF1 pin left with him.
+    Riley 2, Middleton 3 and Gill 4 stay pinned; slot 1 is free, and
+    Draymond Green, the only unpinned WAS PF, fills it (9.73 on the r74 board,
+    above Riley's 4.65), so the 12-27 column still reads in printed-score
+    order. No pin was added for him."""
+    assert ("WAS", "Anthony Davis") not in pins and ("WAS", "Draymond Green") not in pins
+    assert [pins.get(("WAS", n)) for n in ("Will Riley", "Khris Middleton", "Anthony Gill")] == [2, 3, 4]
+
+    def d(n):
+        return pins.get(("WAS", n))
+    was = [P("Khris Middleton", ord=0.84, dord=d("Khris Middleton"), gp=23),
+           P("Anthony Gill", ord=-0.16, dord=d("Anthony Gill"), gp=9),
+           P("Draymond Green", ord=9.73, dord=d("Draymond Green"), gp=24),
+           P("Will Riley", ord=4.65, dord=d("Will Riley"), gp=30)]
+    assert run_order(was, tmp_path) == [
+        "Draymond Green", "Will Riley", "Khris Middleton", "Anthony Gill"]
 
 
 def test_the_1227_pelicans_columns(pins, posov, tmp_path):

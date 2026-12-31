@@ -84,6 +84,12 @@
 # unusable once TOR waived him 12/19 (a free agent's team is the rights holder).
 # Blake Wesley's LIVE row is added: IND signed him 12/20, and the feed reads LAC,
 # his October 10-day, until he plays for IND. Delete it when check 2 says so.
+# 2026-12-31: the Anthony Davis trade (agreed 12/29, NOT YET OFFICIAL, entered early at
+# Barrett's request). Davis and Draymond Green are LIVE rows: the stats feed lists them at
+# WAS and GSW until the league processes the trade. Kristaps Porzingis and Moses Moody have
+# played ZERO 2026-27 games, so the board carries a past season's row for each. Delete each
+# row when check_board_teams says so; if the deal changes before it is official (a third
+# team for Green), change the rows with it.
 player,team,note
 Ariel Hukporti,PHI,"zero 2026-27 games; board carries his 2025-26 NYK row. Signed with PHI as a free agent 2026-07-06 per master_roster."
 Ben Simmons,SAC,"zero 2026-27 games; board carries a 2024-25 LAC row. Signed SAC 2026-09-07, 1yr minimum. CAVEAT: that deal was fully non-guaranteed and master_roster's own note says re-check before opening night, which has passed and was not done. SAC is still far closer than LAC either way."
@@ -91,3 +97,7 @@ Julian Phillips,HOU,"zero 2026-27 games; board carries his 2025-26 MIN row. Conv
 Kam Jones,MIL,"zero 2026-27 games; board carries his 2025-26 IND row. Traded IND to CHI on draft night, waived, signed a MIL two-way about 2026-07-04."
 Sean Pedulla,SAC,"zero 2026-27 games; board carries his 2025-26 LAC row since 2026-12-11, when finished seasons began keeping unpriced players. On a SAC two-way per master_roster, verified 2026-11-19 from BBRef per-team payroll notes."
 Blake Wesley,IND,"signed by IND 2026-12-20 (Hoops Rumors; CBS), rest of season. Live row: the stats feed lists LAC, his October 10-day, until he plays for IND. Delete once check_board_teams shows the feed at IND."
+Anthony Davis,GSW,"traded WAS to GSW, agreed 2026-12-29 (Hoops Rumors, reporting Shams Charania), awaiting league approval. Live row: the stats feed lists WAS until the league processes the trade. Delete once check_board_teams shows the feed at GSW."
+Draymond Green,WAS,"traded GSW to WAS in the Davis deal (agreed 2026-12-29, awaiting league approval). Live row: the feed lists GSW until the trade is processed. Delete once check_board_teams shows the feed at WAS."
+Kristaps Porzingis,WAS,"zero 2026-27 games; the board carries his last played season's row. Traded GSW to WAS in the Davis deal (agreed 2026-12-29, awaiting league approval)."
+Moses Moody,WAS,"zero 2026-27 games (torn left patellar tendon); the board carries his 2025-26 row. Traded GSW to WAS in the Davis deal (agreed 2026-12-29, awaiting league approval)."

@@ -95,12 +95,22 @@ record("PASS" if len(teams) == 30 else "FAIL", "team count",
        f"{len(teams)} distinct teams" + ("" if len(teams) == 30 else " (expected 30)"))
 
 # ── 3. standard contracts within the CBA limits ──────────────────────────────
-over = {t: std[t] for t in teams if std[t] > MAX_STD}
+# Over 15 FAILS, except a team inside a dated utils.ROSTER_LIMIT_ALLOWANCES entry
+# (a reported trade waiting on that team's own cuts), which WARNS until the day
+# it ends and FAILS after it. The roster spine builder applies the same rule.
+from utils import ROSTER_LIMIT_ALLOWANCES, roster_max_standard  # noqa: E402
+over = {t: std[t] for t in teams if std[t] > roster_max_standard(t)}
+allowed = {t: std[t] for t in teams if MAX_STD < std[t] <= roster_max_standard(t)}
 under = {t: std[t] for t in teams if std[t] < HARD_MIN_STD}
 at13 = {t: std[t] for t in teams if std[t] == HARD_MIN_STD}
 if over:
     record("FAIL", f"standard <= {MAX_STD}",
            "OVER THE LIMIT, never legal: " + ", ".join(f"{t}={n}" for t, n in over.items()))
+elif allowed:
+    record("WARN", f"standard <= {MAX_STD}",
+           "over, under a dated allowance: " + "; ".join(
+               f"{t}={n} until {ROSTER_LIMIT_ALLOWANCES[t]['until']} "
+               f"({ROSTER_LIMIT_ALLOWANCES[t]['why']})" for t, n in allowed.items()))
 else:
     record("PASS", f"standard <= {MAX_STD}", "no team over the maximum")
 if under:

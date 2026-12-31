@@ -1,4 +1,13 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-31: the Anthony Davis trade, AGREED 12/29 and NOT YET OFFICIAL (Hoops
+# Rumors 12/29, reporting Shams Charania; CBS: the paperwork takes a few days). GSW gets
+# Davis; WAS gets Draymond Green, Kristaps Porzingis, Moses Moody and GSW's unprotected 2032
+# first. Entered before the league processed it, at Barrett's request, knowing WAS then
+# carries 17 standard contracts: it must waive two (or send one to a third team) before the
+# trade can be official, so check_roster_invariants FAILS on WAS=17 and GSW sits at 13 until
+# then. When it is official: fix the dates, add WAS's two cuts (or the third team), and any
+# trade exception or cash. WHAT THIS LINE DOES NOT CLAIM: no other row was re-checked; DEN
+# waived DeMar DeRozan on 12/28 (BBRef transactions) and his row is not changed here.
 # Edited 2026-12-27: Gary Trent Jr. moves to POR. Milwaukee terminated his contract
 # by agreement on 12/25 (the 12/19 ruling barred a trade), and Portland confirmed
 # his signing that evening (Hoops Rumors 2026-12-25, reporting Shams Charania): a
@@ -281,10 +290,8 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Brandon Williams,2.63,standard,PG/SG,"signed 8/25/26 (official 8/26): 1yr vet min $2625627 fully gtd; from DAL"
 ,GSW,Georges Niang,2.45,standard,PF,"signed 8/25/26: 1yr vet min ($3.88M actual, $2.45M cap hit); 15th roster spot; missed all of 2025-26 (fractured left foot)"
 ,GSW,Jimmy Butler,56.83,standard,SF/PF,final year of 2yr/$111M vet-max extension
-,GSW,Draymond Green,27.68,standard,PF/C,"officially re-signed 7/30/26 for exactly the $27,678,571 player option he declined 6/29 (1yr, expiring); pushes GSW past the first apron"
+,GSW,Anthony Davis,58.46,standard,PF/C,"traded to GSW 12/29/26 (agreed, awaiting league approval) for Draymond Green, Kristaps Porziņģis, Moses Moody and GSW's 2032 first; 2027-28 player option $62.8M"
 ,GSW,Gary Payton II,2.45,standard,SG/SF,"re-signed 8/1/26: 1yr vet min ($3.9M actual, $2.45M cap hit); 7th GSW season"
-,GSW,Kristaps Porzingis,20,standard,C/PF,"2yr/$40M extension; 2026-27 $20M fully guaranteed Jul 7, 2026"
-,GSW,Moses Moody,12.5,standard,SF/SG,rookie extension
 ,GSW,Al Horford,6.82,standard,C/PF,"re-signed 2yr/$13.99M Jul 6, 2026; 2027-28 player option"
 ,GSW,Yaxel Lendeborg,6.1,standard,SF/PF,2026 draft pick No. 11; rookie scale 4yr/$28.1M
 ,GSW,Brandin Podziemski,5.68,standard,SG/PG,4th year of rookie scale
@@ -627,7 +634,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Trey Alexander,0,free_agent,PG/SG,"TWO-WAY ENDED 2026-11-16, verified 2026-11-28 from BBRef's Utah contracts page ('Ended November 16, 2026. Signed two-way contract July 7, 2026.') and his absence from BBRef's 2026-27 Utah roster page. Our 2026-11-19 roster check flagged it as still open and did not apply it."
 ,UTA,Blake Hinson,0.0,free_agent,PF/C,TWO-WAY ENDED: waived by UTA 2026-10-21 and absent from all 30 saved pages (checked with a positive control). Kept team=UTA so the 30-team invariant still sees him. Bufkin took the slot.
 ,UTA,Tamar Bates,0,free_agent,SG,"WAIVED by UTA 10/17/26"
-,WAS,Anthony Davis,58.46,standard,PF/C,traded to WAS 2/5/26 (deadline); 2027-28 player option $62.8M
+,WAS,Draymond Green,27.68,standard,PF/C,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; re-signed with GSW 7/30/26 for exactly the $27,678,571 player option he declined 6/29 (1yr, expiring)"
+,WAS,Kristaps Porzingis,20,standard,C/PF,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; 2yr/$40M extension; 2026-27 $20M fully guaranteed Jul 7, 2026"
+,WAS,Moses Moody,12.5,standard,SF/SG,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; rookie extension"
 ,WAS,Trae Young,49.49,standard,PG,signed 4yr/$212.8M as FA 7/6/26 (left ATL); 2029-30 PO
 ,WAS,AJ Dybantsa,14.75,standard,SF,2026 No. 1 overall pick (BYU)
 ,WAS,Alex Sarr,12.37,standard,C/PF,"2024 No. 2, yr 3; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"

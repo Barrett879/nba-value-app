@@ -194,11 +194,11 @@ GSW,Yaxel Lendeborg,4,2,team_option,2029-30,2026:G|2027:G|2028:T|2029:T,Yaxel Le
 GSW,Gui Santos,3,2,player_option,2028-29,2026:G|2027:G|2028:P,Gui Santos
 GSW,Will Richard,3,1,team_option,2028-29,2026:G|2027:N|2028:T,Will Richard
 GSW,Al Horford,2,1,player_option,2027-28,2026:G|2027:P,Al Horford
-GSW,Kristaps Porzingis,2,1,player_option,2027-28,2026:G|2027:P,Kristaps Porzingis
-GSW,Moses Moody,2,2,guaranteed,2027-28,2026:G|2027:G,Moses Moody
+WAS,Kristaps Porzingis,2,1,player_option,2027-28,2026:G|2027:P,Kristaps Porzingis
+WAS,Moses Moody,2,2,guaranteed,2027-28,2026:G|2027:G,Moses Moody
 GSW,Brandin Podziemski,6,5,player_option,2031-32,2026:G|2027:G|2028:G|2029:G|2030:G|2031:P,Brandin Podziemski
 GSW,Charles Bassey,1,0,non_guaranteed,2026-27,2026:N,Charles Bassey
-GSW,Draymond Green,1,1,guaranteed,2026-27,2026:G,Draymond Green
+WAS,Draymond Green,1,1,guaranteed,2026-27,2026:G,Draymond Green
 GSW,Jimmy Butler,1,1,guaranteed,2026-27,2026:G,Jimmy Butler
 GSW,L.J. Cryer,1,0,two_way,2026-27,2026:W,L.J. Cryer
 GSW,Malevy Leons,1,0,two_way,2026-27,2026:W,Malevy Leons
@@ -545,7 +545,7 @@ WAS,Khris Middleton,3,1,non_guaranteed,2028-29,2026:G|2027:N|2028:N,Khris Middle
 WAS,Tre Johnson,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Tre Johnson
 WAS,Will Riley,3,2,team_option,2028-29,2026:G|2027:G|2028:T,Will Riley
 WAS,Alex Sarr,2,2,guaranteed,2027-28,2026:G|2027:G,Alex Sarr
-WAS,Anthony Davis,2,1,player_option,2027-28,2026:G|2027:P,Anthony Davis
+GSW,Anthony Davis,2,1,player_option,2027-28,2026:G|2027:P,Anthony Davis
 WAS,Bub Carrington,2,2,guaranteed,2027-28,2026:G|2027:G,Bub Carrington
 WAS,Justin Champagnie,2,0,team_option,2027-28,2026:N|2027:T,Justin Champagnie
 WAS,Kyshawn George,2,2,guaranteed,2027-28,2026:G|2027:G,Kyshawn George

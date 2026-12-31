@@ -611,6 +611,35 @@ TWO_WAY_SALARY: dict[str, int] = {
 }
 
 
+# The CBA allows 15 standard contracts. A team may carry more in the roster file
+# ONLY while a reported trade waits on that team's own roster moves, ONLY by a
+# named number, and ONLY until a stated day; after it, the limit is 15 again and
+# scripts/build_roster_spine.py refuses the roster as before. ONE rule, read by
+# that builder, scripts/check_roster_invariants.py and tests/test_roster_spine.py.
+#
+# 2026-12-31, Barrett ("Put it in now, Washington at 17"): the Anthony Davis
+# trade (agreed 2026-12-29, not yet official) sends WAS three players for one,
+# and WAS must waive two (or send one to a third team) before the league can
+# process it. When it is official, record those moves and DELETE this entry.
+ROSTER_LIMIT_ALLOWANCES: dict[str, dict] = {
+    "WAS": {"max_standard": 17, "until": "2027-01-14",
+            "why": "the Anthony Davis trade, agreed 2026-12-29 and not yet official, "
+                   "leaves WAS two over until it waives two players"},
+}
+MAX_STANDARD_CONTRACTS = 15
+
+
+def roster_max_standard(team: str, today: "_dt.date | None" = None) -> int:
+    """The most standard contracts `team` may carry in the roster file on `today`:
+    15, or a ROSTER_LIMIT_ALLOWANCES number up to and including its `until` day.
+    Pass `today` in tests; the builder and the check use the wall clock."""
+    a = ROSTER_LIMIT_ALLOWANCES.get(team)
+    if not a:
+        return MAX_STANDARD_CONTRACTS
+    day = (today or _dt.date.today()).isoformat()
+    return int(a["max_standard"]) if day <= a["until"] else MAX_STANDARD_CONTRACTS
+
+
 @lru_cache(maxsize=1)
 def two_way_players() -> tuple:
     """Spellings on a two-way deal, from data/master_roster.csv `kind`.

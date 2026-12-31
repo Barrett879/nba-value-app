@@ -287,7 +287,7 @@ _STUBS = {"fetch_dlebron": lambda season: {}, "_headshot_id_map": lambda: {},
 PLANTED_TPES = [("Planted Lapsed", "2026-12-19"), ("Planted Last Day", "2026-12-20")]
 # the special trade dates' players too: from his own day each may be traded
 SPECIAL_ROWS = _rows(f"data/{SPECIAL_TRADE_DATES_CSV}")
-ON_TEAM = (sorted(HOOPS_RUMORS_JAN15) + [("Draymond Green", "GSW"), ("Quinten Post", "MEM")]
+ON_TEAM = (sorted(HOOPS_RUMORS_JAN15) + [("Draymond Green", "WAS"), ("Quinten Post", "MEM")]
            + sorted({(r["player"], r["team"]) for r in SPECIAL_ROWS}))
 
 
@@ -443,13 +443,14 @@ def test_the_jan15_players_reach_the_page_as_bird_resignings_with_a_raise(tm):
 
 def test_no_one_else_gets_a_raise(tm):
     """Only the list carries a raise. Draymond Green re-signed with Golden
-    State (a Bird re-signing at +6.9%) and stays on Dec 15; Quinten Post took
-    Memphis' offer as an RFA and is not a re-signing at all."""
+    State (a Bird re-signing at +6.9%) and stays on Dec 15, now on Washington
+    after the Anthony Davis trade (entered 2026-12-31, before it is official);
+    Quinten Post took Memphis' offer as an RFA and is not a re-signing at all."""
     teams = tm["2026-12-20"]["teams"]
     raised = {(p["n"], abbr) for abbr, t in teams.items() for p in t["players"]
               if "raise_pct" in p}
     assert len(raised) == len(HOOPS_RUMORS_JAN15), sorted(raised)
-    green = next((p for p in teams["GSW"]["players"] if p["n"] == "Draymond Green"), None)
+    green = next((p for p in teams["WAS"]["players"] if p["n"] == "Draymond Green"), None)
     assert green and green["signed_via"] == "bird_resign" and "raise_pct" not in green
     post = next((p for p in teams["MEM"]["players"] if p["n"] == "Quinten Post"), None)
     assert post and post["signed_via"] == "standard" and "raise_pct" not in post

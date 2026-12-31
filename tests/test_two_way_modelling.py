@@ -163,9 +163,13 @@ def test_no_team_is_over_the_roster_limit_before_a_trade(teams):
     """Twelve teams were: ten from counting two-ways as standard contracts,
     and two more (HOU, LAC) from counting players the builder had already
     dropped as free agents. A team already over the limit trips ROSTER_MAX on
-    any trade it appears in."""
+    any trade it appears in. The one exception is a dated
+    utils.ROSTER_LIMIT_ALLOWANCES entry (2026-12-31: WAS at 17 while the Anthony
+    Davis trade waits on its two cuts), the rule the roster builder applies; a
+    WAS trade then trips ROSTER_MAX unless it sheds two, which is the truth."""
+    from utils import roster_max_standard
     over = {a: t["std_size"] for a, t in teams.items()
-            if t["std_size"] > CFG.roster_max_inseason}
+            if t["std_size"] > max(CFG.roster_max_inseason, roster_max_standard(a))}
     assert not over, (
         f"teams over the {CFG.roster_max_inseason}-man limit with no trade "
         f"proposed: {over}")
