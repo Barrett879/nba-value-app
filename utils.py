@@ -5593,7 +5593,7 @@ def _dc_path(name: str) -> Path:
 #   scripts/fetch_provisional_box_scores.py rather than by hand, because
 #   twenty-four box scores is about three hundred players and transcription
 #   does not scale. Pool 317 -> 344; 26 of 30 teams now on two games.
-DATA_REV = "r73"  # 2026-10-27 slate (4 games)
+DATA_REV = "r74"  # 2026-10-27 slate (4 games)
 
 
 def _rev_path(name: str) -> Path:
@@ -7209,7 +7209,7 @@ def live_per_game_table(season: str) -> pd.DataFrame:
     """
     if season != SEASONS[0]:
         return pd.DataFrame()
-    art = _dc_path(f"per_game_{season.replace('-', '_')}_v64.json")
+    art = _dc_path(f"per_game_{season.replace('-', '_')}_v65.json")
     try:
         values = json.loads(art.read_text(encoding="utf-8")).get("values") or {}
     except Exception:
@@ -10067,7 +10067,7 @@ def fetch_defense_blend(season: str) -> dict:
     # repo cache only when the FILENAME is missing: v1 D-LEBRON-scaled,
     # v2 [-6, +6], v3 [-4, +6]. Re-committing under an old name would leave
     # production on the previous numbers with the code reading correctly.
-    path = _dc_path(f"defense_blend_{season.replace('-', '_')}_v63.json")
+    path = _dc_path(f"defense_blend_{season.replace('-', '_')}_v64.json")
     if not path.exists():
         return {}
     try:
@@ -10088,7 +10088,7 @@ def fetch_defense_blend_meta(season: str) -> dict:
     once saying "rescaled to D-LEBRON's own range" after it was stretched to
     [-6, +6]. Copy that reads the artifact cannot drift from it.
     """
-    path = _dc_path(f"defense_blend_{season.replace('-', '_')}_v63.json")
+    path = _dc_path(f"defense_blend_{season.replace('-', '_')}_v64.json")
     if not path.exists():
         return {}
     try:
