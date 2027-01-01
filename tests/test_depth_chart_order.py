@@ -1006,21 +1006,22 @@ def test_the_1227_resorts_render_in_printed_score_order(pins, tmp_path):
 def test_after_the_davis_trade_was_pf_keeps_its_pins_and_green_fills_slot_one(pins, tmp_path):
     """The Anthony Davis trade (agreed 2026-12-29, entered 2026-12-31 before
     it is official, at Barrett's request): Davis's WAS PF1 pin left with him.
-    Riley 2, Middleton 3 and Gill 4 stay pinned; slot 1 is free, and
+    Riley 2 and Middleton 3 stay pinned (Gill's PF4 left with him on 12/31);
+    slot 1 is free, and
     Draymond Green, the only unpinned WAS PF, fills it (9.73 on the r74 board,
     above Riley's 4.65), so the 12-27 column still reads in printed-score
     order. No pin was added for him."""
     assert ("WAS", "Anthony Davis") not in pins and ("WAS", "Draymond Green") not in pins
-    assert [pins.get(("WAS", n)) for n in ("Will Riley", "Khris Middleton", "Anthony Gill")] == [2, 3, 4]
+    # Gill's PF4 pin left with him when WAS waived him to complete the trade (12/31)
+    assert ("WAS", "Anthony Gill") not in pins
+    assert [pins.get(("WAS", n)) for n in ("Will Riley", "Khris Middleton")] == [2, 3]
 
     def d(n):
         return pins.get(("WAS", n))
     was = [P("Khris Middleton", ord=0.84, dord=d("Khris Middleton"), gp=23),
-           P("Anthony Gill", ord=-0.16, dord=d("Anthony Gill"), gp=9),
            P("Draymond Green", ord=9.73, dord=d("Draymond Green"), gp=24),
            P("Will Riley", ord=4.65, dord=d("Will Riley"), gp=30)]
-    assert run_order(was, tmp_path) == [
-        "Draymond Green", "Will Riley", "Khris Middleton", "Anthony Gill"]
+    assert run_order(was, tmp_path) == ["Draymond Green", "Will Riley", "Khris Middleton"]
 
 
 def test_the_1227_pelicans_columns(pins, posov, tmp_path):

@@ -1,4 +1,11 @@
 # HoopsValue MASTER ROSTER - every player under contract 2026-27, all 30 teams.
+# Edited 2026-12-31, third edit: the Anthony Davis trade is OFFICIAL, finalized Thursday
+# 12/31 with no third team. WAS waived Anthony Gill and Tristan Vukcevic that day to make room
+# (CBS Sports, citing The Athletic's Josh Robbins), so WAS is back to 15 standard and the dated 17-man
+# allowance in utils.py is deleted. Gill's minimum was non-guaranteed until 1/10 (Hoops Rumors,
+# Sept 2026): earned-only, no dead-money row. Vukcevic's $3.0M is guaranteed per Basketball
+# Reference's contract data, unconfirmed by any report: a WAS dead-money row, to delete if he
+# is claimed. Nothing else re-checked.
 # Edited 2026-12-31, second edit: DEN waived DeMar DeRozan on 12/28 in a mutual release
 # (Nuggets release; Hoops Rumors). He gave up the rest of his minimum salary, so DEN owes
 # only what he earned (about $1.6M per Hoops Rumors) and, as for Mason Plumlee, no
@@ -295,7 +302,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,GSW,Brandon Williams,2.63,standard,PG/SG,"signed 8/25/26 (official 8/26): 1yr vet min $2625627 fully gtd; from DAL"
 ,GSW,Georges Niang,2.45,standard,PF,"signed 8/25/26: 1yr vet min ($3.88M actual, $2.45M cap hit); 15th roster spot; missed all of 2025-26 (fractured left foot)"
 ,GSW,Jimmy Butler,56.83,standard,SF/PF,final year of 2yr/$111M vet-max extension
-,GSW,Anthony Davis,58.46,standard,PF/C,"traded to GSW 12/29/26 (agreed, awaiting league approval) for Draymond Green, Kristaps Porziņģis, Moses Moody and GSW's 2032 first; 2027-28 player option $62.8M"
+,GSW,Anthony Davis,58.46,standard,PF/C,"traded to GSW, official 12/31/26 (agreed 12/29), for Draymond Green, Kristaps Porziņģis, Moses Moody and GSW's 2032 first; 2027-28 player option $62.8M"
 ,GSW,Gary Payton II,2.45,standard,SG/SF,"re-signed 8/1/26: 1yr vet min ($3.9M actual, $2.45M cap hit); 7th GSW season"
 ,GSW,Al Horford,6.82,standard,C/PF,"re-signed 2yr/$13.99M Jul 6, 2026; 2027-28 player option"
 ,GSW,Yaxel Lendeborg,6.1,standard,SF/PF,2026 draft pick No. 11; rookie scale 4yr/$28.1M
@@ -639,9 +646,9 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Trey Alexander,0,free_agent,PG/SG,"TWO-WAY ENDED 2026-11-16, verified 2026-11-28 from BBRef's Utah contracts page ('Ended November 16, 2026. Signed two-way contract July 7, 2026.') and his absence from BBRef's 2026-27 Utah roster page. Our 2026-11-19 roster check flagged it as still open and did not apply it."
 ,UTA,Blake Hinson,0.0,free_agent,PF/C,TWO-WAY ENDED: waived by UTA 2026-10-21 and absent from all 30 saved pages (checked with a positive control). Kept team=UTA so the 30-team invariant still sees him. Bufkin took the slot.
 ,UTA,Tamar Bates,0,free_agent,SG,"WAIVED by UTA 10/17/26"
-,WAS,Draymond Green,27.68,standard,PF/C,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; re-signed with GSW 7/30/26 for exactly the $27,678,571 player option he declined 6/29 (1yr, expiring)"
-,WAS,Kristaps Porzingis,20,standard,C/PF,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; 2yr/$40M extension; 2026-27 $20M fully guaranteed Jul 7, 2026"
-,WAS,Moses Moody,12.5,standard,SF/SG,"traded to WAS 12/29/26 (agreed, awaiting league approval) in the Anthony Davis deal; rookie extension"
+,WAS,Draymond Green,27.68,standard,PF/C,"traded to WAS in the Anthony Davis deal, official 12/31/26 (agreed 12/29); re-signed with GSW 7/30/26 for exactly the $27,678,571 player option he declined 6/29 (1yr, expiring)"
+,WAS,Kristaps Porzingis,20,standard,C/PF,"traded to WAS in the Anthony Davis deal, official 12/31/26 (agreed 12/29); 2yr/$40M extension; 2026-27 $20M fully guaranteed Jul 7, 2026"
+,WAS,Moses Moody,12.5,standard,SF/SG,"traded to WAS in the Anthony Davis deal, official 12/31/26 (agreed 12/29); rookie extension"
 ,WAS,Trae Young,49.49,standard,PG,signed 4yr/$212.8M as FA 7/6/26 (left ATL); 2029-30 PO
 ,WAS,AJ Dybantsa,14.75,standard,SF,2026 No. 1 overall pick (BYU)
 ,WAS,Alex Sarr,12.37,standard,C/PF,"2024 No. 2, yr 3; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"
@@ -653,7 +660,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,WAS,Bub Carrington,4.9,standard,PG/SG,"2024 No. 14, yr 3; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"
 ,WAS,Will Riley,3.69,standard,PF/SF,"2025 No. 21, yr 2; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"
 ,WAS,Kyshawn George,3.11,standard,SF/SG,"2024 No. 24, yr 3; 2027-28 team option exercised by the 11/2/26 deadline (Hoops Rumors)"
-,WAS,Tristan Vukcevic,3,standard,C,2027-28 club option $3.0M
+,WAS,Tristan Vukcevic,0,free_agent,C,"WAIVED by WAS 2026-12-31 to complete the Anthony Davis trade (CBS Sports). His $3.0M 2026-27 salary is guaranteed in Basketball Reference's contract data (no report confirms it), so it stays on Washington's cap as dead money unless he is claimed; the 2027-28 club option falls away. He had not played this season (hip)."
 ,WAS,Justin Champagnie,2.67,standard,SF/PF,non-guaranteed until 1/10/27
 ,WAS,Jamir Watkins,0,two_way,SG/SF,"2025 2nd round No. 43; two-way, 50% gtd first day of season"
 ,WAS,Felix Okpara,0,two_way,C,"2026 2nd round No. 46; two-way, 50% gtd first day of season"
@@ -748,7 +755,7 @@ asof,team,player,salary_M,kind,pos,notes
 ,UTA,Chris Boucher,0,free_agent,PF/C,unsigned free agent; est value $3.5M
 ,UTA,Bez Mbeng,0,free_agent,SG,unsigned free agent; est value $2.7M
 ,UTA,Hayden Gray,0,free_agent,SG,unsigned free agent
-,WAS,Anthony Gill,2.45,standard,PF/C,"re-signed WAS 9/15/26: 1yr vet min, $3,066,143 cash against a $2,449,421 cap hit (minimum-salary reimbursement)"
+,WAS,Anthony Gill,0,free_agent,PF/C,"WAIVED by WAS 2026-12-31 to complete the Anthony Davis trade (CBS Sports, citing The Athletic's Josh Robbins). His 1-yr minimum was NON-GUARANTEED until 1/10 (Hoops Rumors, Sept 2026), so WAS owes only what he earned and no dead-money charge is recorded, as for Mason Plumlee. PRIOR: re-signed WAS 9/15/26, 1yr vet min, $3,066,143 cash against a $2,449,421 cap hit. est value $4.3M"
 ,IND,Blake Wesley,1.590716,standard,PG/SG,"SIGNED IND 2026-12-20 (the Pacers' release per Hoops Rumors: formally signed Sunday 12/20 after Rick Carlisle announced it 12/19): the pro-rated veteran's minimum, NON-GUARANTEED, filling IND's 15th standard spot. ONE year per SI (2026-12-19, 'a one-year deal that is non-guaranteed'), the only source that states a length; CBS's 'Signed for the Rest of the Season' is no evidence, since CBS labels Peterson's two-year deal the same way. $1,590,716 is COMPUTED, not reported: the $2,449,421 one-year-minimum cap charge over the 113 of 174 days from 12/20, the method that reproduces BBRef's figures for Mason Plumlee and Gabe Vincent; the board's salary correction carries it too, because the board had him at a one-day $14,077. Guaranteed if he is still under contract through 2027-01-07. PRIOR: listed as an unsigned WAS free agent; his last NBA deal was an LAC 10-day (2026-10-29 to 11-08), then San Diego (G League)."
 ,WAS,Sharife Cooper,0,free_agent,PG,unsigned free agent; est value $2.2M
 ,WAS,Dante Exum,0,free_agent,SG/SF,unsigned free agent

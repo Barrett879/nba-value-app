@@ -444,7 +444,7 @@ def test_the_jan15_players_reach_the_page_as_bird_resignings_with_a_raise(tm):
 def test_no_one_else_gets_a_raise(tm):
     """Only the list carries a raise. Draymond Green re-signed with Golden
     State (a Bird re-signing at +6.9%) and stays on Dec 15, now on Washington
-    after the Anthony Davis trade (entered 2026-12-31, before it is official);
+    after the Anthony Davis trade (official 2026-12-31);
     Quinten Post took Memphis' offer as an RFA and is not a re-signing at all."""
     teams = tm["2026-12-20"]["teams"]
     raised = {(p["n"], abbr) for abbr, t in teams.items() for p in t["players"]

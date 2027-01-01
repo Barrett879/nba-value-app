@@ -617,15 +617,12 @@ TWO_WAY_SALARY: dict[str, int] = {
 # scripts/build_roster_spine.py refuses the roster as before. ONE rule, read by
 # that builder, scripts/check_roster_invariants.py and tests/test_roster_spine.py.
 #
-# 2026-12-31, Barrett ("Put it in now, Washington at 17"): the Anthony Davis
-# trade (agreed 2026-12-29, not yet official) sends WAS three players for one,
-# and WAS must waive two (or send one to a third team) before the league can
-# process it. When it is official, record those moves and DELETE this entry.
-ROSTER_LIMIT_ALLOWANCES: dict[str, dict] = {
-    "WAS": {"max_standard": 17, "until": "2027-01-14",
-            "why": "the Anthony Davis trade, agreed 2026-12-29 and not yet official, "
-                   "leaves WAS two over until it waives two players"},
-}
+# First used 2026-12-31 (Barrett: "Put it in now, Washington at 17") for the
+# Anthony Davis trade, entered before it was official with WAS three-for-one
+# at 17; deleted the same day when WAS waived Anthony Gill and Tristan
+# Vukcevic and the league processed the trade. An entry looks like
+#     "WAS": {"max_standard": 17, "until": "2027-01-14", "why": "..."}
+ROSTER_LIMIT_ALLOWANCES: dict[str, dict] = {}
 MAX_STANDARD_CONTRACTS = 15
 
 

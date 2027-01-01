@@ -164,9 +164,10 @@ def test_no_team_is_over_the_roster_limit_before_a_trade(teams):
     and two more (HOU, LAC) from counting players the builder had already
     dropped as free agents. A team already over the limit trips ROSTER_MAX on
     any trade it appears in. The one exception is a dated
-    utils.ROSTER_LIMIT_ALLOWANCES entry (2026-12-31: WAS at 17 while the Anthony
-    Davis trade waits on its two cuts), the rule the roster builder applies; a
-    WAS trade then trips ROSTER_MAX unless it sheds two, which is the truth."""
+    utils.ROSTER_LIMIT_ALLOWANCES entry (first used 2026-12-31, WAS at 17 for
+    the hours the Anthony Davis trade waited on its two cuts), the rule the
+    roster builder applies; such a team's trades trip ROSTER_MAX until it sheds
+    the extra players, which is the truth."""
     from utils import roster_max_standard
     over = {a: t["std_size"] for a, t in teams.items()
             if t["std_size"] > max(CFG.roster_max_inseason, roster_max_standard(a))}
