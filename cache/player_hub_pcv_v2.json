@@ -1,6 +1,6 @@
 {
 "season": "2026-27",
-"built_at": "2026-12-31",
+"built_at": "2027-01-01",
 "model_stamp": "ccf4646b7fa3",
 "source_stamp": "fa869062d198",
 "players": {
@@ -4049,6 +4049,14 @@
 "pcv_M": 3.3,
 "low_M": 0.5,
 "high_M": 6.0,
+"is_max": false,
+"max_pct": 0.25
+},
+"sean pedulla": {
+"player": "Sean Pedulla",
+"pcv_M": 3.7,
+"low_M": 0.6,
+"high_M": 6.9,
 "is_max": false,
 "max_pct": 0.25
 }
