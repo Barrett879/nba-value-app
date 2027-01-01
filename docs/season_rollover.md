@@ -180,6 +180,18 @@ When it reports READY:
    four players arrived accented for the live season and ASCII for the one
    before. Add rows to `data/name_canon.csv`.
 
+9. Add the new season's draft class to the draft table. The table the site
+   reads (`cache/` + `utils.DRAFT_HISTORY_FILE`) is committed, and until a
+   class is in it every rookie of that draft reads "Undrafted" on his page
+   (the whole 2026 class did until 2027-01-01). Write the table under a NEW
+   file name (`draft_history_v3.parquet` after `_v2`) and point
+   `DRAFT_HISTORY_FILE` at it: Render seeds a cache file only when its name
+   is missing. Keep the existing rows as they are; take only the new
+   class from the NBA's DraftHistory endpoint, which respells old rows
+   ("Terrence Shannon Jr" for the board's "Terrence Shannon Jr.").
+   `tests/test_draft_classes_and_faces.py` fails after the flip until this
+   is done.
+
 ## Why the preflight was not enough
 
 Written after 2026-10-22, when Barrett opened Team Analysis and found an empty

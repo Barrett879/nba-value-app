@@ -425,7 +425,7 @@ def test_draft_classes_from_the_real_draft_table():
     not one of two 1983 Charles Joneses who never played; nobody's draft row
     goes to a career 46 years later (Nate Williams, 2022) or to one of two
     careers debuting the same season (Tony Mitchell, 2013)."""
-    years = utils.namesake_draft_years(pd.read_parquet(ROOT / "cache" / "draft_history.parquet"))
+    years = utils.namesake_draft_years(pd.read_parquet(ROOT / "cache" / utils.DRAFT_HISTORY_FILE))
     assert years[279] == 1979 and years[77178] == 1984
     assert 1631466 not in years and 203183 not in years and 203502 not in years
     assert years[77144] == 1977 and years[698] == 1981

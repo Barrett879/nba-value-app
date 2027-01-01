@@ -1060,9 +1060,12 @@ with tab_draft:
     else:
         # Available draft years overlapping our season data (now 1973+).
         # Earliest drafts (Kareem '69, Walton '74) still have partial career
-        # coverage since we start at 1973-74.
+        # coverage since we start at 1973-74. The newest is the scored season's
+        # own rookie class, so it moves with SEASONS at the rollover; a literal
+        # 2024 here kept the 2025 and 2026 classes off the list (2027-01-01).
+        _newest_class = int(SEASONS[0][:4])
         avail_years = sorted(
-            [y for y in draft_df["draft_year"].unique() if 1969 <= y <= 2024],
+            [y for y in draft_df["draft_year"].unique() if 1969 <= y <= _newest_class],
             reverse=True,
         )
         draft_year_sel = st.selectbox(

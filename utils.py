@@ -3391,17 +3391,43 @@ def hex_is_light(h: str) -> bool:
 @st.cache_data(show_spinner=False)
 def _headshot_id_map() -> dict:
     """normalize(name) -> nba.com player id. nba_api's static players table is a
-    bundled offline json (no network); active players win name collisions."""
+    bundled offline json (no network); active players win name collisions.
+
+    That table is frozen at the installed nba_api release, so everyone who
+    reached the league after it had no id and no picture: the whole 2026 draft
+    class and the late two-way signings, 79 of the 506 players on the 2026-27
+    board on 2027-01-01. Names it does not know are filled from the committed
+    pooled board (all_seasons_path(0), rebuilt by every nightly), whose
+    PLAYER_ID is the same nba.com id, the newest season winning. A name the
+    bundled table knows is never overridden, and its entries go in first, so a
+    name that resolved before resolves to the same id. Two kinds of pool id
+    are left out: the negative placeholders for players with no nba.com id
+    (the 1979-92 Cliff Robinson), and an id the bundled table already gives
+    ANOTHER name. The second is how a wrong id would show: a row the stat feed
+    has not published yet takes its id from nba_api's first SUBSTRING match
+    (_merge_provisional_box_scores), so a new "Al Bridges" would carry Mikal
+    Bridges' id, and with it his face."""
+    m = {}
     try:
         from nba_api.stats.static import players as _np
-        m = {}
         for p in _np.get_players():
             k = normalize(p["full_name"])
             if k not in m or p.get("is_active"):
                 m[k] = p["id"]
-        return m
     except Exception:
-        return {}
+        pass
+    bundled_ids = set(m.values())
+    try:
+        pool = pd.read_parquet(all_seasons_path(0), columns=["PLAYER_ID", "Player", "Season"])
+        pool["PLAYER_ID"] = pd.to_numeric(pool["PLAYER_ID"], errors="coerce")
+        pool = pool[pool["PLAYER_ID"] > 0].sort_values("Season", ascending=False, kind="stable")
+        for name, pid in zip(pool["Player"].astype(str), pool["PLAYER_ID"]):
+            k, pid = normalize(name), int(pid)
+            if k and k not in m and pid not in bundled_ids:
+                m[k] = pid
+    except Exception:
+        pass
+    return m
 
 
 @st.cache_resource(show_spinner=False)
@@ -11792,12 +11818,16 @@ def build_all_seasons_combined(min_threshold: int = DEFAULT_MIN_THRESHOLD,
     return combined
 
 
-def _draft_classes_live():
-    """Blocking NBA-API draft-history fetch, for the background refresh only."""
-    from nba_api.stats.endpoints import drafthistory
-    path = _dc_path("draft_history.parquet")
-    time.sleep(0.6)
-    df = drafthistory.DraftHistory(timeout=15).get_data_frames()[0]
+# The committed draft table. _v2 since 2027-01-01, when the 2026 draft was
+# added: Render's /data disk seeds a repo cache file only when its NAME is
+# missing, so the plain draft_history.parquet it seeded in June 2026 would have
+# gone on serving a table with no 2026 class forever, and every 2026 rookie's
+# page read "Undrafted". A table with a new class is committed under a new name.
+DRAFT_HISTORY_FILE = "draft_history_v2.parquet"
+
+
+def _draft_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """The NBA's DraftHistory frame in this module's schema."""
     keep = [c for c in ["PLAYER_NAME", "SEASON", "ROUND_NUMBER", "ROUND_PICK",
                         "OVERALL_PICK"] if c in df.columns]
     df = df[keep].copy().rename(columns={"PLAYER_NAME": "Player", "SEASON": "draft_year"})
@@ -11805,14 +11835,71 @@ def _draft_classes_live():
     df = df.dropna(subset=["draft_year"])
     df["draft_year"] = df["draft_year"].astype(int)
     df["player_norm"] = df["Player"].apply(normalize)
-    _atomic_to_parquet(df, path)
     return df
+
+
+def _draft_history_path() -> Path:
+    """The draft table to READ: DRAFT_HISTORY_FILE, or the pre-_v2 name when
+    only that exists (the fallback _rev_path gives revisioned files). A seed
+    that failed to copy the new file onto Render's disk then serves the table
+    through 2025 instead of an empty one that makes every player "Undrafted"."""
+    path = _dc_path(DRAFT_HISTORY_FILE)
+    if path.exists():
+        return path
+    legacy = _dc_path("draft_history.parquet")
+    return legacy if legacy.exists() else path
+
+
+def _draft_pick_keys(df: pd.DataFrame) -> list:
+    return list(zip(pd.to_numeric(df["draft_year"], errors="coerce").fillna(0).astype(int),
+                    pd.to_numeric(df["OVERALL_PICK"], errors="coerce").fillna(0).astype(int)))
+
+
+def _draft_classes_live():
+    """Blocking NBA-API draft-history fetch, for the background refresh only.
+
+    It ADDS picks the table lacks in its newest draft year and any later one,
+    and changes nothing else. It used to replace the whole file with the NBA's
+    copy, and the NBA respells old rows from time to time: the refresh of
+    2027-01-01 turned "Terrence Shannon Jr." into "Terrence Shannon Jr" (a
+    different lookup key, so his page would have read "Undrafted") and moved
+    accents on six other names, all on a tracked file the nightly never stages.
+    The committed rows are the reviewed ones, so they stay as they are. Picks
+    are matched by (year, overall pick), not by year alone, so a class first
+    fetched between the two nights of a draft is completed by a later refresh.
+    With nothing to add, the file is only touched, which restarts
+    fetch_draft_classes' 30-day clock without changing a byte."""
+    from nba_api.stats.endpoints import drafthistory
+    path = _dc_path(DRAFT_HISTORY_FILE)
+    time.sleep(0.6)
+    df = _draft_frame(drafthistory.DraftHistory(timeout=15).get_data_frames()[0])
+    src = _draft_history_path()
+    have = None
+    if src.exists():
+        try:
+            have = pd.read_parquet(src)
+        except Exception:
+            have = None
+    if have is None or have.empty:
+        _atomic_to_parquet(df, path)
+        return df
+    newest = int(pd.to_numeric(have["draft_year"], errors="coerce").max())
+    held = set(_draft_pick_keys(have[have["draft_year"] >= newest]))
+    cand = df[df["draft_year"] >= newest]
+    new = cand[[k not in held for k in _draft_pick_keys(cand)]]
+    if new.empty:
+        os.utime(src)
+        return have
+    merged = pd.concat([new[list(have.columns)], have], ignore_index=True)
+    merged = merged.sort_values("draft_year", ascending=False, kind="stable").reset_index(drop=True)
+    _atomic_to_parquet(merged, path)
+    return merged
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_draft_classes() -> pd.DataFrame:
     """Draft history from the NBA: Player, draft_year (int), round, pick."""
-    path = _dc_path("draft_history.parquet")
+    path = _draft_history_path()
     stale = None
     if path.exists():
         try:
@@ -11837,15 +11924,9 @@ def fetch_draft_classes() -> pd.DataFrame:
     try:
         from nba_api.stats.endpoints import drafthistory
         time.sleep(0.6)
-        df = drafthistory.DraftHistory(timeout=15).get_data_frames()[0]
-        keep = [c for c in ["PLAYER_NAME", "SEASON", "ROUND_NUMBER", "ROUND_PICK", "OVERALL_PICK"] if c in df.columns]
-        df = df[keep].copy().rename(columns={"PLAYER_NAME": "Player", "SEASON": "draft_year"})
-        df["draft_year"] = pd.to_numeric(df["draft_year"], errors="coerce")
-        df = df.dropna(subset=["draft_year"])
-        df["draft_year"] = df["draft_year"].astype(int)
-        df["player_norm"] = df["Player"].apply(normalize)
+        df = _draft_frame(drafthistory.DraftHistory(timeout=15).get_data_frames()[0])
         try:
-            _atomic_to_parquet(df, path)
+            _atomic_to_parquet(df, _dc_path(DRAFT_HISTORY_FILE))
         except Exception:
             pass
         return df
