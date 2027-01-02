@@ -350,3 +350,8 @@ Cam Thomas,UTA,2,5.39,2.18,new,2026-11-30,"Hoops Rumors 2026-11-30 ('Jazz Sign C
 # rest-of-season deal for either would be a row, dated to the day.
 Drew Peterson,CHI,2,4.51,1.75,new,2026-12-13,"Hoops Rumors 2026-12-13 ('Bulls Sign Drew Peterson To Non-Guaranteed Contract') and its 2026-12-18 list 'NBA Players Who Can't Be Traded This Season' (team option); BBRef /contracts/CHI.html ('Signed 2-yr/$4.5M contract December 13, 2026.'); Fanspo agrees","Two years at the MINIMUM. 2026-27 is NON-GUARANTEED: $1,750,018, pro-rated from the signing date, guaranteed if he is still under contract through 2027-01-07. 2027-28 is a TEAM OPTION at $2,756,912. total_M 4.51 is the two SUMMED, as for Cam Thomas. Added 2026-12-21."
 Blake Wesley,IND,1,1.59,1.59,new,2026-12-20,"Hoops Rumors 2026-12-20 (the Pacers' release: formally signed Sunday 12/20 after Rick Carlisle announced it 12/19); SI 2026-12-19 for the length ('a one-year deal that is non-guaranteed'); CBS Pacers transactions 2026-12-20","The pro-rated veteran's minimum, NON-GUARANTEED, rest of season. 1.59 is COMPUTED, not reported: the $2,449,421 one-year-minimum cap charge over 113 of 174 days, the method that reproduces BBRef's Plumlee and Vincent figures. signed_date is the formal day, not the 12-19 announcement. Added 2026-12-21."
+# Not added 2027-01-02, deliberately: Chucky Hepburn's UTA two-way (signed 2026-12-26,
+# in the slot Kobe Bufkin's waiver opened the same day). As with Devin Carter and Nate
+# Bittle, a two-way is not a market deal the model can be scored against. What leaving
+# him out costs: the Trade Machine dates a signing only from rows here, so it does not
+# hold him to the 30-day wait a new two-way carries (he may be traded from 2027-01-25).
